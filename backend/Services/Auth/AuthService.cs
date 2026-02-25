@@ -3,6 +3,7 @@ using UniVerse.Api.Helpers;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services.Email;
+using AdminModel = UniVerse.Api.Models.Authentication.Admin;
 
 namespace UniVerse.Api.Services.Auth;
 
@@ -112,7 +113,7 @@ public class AuthService : IAuthService
         {
             case "Student": await _studentRepo.UpdateAsync((Student)user); break;
             case "Faculty": await _facultyRepo.UpdateAsync((Faculty)user); break;
-            case "Admin": await _adminRepo.UpdateAsync((Admin)user); break;
+            case "Admin": await _adminRepo.UpdateAsync((AdminModel)user); break;
         }
 
         await LogLogin(user.Id, userType, ipAddress, userAgent, true, null);
@@ -293,7 +294,7 @@ public class AuthService : IAuthService
         {
             case "Student": await _studentRepo.UpdateAsync((Student)user); break;
             case "Faculty": await _facultyRepo.UpdateAsync((Faculty)user); break;
-            case "Admin": await _adminRepo.UpdateAsync((Admin)user); break;
+            case "Admin": await _adminRepo.UpdateAsync((AdminModel)user); break;
         }
 
         return ServiceResult.Ok("Password changed successfully.");

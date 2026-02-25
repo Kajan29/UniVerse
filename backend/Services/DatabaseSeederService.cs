@@ -2,6 +2,7 @@ using UniVerse.Api.Data;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services.Email;
+      using AdminModel = UniVerse.Api.Models.Authentication.Admin;
 
 namespace UniVerse.Api.Services;
 
@@ -57,7 +58,7 @@ public class DatabaseSeederService : IDatabaseSeederService
         }
 
         var rawPassword = GenerateSecurePassword();
-        var admin = new Admin
+        var admin = new AdminModel
         {
             Email = adminEmail,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(rawPassword),
