@@ -41,7 +41,8 @@ public class DatabaseSeederService : IDatabaseSeederService
 
     private async Task SeedAdminAsync()
     {
-        var adminEmail = _config["Admin:Email"] ?? Environment.GetEnvironmentVariable("ADMIN_EMAIL");
+        var adminEmail = Environment.GetEnvironmentVariable("ADMIN_EMAIL")
+                        ?? _config["Admin:Email"];
         if (string.IsNullOrEmpty(adminEmail))
         {
             _logger.LogInformation("No ADMIN_EMAIL configured. Skipping auto-admin creation.");

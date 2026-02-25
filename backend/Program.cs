@@ -20,19 +20,34 @@ Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---- Configuration ----
-var jwtSecret = builder.Configuration["Jwt:Secret"]
-                ?? Environment.GetEnvironmentVariable("JWT_SECRET")
-                ?? "UniVerse_SuperSecret_Key_Change_In_Production_Min32Chars!!";
-var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "UniVerseAPI";
-var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "UniVerseClient";
-var jwtExpiryMinutes = int.Parse(builder.Configuration["Jwt:ExpiryMinutes"] ?? "60");
-var jwtRefreshDays = int.Parse(builder.Configuration["Jwt:RefreshTokenExpiryDays"] ?? "7");
+// ---- Configuration (env-first, falls back to appsettings) ----
+var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET")
+                ?? builder.Configuration["Jwt:Secret"]
+                ?? throw new InvalidOperationException("JWT_SECRET is not configured. Set it in .env or appsettings.json.");
+var jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER")
+                ?? builder.Configuration["Jwt:Issuer"]
+                ?? "UniVerseAPI";
+var jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE")
+                  ?? builder.Configuration["Jwt:Audience"]
+                  ?? "UniVerseClient";
+var jwtExpiryMinutes = int.Parse(
+    Environment.GetEnvironmentVariable("JWT_EXPIRY_MINUTES")
+    ?? builder.Configuration["Jwt:ExpiryMinutes"]
+    ?? "60");
+var jwtRefreshDays = int.Parse(
+    Environment.GetEnvironmentVariable("JWT_REFRESH_TOKEN_EXPIRY_DAYS")
+    ?? builder.Configuration["Jwt:RefreshTokenExpiryDays"]
+    ?? "7");
 
 // ---- Database ----
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-                       ?? Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
-                       ?? "Server=localhost;Port=3306;Database=universe_db;User=root;Password=root;";
+var dbHost = Environment.GetEnvironmentVariable("DB_HOST") ?? "localhost";
+var dbPort = Environment.GetEnvironmentVariable("DB_PORT") ?? "3306";
+var dbName = Environment.GetEnvironmentVariable("DB_NAME") ?? "universe_db";
+var dbUser = Environment.GetEnvironmentVariable("DB_USER") ?? "root";
+var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "root";
+var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
+                       ?? builder.Configuration.GetConnectionString("DefaultConnection")
+                       ?? $"Server={dbHost};Port={dbPort};Database={dbName};User={dbUser};Password={dbPassword};";
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
@@ -116,8 +131,11 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
+        var frontendUrl = Environment.GetEnvironmentVariable("FRONTEND_URL")
+                          ?? builder.Configuration["App:FrontendUrl"]
+                          ?? "http://localhost:5173";
         policy.WithOrigins(
-                builder.Configuration["App:FrontendUrl"] ?? "http://localhost:5173",
+                frontendUrl,
                 "http://localhost:3000"
             )
             .AllowAnyHeader()

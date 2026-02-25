@@ -16,12 +16,12 @@ public class EmailService : IEmailService
 
     private async Task SendEmailAsync(string to, string subject, string htmlBody)
     {
-        var smtpHost = _config["Smtp:Host"] ?? "smtp.gmail.com";
-        var smtpPort = int.Parse(_config["Smtp:Port"] ?? "587");
-        var smtpUser = _config["Smtp:Username"] ?? "";
-        var smtpPass = _config["Smtp:Password"] ?? "";
-        var fromEmail = _config["Smtp:FromEmail"] ?? smtpUser;
-        var fromName = _config["Smtp:FromName"] ?? "UniVerse System";
+        var smtpHost = Environment.GetEnvironmentVariable("SMTP_HOST") ?? _config["Smtp:Host"] ?? "smtp.gmail.com";
+        var smtpPort = int.Parse(Environment.GetEnvironmentVariable("SMTP_PORT") ?? _config["Smtp:Port"] ?? "587");
+        var smtpUser = Environment.GetEnvironmentVariable("SMTP_USERNAME") ?? _config["Smtp:Username"] ?? "";
+        var smtpPass = Environment.GetEnvironmentVariable("SMTP_PASSWORD") ?? _config["Smtp:Password"] ?? "";
+        var fromEmail = Environment.GetEnvironmentVariable("SMTP_FROM_EMAIL") ?? _config["Smtp:FromEmail"] ?? smtpUser;
+        var fromName = Environment.GetEnvironmentVariable("SMTP_FROM_NAME") ?? _config["Smtp:FromName"] ?? "UniVerse System";
 
         using var client = new SmtpClient(smtpHost, smtpPort)
         {
@@ -52,7 +52,7 @@ public class EmailService : IEmailService
 
     public async Task SendVerificationEmailAsync(string email, string token)
     {
-        var baseUrl = _config["App:BaseUrl"] ?? "http://localhost:5173";
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
         var link = $"{baseUrl}/verify-email?token={token}";
         var body = $@"
         <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
@@ -66,7 +66,7 @@ public class EmailService : IEmailService
 
     public async Task SendPasswordResetEmailAsync(string email, string token)
     {
-        var baseUrl = _config["App:BaseUrl"] ?? "http://localhost:5173";
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
         var link = $"{baseUrl}/reset-password?token={token}";
         var body = $@"
         <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
@@ -100,7 +100,7 @@ public class EmailService : IEmailService
 
     public async Task SendCredentialsEmailAsync(string email, string firstName, string username, string password, string userType)
     {
-        var baseUrl = _config["App:BaseUrl"] ?? "http://localhost:5173";
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
         var body = $@"
         <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
             <h2 style='color:#4a90d9;'>UniVerse – Your Account Credentials</h2>
