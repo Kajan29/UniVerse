@@ -1,12 +1,13 @@
-// TODO: Implement LoginDto
 using System.ComponentModel.DataAnnotations;
 
 namespace UniVerse.Api.DTOs.Auth;
 
 public class LoginDto
 {
+    /// <summary>
+    /// Accepts either an email address or a username (students only).
+    /// </summary>
     [Required]
-    [EmailAddress]
     public string Email { get; set; } = string.Empty;
 
     [Required]

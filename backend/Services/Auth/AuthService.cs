@@ -42,10 +42,16 @@ public class AuthService : IAuthService
         string role = "Student";
         IEnumerable<string>? clubRoles = null;
 
+        // Determine if the identifier is an email or username
+        var identifier = dto.Email.Trim();
+        var isEmail = identifier.Contains('@');
+
         switch (dto.UserType)
         {
             case "Student":
-                var student = await _studentRepo.GetByEmailAsync(dto.Email);
+                var student = isEmail
+                    ? await _studentRepo.GetByEmailAsync(identifier)
+                    : await _studentRepo.GetByUsernameAsync(identifier);
                 if (student != null)
                 {
                     user = student;
@@ -55,7 +61,7 @@ public class AuthService : IAuthService
                 }
                 break;
             case "Faculty":
-                var faculty = await _facultyRepo.GetByEmailAsync(dto.Email);
+                var faculty = await _facultyRepo.GetByEmailAsync(identifier);
                 if (faculty != null)
                 {
                     user = faculty;
@@ -63,7 +69,7 @@ public class AuthService : IAuthService
                 }
                 break;
             case "Admin":
-                var admin = await _adminRepo.GetByEmailAsync(dto.Email);
+                var admin = await _adminRepo.GetByEmailAsync(identifier);
                 if (admin != null)
                 {
                     user = admin;

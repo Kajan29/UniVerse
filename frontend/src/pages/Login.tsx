@@ -2,8 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+const userTypes = [
+  { value: 'Student', label: 'Student', icon: '🎓', desc: 'Access courses, grades & more' },
+  { value: 'Faculty', label: 'Faculty', icon: '👨‍🏫', desc: 'Manage classes & students' },
+  { value: 'Admin', label: 'Admin', icon: '🛡️', desc: 'System administration' },
+];
+
 function Login() {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [userType, setUserType] = useState('Student');
   const [showPassword, setShowPassword] = useState(false);
@@ -17,20 +23,22 @@ function Login() {
     e.preventDefault();
     setError('');
 
-    if (!email.trim() || !password.trim()) {
+    if (!identifier.trim() || !password.trim()) {
       setError('Please fill in all fields.');
       return;
     }
 
     setLoading(true);
     try {
-      const user = await login(email, password, userType);
+      const user = await login(identifier.trim(), password, userType);
       if (user.isFirstLogin) {
         navigate('/change-password');
       } else if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
         navigate('/admin/dashboard');
+      } else if (user.userType === 'Faculty') {
+        navigate('/faculty/dashboard');
       } else {
-        navigate('/');
+        navigate('/dashboard');
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Login failed. Please try again.';
@@ -48,8 +56,23 @@ function Login() {
           <div className="auth-logo">
             <div className="auth-logo-icon">🎓</div>
           </div>
-          <h1 className="auth-title">Welcome Back</h1>
-          <p className="auth-subtitle">Sign in to UniVerse portal</p>
+          <h1 className="auth-title">Welcome to UniVerse</h1>
+          <p className="auth-subtitle">Sign in to your university portal</p>
+
+          {/* User Type Selector */}
+          <div className="user-type-selector">
+            {userTypes.map((type) => (
+              <button
+                key={type.value}
+                type="button"
+                className={`user-type-btn ${userType === type.value ? 'active' : ''}`}
+                onClick={() => setUserType(type.value)}
+              >
+                <span className="user-type-icon">{type.icon}</span>
+                <span className="user-type-label">{type.label}</span>
+              </button>
+            ))}
+          </div>
 
           {/* Error */}
           {error && (
@@ -60,19 +83,21 @@ function Login() {
           )}
 
           <form onSubmit={handleSubmit}>
-            {/* Email */}
+            {/* Email or Username */}
             <div className="form-group">
-              <label className="form-label">Email Address</label>
+              <label className="form-label">
+                {userType === 'Student' ? 'Email or Username' : 'Email Address'}
+              </label>
               <div className="form-input-wrapper">
                 <span className="form-input-icon">✉</span>
                 <input
-                  type="email"
+                  type="text"
                   className="form-input"
-                  placeholder="you@university.edu"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={userType === 'Student' ? 'you@university.edu or username' : 'you@university.edu'}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                   required
-                  autoComplete="email"
+                  autoComplete="username"
                   autoFocus
                 />
               </div>
@@ -100,23 +125,6 @@ function Login() {
                 >
                   {showPassword ? '🙈' : '👁'}
                 </button>
-              </div>
-            </div>
-
-            {/* User Type */}
-            <div className="form-group">
-              <label className="form-label">Sign in as</label>
-              <div className="form-input-wrapper">
-                <span className="form-input-icon">👤</span>
-                <select
-                  className="form-select"
-                  value={userType}
-                  onChange={(e) => setUserType(e.target.value)}
-                >
-                  <option value="Student">Student</option>
-                  <option value="Faculty">Faculty</option>
-                  <option value="Admin">Admin</option>
-                </select>
               </div>
             </div>
 
@@ -151,7 +159,7 @@ function Login() {
                   Signing in...
                 </>
               ) : (
-                'Sign In'
+                `Sign In as ${userType}`
               )}
             </button>
           </form>
