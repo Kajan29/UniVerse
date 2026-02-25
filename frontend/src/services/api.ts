@@ -1,4 +1,3 @@
-// TODO: Implement API client configuration
 import axios from 'axios';
 
 const api = axios.create({
@@ -17,11 +16,39 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Response interceptor for handling errors
+// Response interceptor for handling errors and token refresh
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // TODO: Handle token refresh
+    const originalRequest = error.config;
+
+    // If 401 and not already retried, try refreshing
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+      const refreshToken = localStorage.getItem('refreshToken');
+
+      if (refreshToken) {
+        try {
+          const res = await axios.post('/api/auth/refresh-token', { refreshToken });
+          const { accessToken, refreshToken: newRefreshToken } = res.data;
+          localStorage.setItem('accessToken', accessToken);
+          localStorage.setItem('refreshToken', newRefreshToken);
+          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+          return api(originalRequest);
+        } catch {
+          // Refresh failed — clear session
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+          window.location.href = '/login';
+        }
+      } else {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('user');
+        window.location.href = '/login';
+      }
+    }
+
     return Promise.reject(error);
   }
 );
