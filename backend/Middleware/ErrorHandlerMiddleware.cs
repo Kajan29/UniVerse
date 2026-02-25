@@ -1,4 +1,3 @@
-// TODO: Implement ErrorHandlerMiddleware
 using System.Net;
 using System.Text.Json;
 
@@ -15,7 +14,7 @@ public class ErrorHandlerMiddleware
         _logger = logger;
     }
 
-    public async Task InvokeAsync(HttpContext context)
+    public async Task Invoke(HttpContext context)
     {
         try
         {
@@ -28,17 +27,41 @@ public class ErrorHandlerMiddleware
         }
     }
 
-    private static async Task HandleExceptionAsync(HttpContext context, Exception exception)
+    private static Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
-        context.Response.ContentType = "application/json";
-        context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+        var code = HttpStatusCode.InternalServerError;
+        var result = string.Empty;
 
-        var response = new
+        switch (exception)
         {
-            message = "An error occurred processing your request.",
-            detail = exception.Message
-        };
+            case KeyNotFoundException:
+                code = HttpStatusCode.NotFound;
+                result = JsonSerializer.Serialize(new { message = exception.Message });
+                break;
+            case UnauthorizedAccessException:
+                code = HttpStatusCode.Unauthorized;
+                result = JsonSerializer.Serialize(new { message = "Unauthorized access" });
+                break;
+            case ArgumentException:
+                code = HttpStatusCode.BadRequest;
+                result = JsonSerializer.Serialize(new { message = exception.Message });
+                break;
+            case InvalidOperationException:
+                code = HttpStatusCode.BadRequest;
+                result = JsonSerializer.Serialize(new { message = exception.Message });
+                break;
+            default:
+                result = JsonSerializer.Serialize(new
+                {
+                    message = "An internal server error occurred",
+                    error = exception.Message,
+                    details = exception.InnerException?.Message
+                });
+                break;
+        }
 
-        await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+        context.Response.ContentType = "application/json";
+        context.Response.StatusCode = (int)code;
+        return context.Response.WriteAsync(result);
     }
 }

@@ -1,8 +1,8 @@
-// TODO: Implement IEmailValidationService interface
 namespace UniVerse.Api.Services.Email;
 
 public interface IEmailValidationService
 {
-    bool IsValidEmail(string email);
-    bool IsUniversityEmail(string email);
+    Task<(bool IsValid, string Message)> ValidateRealEmailAsync(string email);
+    bool IsValidEmailFormat(string email);
+    Task<bool> IsRealDomainAsync(string domain);
 }

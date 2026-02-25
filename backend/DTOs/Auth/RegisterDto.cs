@@ -1,4 +1,3 @@
-// TODO: Implement RegisterDto
 using System.ComponentModel.DataAnnotations;
 
 namespace UniVerse.Api.DTOs.Auth;
@@ -10,6 +9,9 @@ public class RegisterDto
     public string Email { get; set; } = string.Empty;
 
     [Required]
+    public string Username { get; set; } = string.Empty;
+
+    [Required]
     [MinLength(8)]
     public string Password { get; set; } = string.Empty;
 
@@ -19,7 +21,11 @@ public class RegisterDto
     [Required]
     public string LastName { get; set; } = string.Empty;
 
-    public string UserType { get; set; } = "Student";
-    
-    public int? DepartmentId { get; set; }
+    /// <summary>
+    /// Role: NormalStudent, MediaClub, SportsClub, EventManagement
+    /// </summary>
+    public string Role { get; set; } = "NormalStudent";
+
+    public string? Department { get; set; }
+    public string? PhoneNumber { get; set; }
 }

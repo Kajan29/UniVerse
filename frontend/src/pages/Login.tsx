@@ -3,15 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const userTypes = [
-  { value: 'Student', label: 'Student', icon: '🎓', desc: 'Access courses, grades & more' },
-  { value: 'Faculty', label: 'Faculty', icon: '👨‍🏫', desc: 'Manage classes & students' },
+  { value: 'User', label: 'User', icon: '🎓', desc: 'Student & Club Members' },
   { value: 'Admin', label: 'Admin', icon: '🛡️', desc: 'System administration' },
 ];
 
 function Login() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [userType, setUserType] = useState('Student');
+  const [userType, setUserType] = useState('User');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
@@ -35,10 +34,21 @@ function Login() {
         navigate('/change-password');
       } else if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
         navigate('/admin/dashboard');
-      } else if (user.userType === 'Faculty') {
-        navigate('/faculty/dashboard');
       } else {
-        navigate('/dashboard');
+        // User roles: NormalStudent, MediaClub, SportsClub, EventManagement
+        switch (user.role) {
+          case 'MediaClub':
+            navigate('/media-club/dashboard');
+            break;
+          case 'SportsClub':
+            navigate('/sports-club/dashboard');
+            break;
+          case 'EventManagement':
+            navigate('/event-management/dashboard');
+            break;
+          default:
+            navigate('/dashboard');
+        }
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Login failed. Please try again.';
@@ -85,15 +95,13 @@ function Login() {
           <form onSubmit={handleSubmit}>
             {/* Email or Username */}
             <div className="form-group">
-              <label className="form-label">
-                {userType === 'Student' ? 'Email or Username' : 'Email Address'}
-              </label>
+              <label className="form-label">Email or Username</label>
               <div className="form-input-wrapper">
                 <span className="form-input-icon">✉</span>
                 <input
                   type="text"
                   className="form-input"
-                  placeholder={userType === 'Student' ? 'you@university.edu or username' : 'you@university.edu'}
+                  placeholder="you@university.edu or username"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   required

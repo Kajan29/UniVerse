@@ -34,8 +34,6 @@ public class User : BaseUser
     public string? Department { get; set; }
     public string? StudentId { get; set; }
     
-    /// <summary>
-    /// Profile bio/description
-    /// </summary>
+    
     public string? Bio { get; set; }
 }

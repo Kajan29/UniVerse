@@ -7,7 +7,7 @@ interface DashboardLayoutProps {
 }
 
 function DashboardLayout({ children }: DashboardLayoutProps) {
-  const { user, logout, isAdmin, isClubLeader } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -22,55 +22,35 @@ function DashboardLayout({ children }: DashboardLayoutProps) {
       return [
         { path: '/admin/dashboard', label: 'Dashboard', icon: '📊' },
         { path: '/admin/users', label: 'User Management', icon: '👥' },
-        { path: '/students', label: 'Students', icon: '🎓' },
-        { path: '/faculty', label: 'Faculty', icon: '👨‍🏫' },
-        { path: '/courses', label: 'Courses', icon: '📚' },
-        { path: '/departments', label: 'Departments', icon: '🏛️' },
-        { path: '/attendance', label: 'Attendance', icon: '✅' },
-        { path: '/grades', label: 'Grades', icon: '📝' },
-        { path: '/admin/clubs', label: 'Clubs', icon: '🏆' },
-        { path: '/library', label: 'Library', icon: '📖' },
-        { path: '/fees', label: 'Fees', icon: '💰' },
       ];
     }
 
-    if (user?.userType === 'Faculty') {
-      const items = [
-        { path: '/faculty/dashboard', label: 'Dashboard', icon: '📊' },
-        { path: '/courses', label: 'My Courses', icon: '📚' },
-        { path: '/students', label: 'Students', icon: '🎓' },
-        { path: '/attendance', label: 'Attendance', icon: '✅' },
-        { path: '/grades', label: 'Grades', icon: '📝' },
-        { path: '/departments', label: 'Departments', icon: '🏛️' },
-        { path: '/library', label: 'Library', icon: '📖' },
-      ];
-      if (isClubLeader()) {
-        items.push({ path: '/admin/clubs', label: 'My Clubs', icon: '🏆' });
-      }
-      return items;
-    }
-
-    // Student
-    const items = [
+    // User - show items based on role
+    const baseItems = [
       { path: '/dashboard', label: 'Dashboard', icon: '📊' },
-      { path: '/courses', label: 'Courses', icon: '📚' },
-      { path: '/attendance', label: 'Attendance', icon: '✅' },
-      { path: '/grades', label: 'Grades', icon: '📝' },
-      { path: '/departments', label: 'Departments', icon: '🏛️' },
-      { path: '/library', label: 'Library', icon: '📖' },
-      { path: '/fees', label: 'Fees', icon: '💰' },
+      { path: '/profile', label: 'Profile', icon: '👤' },
     ];
-    if (isClubLeader()) {
-      items.push({ path: '/admin/clubs', label: 'My Clubs', icon: '🏆' });
+
+    // Add role-specific items
+    if (user?.role === 'MediaClub') {
+      baseItems.push({ path: '/media-club', label: 'Media Club', icon: '📷' });
+    } else if (user?.role === 'SportsClub') {
+      baseItems.push({ path: '/sports-club', label: 'Sports Club', icon: '⚽' });
+    } else if (user?.role === 'EventManagement') {
+      baseItems.push({ path: '/events', label: 'Events', icon: '🎉' });
     }
-    return items;
+
+    baseItems.push({ path: '/settings', label: 'Settings', icon: '⚙️' });
+    return baseItems;
   };
 
   const menuItems = getMenuItems();
 
   const getUserTypeColor = () => {
     if (isAdmin()) return '#e74c3c';
-    if (user?.userType === 'Faculty') return '#8e44ad';
+    if (user?.role === 'MediaClub') return '#3498db';
+    if (user?.role === 'SportsClub') return '#27ae60';
+    if (user?.role === 'EventManagement') return '#9b59b6';
     return '#4a90d9';
   };
 

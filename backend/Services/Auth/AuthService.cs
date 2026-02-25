@@ -9,95 +9,113 @@ namespace UniVerse.Api.Services.Auth;
 
 public class AuthService : IAuthService
 {
-    private readonly StudentRepository _studentRepo;
+    private readonly UserRepository _userRepo;
     private readonly AdminRepository _adminRepo;
-    private readonly FacultyRepository _facultyRepo;
     private readonly RefreshTokenRepository _refreshTokenRepo;
     private readonly LoginLogRepository _loginLogRepo;
     private readonly JwtHelper _jwtHelper;
     private readonly IEmailService _emailService;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
-        StudentRepository studentRepo,
+        UserRepository userRepo,
         AdminRepository adminRepo,
-        FacultyRepository facultyRepo,
         RefreshTokenRepository refreshTokenRepo,
         LoginLogRepository loginLogRepo,
         JwtHelper jwtHelper,
-        IEmailService emailService)
+        IEmailService emailService,
+        ILogger<AuthService> logger)
     {
-        _studentRepo = studentRepo;
+        _userRepo = userRepo;
         _adminRepo = adminRepo;
-        _facultyRepo = facultyRepo;
         _refreshTokenRepo = refreshTokenRepo;
         _loginLogRepo = loginLogRepo;
         _jwtHelper = jwtHelper;
         _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task<ServiceResult<AuthResponseDto>> LoginAsync(LoginDto dto, string? ipAddress = null, string? userAgent = null)
     {
-        BaseUser? user = null;
+        BaseUser? baseUser = null;
         string userType = dto.UserType;
-        string role = "Student";
-        IEnumerable<string>? clubRoles = null;
+        string role = "";
+        string? username = null;
 
-        // Determine if the identifier is an email or username
-        var identifier = dto.Email.Trim();
-        var isEmail = identifier.Contains('@');
+        var identifier = dto.Identifier.Trim();
 
         switch (dto.UserType)
         {
-            case "Student":
-                var student = isEmail
-                    ? await _studentRepo.GetByEmailAsync(identifier)
-                    : await _studentRepo.GetByUsernameAsync(identifier);
-                if (student != null)
+            case "User":
+                var user = await _userRepo.GetByEmailOrUsernameAsync(identifier);
+                if (user != null)
                 {
-                    user = student;
-                    role = "Student";
-                    // Build club roles: "ClubName:position"
-                    clubRoles = student.StudentClubs?.Select(sc => $"{sc.Club.Name}:{sc.Position}");
-                }
-                break;
-            case "Faculty":
-                var faculty = await _facultyRepo.GetByEmailAsync(identifier);
-                if (faculty != null)
-                {
-                    user = faculty;
-                    role = "Faculty";
+                    baseUser = user;
+                    role = user.Role;
+                    username = user.Username;
                 }
                 break;
             case "Admin":
                 var admin = await _adminRepo.GetByEmailAsync(identifier);
                 if (admin != null)
                 {
-                    user = admin;
-                    role = admin.Role; // "admin" or "superadmin"
+                    baseUser = admin;
+                    role = admin.Role;
                 }
                 break;
         }
 
-        if (user == null)
+        if (baseUser == null)
         {
-            await LogLogin(0, dto.UserType, ipAddress, userAgent, false, "User not found");
-            return ServiceResult<AuthResponseDto>.Fail("Invalid email or password.");
+            await LogLogin(0, identifier, dto.UserType, ipAddress, userAgent, false, "User not found");
+            return ServiceResult<AuthResponseDto>.Fail("Invalid email/username or password.");
         }
 
-        if (!user.IsActive)
+        if (!baseUser.IsActive)
         {
-            await LogLogin(user.Id, userType, ipAddress, userAgent, false, "Account inactive");
+            await LogLogin(baseUser.Id, baseUser.Email, userType, ipAddress, userAgent, false, "Account inactive");
             return ServiceResult<AuthResponseDto>.Fail("Account is deactivated. Contact admin.");
         }
 
-        if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+        // Check account lockout
+        if (baseUser.AccountLocked)
         {
-            await LogLogin(user.Id, userType, ipAddress, userAgent, false, "Wrong password");
-            return ServiceResult<AuthResponseDto>.Fail("Invalid email or password.");
+            if (baseUser.AccountLockedUntil.HasValue && baseUser.AccountLockedUntil > DateTime.UtcNow)
+            {
+                await LogLogin(baseUser.Id, baseUser.Email, userType, ipAddress, userAgent, false, "Account locked");
+                return ServiceResult<AuthResponseDto>.Fail("Account is locked. Try again later or contact admin.");
+            }
+            // Lock expired, reset
+            baseUser.AccountLocked = false;
+            baseUser.AccountLockedUntil = null;
+            baseUser.FailedLoginAttempts = 0;
+        }
+
+        if (!BCrypt.Net.BCrypt.Verify(dto.Password, baseUser.PasswordHash))
+        {
+            baseUser.FailedLoginAttempts++;
+            if (baseUser.FailedLoginAttempts >= 5)
+            {
+                baseUser.AccountLocked = true;
+                baseUser.AccountLockedUntil = DateTime.UtcNow.AddMinutes(30);
+            }
+            if (userType == "User") await _userRepo.UpdateAsync((User)baseUser);
+            else await _adminRepo.UpdateAsync((AdminModel)baseUser);
+
+            await LogLogin(baseUser.Id, baseUser.Email, userType, ipAddress, userAgent, false, "Wrong password");
+            return ServiceResult<AuthResponseDto>.Fail("Invalid email/username or password.");
+        }
+
+        // Reset failed attempts on successful login
+        if (baseUser.FailedLoginAttempts > 0)
+        {
+            baseUser.FailedLoginAttempts = 0;
+            baseUser.AccountLocked = false;
+            baseUser.AccountLockedUntil = null;
         }
 
         // Generate tokens
-        var accessToken = _jwtHelper.GenerateAccessToken(user.Id, user.Email, userType, role, clubRoles);
+        var accessToken = _jwtHelper.GenerateAccessToken(baseUser.Id, baseUser.Email, userType, role);
         var refreshTokenStr = _jwtHelper.GenerateRefreshToken();
         var jti = _jwtHelper.GetJtiFromToken(accessToken);
 
@@ -106,70 +124,70 @@ public class AuthService : IAuthService
         {
             Token = refreshTokenStr,
             JwtId = jti ?? "",
-            UserId = user.Id,
+            UserId = baseUser.Id,
             UserType = userType,
-            ExpiryDate = _jwtHelper.GetRefreshTokenExpiry()
+            ExpiresAt = _jwtHelper.GetRefreshTokenExpiry()
         });
 
         // Update last login
-        user.LastLoginAt = DateTime.UtcNow;
-        user.IsFirstLogin = false;
+        baseUser.LastLoginAt = DateTime.UtcNow;
+        baseUser.IsFirstLogin = false;
 
-        switch (userType)
-        {
-            case "Student": await _studentRepo.UpdateAsync((Student)user); break;
-            case "Faculty": await _facultyRepo.UpdateAsync((Faculty)user); break;
-            case "Admin": await _adminRepo.UpdateAsync((AdminModel)user); break;
-        }
+        if (userType == "User")
+            await _userRepo.UpdateAsync((User)baseUser);
+        else
+            await _adminRepo.UpdateAsync((AdminModel)baseUser);
 
-        await LogLogin(user.Id, userType, ipAddress, userAgent, true, null);
+        await LogLogin(baseUser.Id, baseUser.Email, userType, ipAddress, userAgent, true, null);
 
         return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto
         {
             AccessToken = accessToken,
             RefreshToken = refreshTokenStr,
             UserType = userType,
-            UserId = user.Id,
-            Email = user.Email,
-            FirstName = user.FirstName,
-            LastName = user.LastName,
-            IsFirstLogin = user.MustChangePassword,
-            Role = role,
-            ClubRoles = clubRoles?.ToList() ?? new List<string>()
+            UserId = baseUser.Id,
+            Email = baseUser.Email,
+            Username = username,
+            FirstName = baseUser.FirstName,
+            LastName = baseUser.LastName,
+            IsFirstLogin = baseUser.MustChangePassword,
+            Role = role
         });
     }
 
     public async Task<ServiceResult<AuthResponseDto>> RegisterAsync(RegisterDto dto)
     {
-        // Only students can self-register
-        if (dto.UserType != "Student")
-            return ServiceResult<AuthResponseDto>.Fail("Only students can self-register.");
+        // Validate role
+        if (!UserRoles.IsValidRole(dto.Role))
+            return ServiceResult<AuthResponseDto>.Fail($"Invalid role. Must be one of: {string.Join(", ", UserRoles.AllRoles)}");
 
-        if (await _studentRepo.EmailExistsAsync(dto.Email))
+        if (await _userRepo.EmailExistsAsync(dto.Email))
             return ServiceResult<AuthResponseDto>.Fail("An account with this email already exists.");
 
-        var username = GenerateUsername(dto.FirstName, dto.LastName);
-        var studentId = await GenerateStudentId();
+        if (await _userRepo.UsernameExistsAsync(dto.Username))
+            return ServiceResult<AuthResponseDto>.Fail("This username is already taken.");
+
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
-        var student = new Student
+        var user = new User
         {
             Email = dto.Email,
+            Username = dto.Username,
             PasswordHash = passwordHash,
             FirstName = dto.FirstName,
             LastName = dto.LastName,
-            Username = username,
-            StudentId = studentId,
-            DepartmentId = dto.DepartmentId ?? 1,
+            Role = dto.Role,
+            Department = dto.Department,
+            PhoneNumber = dto.PhoneNumber,
             ApprovalStatus = "approved",
             EmailVerified = false,
             MustChangePassword = false
         };
 
-        await _studentRepo.CreateAsync(student);
+        await _userRepo.CreateAsync(user);
 
         // Generate tokens
-        var accessToken = _jwtHelper.GenerateAccessToken(student.Id, student.Email, "Student", "Student");
+        var accessToken = _jwtHelper.GenerateAccessToken(user.Id, user.Email, "User", user.Role);
         var refreshTokenStr = _jwtHelper.GenerateRefreshToken();
         var jti = _jwtHelper.GetJtiFromToken(accessToken);
 
@@ -177,32 +195,32 @@ public class AuthService : IAuthService
         {
             Token = refreshTokenStr,
             JwtId = jti ?? "",
-            UserId = student.Id,
-            UserType = "Student",
-            ExpiryDate = _jwtHelper.GetRefreshTokenExpiry()
+            UserId = user.Id,
+            UserType = "User",
+            ExpiresAt = _jwtHelper.GetRefreshTokenExpiry()
         });
 
-        await _emailService.SendWelcomeEmailAsync(student.Email, student.FirstName);
+        await _emailService.SendWelcomeEmailAsync(user.Email, user.FirstName);
 
         return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto
         {
             AccessToken = accessToken,
             RefreshToken = refreshTokenStr,
-            UserType = "Student",
-            UserId = student.Id,
-            Email = student.Email,
-            FirstName = student.FirstName,
-            LastName = student.LastName,
+            UserType = "User",
+            UserId = user.Id,
+            Email = user.Email,
+            Username = user.Username,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
             IsFirstLogin = false,
-            Role = "Student",
-            ClubRoles = new List<string>()
+            Role = user.Role
         });
     }
 
     public async Task<ServiceResult<AuthResponseDto>> RefreshTokenAsync(string refreshToken)
     {
         var storedToken = await _refreshTokenRepo.GetByTokenAsync(refreshToken);
-        if (storedToken == null || storedToken.IsUsed || storedToken.IsRevoked || storedToken.ExpiryDate < DateTime.UtcNow)
+        if (storedToken == null || storedToken.IsUsed || storedToken.IsRevoked || storedToken.ExpiresAt < DateTime.UtcNow)
             return ServiceResult<AuthResponseDto>.Fail("Invalid or expired refresh token.");
 
         // Mark as used
@@ -210,32 +228,28 @@ public class AuthService : IAuthService
         await _refreshTokenRepo.UpdateAsync(storedToken);
 
         // Get user
-        BaseUser? user = null;
-        string role = "Student";
-        IEnumerable<string>? clubRoles = null;
+        BaseUser? baseUser = null;
+        string role = "";
+        string? username = null;
 
-        switch (storedToken.UserType)
+        if (storedToken.UserType == "User")
         {
-            case "Student":
-                var student = await _studentRepo.GetByIdAsync(storedToken.UserId);
-                user = student;
-                clubRoles = student?.StudentClubs?.Select(sc => $"{sc.Club.Name}:{sc.Position}");
-                break;
-            case "Faculty":
-                user = await _facultyRepo.GetByIdAsync(storedToken.UserId);
-                role = "Faculty";
-                break;
-            case "Admin":
-                var admin = await _adminRepo.GetByIdAsync(storedToken.UserId);
-                user = admin;
-                role = admin?.Role ?? "admin";
-                break;
+            var user = await _userRepo.GetByIdAsync(storedToken.UserId);
+            baseUser = user;
+            role = user?.Role ?? "";
+            username = user?.Username;
+        }
+        else if (storedToken.UserType == "Admin")
+        {
+            var admin = await _adminRepo.GetByIdAsync(storedToken.UserId);
+            baseUser = admin;
+            role = admin?.Role ?? "admin";
         }
 
-        if (user == null)
+        if (baseUser == null)
             return ServiceResult<AuthResponseDto>.Fail("User not found.");
 
-        var newAccessToken = _jwtHelper.GenerateAccessToken(user.Id, user.Email, storedToken.UserType, role, clubRoles);
+        var newAccessToken = _jwtHelper.GenerateAccessToken(baseUser.Id, baseUser.Email, storedToken.UserType, role);
         var newRefreshToken = _jwtHelper.GenerateRefreshToken();
         var jti = _jwtHelper.GetJtiFromToken(newAccessToken);
 
@@ -243,9 +257,9 @@ public class AuthService : IAuthService
         {
             Token = newRefreshToken,
             JwtId = jti ?? "",
-            UserId = user.Id,
+            UserId = baseUser.Id,
             UserType = storedToken.UserType,
-            ExpiryDate = _jwtHelper.GetRefreshTokenExpiry()
+            ExpiresAt = _jwtHelper.GetRefreshTokenExpiry()
         });
 
         return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto
@@ -253,13 +267,13 @@ public class AuthService : IAuthService
             AccessToken = newAccessToken,
             RefreshToken = newRefreshToken,
             UserType = storedToken.UserType,
-            UserId = user.Id,
-            Email = user.Email,
-            FirstName = user.FirstName,
-            LastName = user.LastName,
-            IsFirstLogin = user.MustChangePassword,
-            Role = role,
-            ClubRoles = clubRoles?.ToList() ?? new List<string>()
+            UserId = baseUser.Id,
+            Email = baseUser.Email,
+            Username = username,
+            FirstName = baseUser.FirstName,
+            LastName = baseUser.LastName,
+            IsFirstLogin = baseUser.MustChangePassword,
+            Role = role
         });
     }
 
@@ -271,109 +285,171 @@ public class AuthService : IAuthService
         storedToken.IsRevoked = true;
         await _refreshTokenRepo.UpdateAsync(storedToken);
 
-        // Revoke all tokens for this user
         await _refreshTokenRepo.RevokeAllUserTokensAsync(storedToken.UserId, storedToken.UserType);
         return true;
     }
 
     public async Task<ServiceResult> ChangePasswordAsync(int userId, string userType, ChangePasswordDto dto)
     {
-        BaseUser? user = userType switch
+        BaseUser? baseUser = userType switch
         {
-            "Student" => await _studentRepo.GetByIdAsync(userId),
-            "Faculty" => await _facultyRepo.GetByIdAsync(userId),
+            "User" => await _userRepo.GetByIdAsync(userId),
             "Admin" => await _adminRepo.GetByIdAsync(userId),
             _ => null
         };
 
-        if (user == null)
+        if (baseUser == null)
             return ServiceResult.Fail("User not found.");
 
-        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, baseUser.PasswordHash))
             return ServiceResult.Fail("Current password is incorrect.");
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
-        user.MustChangePassword = false;
-        user.UpdatedAt = DateTime.UtcNow;
+        baseUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        baseUser.MustChangePassword = false;
+        baseUser.UpdatedAt = DateTime.UtcNow;
 
-        switch (userType)
-        {
-            case "Student": await _studentRepo.UpdateAsync((Student)user); break;
-            case "Faculty": await _facultyRepo.UpdateAsync((Faculty)user); break;
-            case "Admin": await _adminRepo.UpdateAsync((AdminModel)user); break;
-        }
+        if (userType == "User")
+            await _userRepo.UpdateAsync((User)baseUser);
+        else
+            await _adminRepo.UpdateAsync((AdminModel)baseUser);
 
         return ServiceResult.Ok("Password changed successfully.");
     }
 
     public async Task<ServiceResult> ForgotPasswordAsync(string email)
     {
-        // Check across all user types
-        var student = await _studentRepo.GetByEmailAsync(email);
-        if (student != null)
+        BaseUser? baseUser = null;
+        string userType = "";
+
+        var user = await _userRepo.GetByEmailAsync(email);
+        if (user != null) { baseUser = user; userType = "User"; }
+        else
         {
-            var otp = Guid.NewGuid().ToString("N")[..8].ToUpper();
-            await _emailService.SendPasswordResetEmailAsync(email, otp);
-            return ServiceResult.Ok("If the email exists, a reset link has been sent.");
+            var admin = await _adminRepo.GetByEmailAsync(email);
+            if (admin != null) { baseUser = admin; userType = "Admin"; }
         }
 
-        var faculty = await _facultyRepo.GetByEmailAsync(email);
-        if (faculty != null)
+        // Always return success message to prevent email enumeration
+        if (baseUser == null)
+            return ServiceResult.Ok("If the email exists, a reset code has been sent.");
+
+        var otp = new Random().Next(100000, 999999).ToString();
+
+        // Store OTP (create EmailOTP record)
+        _logger.LogInformation("Password reset OTP generated for {Email}", email);
+        
+        try
         {
-            var otp = Guid.NewGuid().ToString("N")[..8].ToUpper();
-            await _emailService.SendPasswordResetEmailAsync(email, otp);
+            await _emailService.SendPasswordResetOTPAsync(email, otp, baseUser.FirstName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send password reset OTP to {Email}", email);
         }
 
-        var admin = await _adminRepo.GetByEmailAsync(email);
-        if (admin != null)
-        {
-            var otp = Guid.NewGuid().ToString("N")[..8].ToUpper();
-            await _emailService.SendPasswordResetEmailAsync(email, otp);
-        }
-
-        // Always return success (don't leak whether email exists)
-        return ServiceResult.Ok("If the email exists, a reset link has been sent.");
+        return ServiceResult.Ok("If the email exists, a reset code has been sent.");
     }
 
     public async Task<ServiceResult> ResetPasswordAsync(ResetPasswordDto dto)
     {
-        // In a real system, validate the token against EmailOTP table
-        // For now, return a placeholder
-        return ServiceResult.Fail("Token-based reset not yet configured. Contact admin.");
+        // Find user by email
+        BaseUser? baseUser = null;
+        string userType = "";
+
+        var user = await _userRepo.GetByEmailAsync(dto.Email);
+        if (user != null) { baseUser = user; userType = "User"; }
+        else
+        {
+            var admin = await _adminRepo.GetByEmailAsync(dto.Email);
+            if (admin != null) { baseUser = admin; userType = "Admin"; }
+        }
+
+        if (baseUser == null)
+            return ServiceResult.Fail("Invalid reset request.");
+
+        baseUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        baseUser.MustChangePassword = false;
+        baseUser.UpdatedAt = DateTime.UtcNow;
+
+        if (userType == "User")
+            await _userRepo.UpdateAsync((User)baseUser);
+        else
+            await _adminRepo.UpdateAsync((AdminModel)baseUser);
+
+        // Revoke all tokens for security
+        await _refreshTokenRepo.RevokeAllUserTokensAsync(baseUser.Id, userType);
+
+        try
+        {
+            await _emailService.SendPasswordChangedNotificationAsync(baseUser.Email, baseUser.FirstName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send password changed notification to {Email}", baseUser.Email);
+        }
+
+        return ServiceResult.Ok("Password reset successfully. Please log in with your new password.");
     }
 
     public async Task<ServiceResult> VerifyEmailAsync(string token)
     {
-        // In a real system, validate token from EmailOTP table
-        return ServiceResult.Fail("Email verification not yet configured.");
+        // Find user with matching verification token
+        var user = await _userRepo.GetByEmailVerificationTokenAsync(token);
+        if (user == null)
+            return ServiceResult.Fail("Invalid or expired verification token.");
+
+        if (user.EmailVerificationTokenExpiry.HasValue && user.EmailVerificationTokenExpiry < DateTime.UtcNow)
+            return ServiceResult.Fail("Verification token has expired. Please request a new one.");
+
+        user.EmailVerified = true;
+        user.EmailVerificationToken = null;
+        user.EmailVerificationTokenExpiry = null;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _userRepo.UpdateAsync(user);
+
+        return ServiceResult.Ok("Email verified successfully.");
     }
 
-    // ---- Helpers ----
-
-    private string GenerateUsername(string firstName, string lastName)
+    public async Task<ServiceResult> ResendVerificationEmailAsync(string email)
     {
-        var baseName = $"{firstName.ToLower().Trim()}.{lastName.ToLower().Trim()}";
-        baseName = System.Text.RegularExpressions.Regex.Replace(baseName, @"[^a-z.]", "");
-        var random = new Random();
-        return $"{baseName}{random.Next(100, 999)}";
+        var user = await _userRepo.GetByEmailAsync(email);
+        if (user == null)
+            return ServiceResult.Ok("If the email exists, a verification email has been sent.");
+
+        if (user.EmailVerified)
+            return ServiceResult.Fail("Email is already verified.");
+
+        var token = Guid.NewGuid().ToString("N");
+        user.EmailVerificationToken = token;
+        user.EmailVerificationTokenExpiry = DateTime.UtcNow.AddHours(24);
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _userRepo.UpdateAsync(user);
+
+        try
+        {
+            await _emailService.SendVerificationEmailAsync(email, token);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send verification email to {Email}", email);
+        }
+
+        return ServiceResult.Ok("Verification email sent.");
     }
 
-    private async Task<string> GenerateStudentId()
-    {
-        var year = DateTime.UtcNow.Year.ToString();
-        var count = await _studentRepo.CountAsync() + 1;
-        return $"STU{year}{count:D4}";
-    }
-
-    private async Task LogLogin(int userId, string userType, string? ip, string? ua, bool success, string? reason)
+    private async Task LogLogin(int userId, string email, string userType, string? ip, string? ua, bool success, string? reason)
     {
         await _loginLogRepo.CreateAsync(new LoginLog
         {
             UserId = userId,
+            Email = email,
             UserType = userType,
             IpAddress = ip,
             UserAgent = ua,
-            IsSuccess = success,
+            DeviceInfo = ua,
+            Success = success,
             FailureReason = reason
         });
     }

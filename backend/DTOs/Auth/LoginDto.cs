@@ -5,13 +5,16 @@ namespace UniVerse.Api.DTOs.Auth;
 public class LoginDto
 {
     /// <summary>
-    /// Accepts either an email address or a username (students only).
+    /// Accepts either an email address or a username.
     /// </summary>
     [Required]
-    public string Email { get; set; } = string.Empty;
+    public string Identifier { get; set; } = string.Empty;
 
     [Required]
     public string Password { get; set; } = string.Empty;
 
-    public string UserType { get; set; } = "Student"; // Student, Faculty, Admin
+    /// <summary>
+    /// UserType: Admin or User
+    /// </summary>
+    public string UserType { get; set; } = "User";
 }

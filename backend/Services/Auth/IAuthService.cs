@@ -12,6 +12,7 @@ public interface IAuthService
     Task<ServiceResult> ForgotPasswordAsync(string email);
     Task<ServiceResult> ResetPasswordAsync(ResetPasswordDto dto);
     Task<ServiceResult> VerifyEmailAsync(string token);
+    Task<ServiceResult> ResendVerificationEmailAsync(string email);
 }
 
 public class ServiceResult<T>

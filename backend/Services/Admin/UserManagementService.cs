@@ -1,11 +1,8 @@
-using System.Text.RegularExpressions;
-using ClosedXML.Excel;
 using UniVerse.Api.DTOs.Admin;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories;
 using UniVerse.Api.Repositories.Auth;
-using UniVerse.Api.Repositories.Club;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
 
@@ -13,63 +10,59 @@ namespace UniVerse.Api.Services.Admin;
 
 public class UserManagementService : IUserManagementService
 {
-    private readonly StudentRepository _studentRepo;
+    private readonly UserRepository _userRepo;
     private readonly AdminRepository _adminRepo;
-    private readonly FacultyRepository _facultyRepo;
-    private readonly ClubRepository _clubRepo;
     private readonly ActivityLogRepository _activityLogRepo;
     private readonly IEmailService _emailService;
     private readonly ILogger<UserManagementService> _logger;
 
     public UserManagementService(
-        StudentRepository studentRepo,
+        UserRepository userRepo,
         AdminRepository adminRepo,
-        FacultyRepository facultyRepo,
-        ClubRepository clubRepo,
         ActivityLogRepository activityLogRepo,
         IEmailService emailService,
         ILogger<UserManagementService> logger)
     {
-        _studentRepo = studentRepo;
+        _userRepo = userRepo;
         _adminRepo = adminRepo;
-        _facultyRepo = facultyRepo;
-        _clubRepo = clubRepo;
         _activityLogRepo = activityLogRepo;
         _emailService = emailService;
         _logger = logger;
     }
 
-    public async Task<ServiceResult<UserListDto>> CreateStudentAsync(AdminCreateStudentDto dto, int adminId)
+    public async Task<ServiceResult<UserListDto>> CreateUserAsync(AdminCreateUserDto dto, int adminId)
     {
-        if (await _studentRepo.EmailExistsAsync(dto.Email))
-            return ServiceResult<UserListDto>.Fail("A student with this email already exists.");
+        if (!UserRoles.IsValidRole(dto.Role))
+            return ServiceResult<UserListDto>.Fail($"Invalid role. Must be one of: {string.Join(", ", UserRoles.AllRoles)}");
 
-        var username = await GenerateUniqueUsername(dto.FirstName, dto.LastName);
+        if (await _userRepo.EmailExistsAsync(dto.Email))
+            return ServiceResult<UserListDto>.Fail("A user with this email already exists.");
+
+        if (await _userRepo.UsernameExistsAsync(dto.Username))
+            return ServiceResult<UserListDto>.Fail("A user with this username already exists.");
+
         var rawPassword = GenerateSecurePassword();
-        var studentId = await GenerateStudentId();
 
-        var student = new Student
+        var user = new User
         {
             Email = dto.Email,
+            Username = dto.Username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(rawPassword),
             FirstName = dto.FirstName,
             LastName = dto.LastName,
-            Username = username,
-            StudentId = studentId,
-            DepartmentId = dto.DepartmentId,
+            Role = dto.Role,
+            Department = dto.Department,
             PhoneNumber = dto.PhoneNumber,
             Address = dto.Address,
-            DateOfBirth = dto.DateOfBirth,
-            Gender = dto.Gender,
             ApprovalStatus = "approved",
             MustChangePassword = true,
             EmailVerified = true
         };
 
-        await _studentRepo.CreateAsync(student);
+        await _userRepo.CreateAsync(user);
 
         // Send credentials via email
-        await _emailService.SendCredentialsEmailAsync(student.Email, student.FirstName, username, rawPassword, "Student");
+        await _emailService.SendCredentialsEmailAsync(user.Email, user.FirstName, user.Username, rawPassword, dto.Role);
 
         // Log activity
         await _activityLogRepo.CreateAsync(new ActivityLog
@@ -77,441 +70,153 @@ public class UserManagementService : IUserManagementService
             PerformedByUserId = adminId,
             PerformedByUserType = "Admin",
             Action = "UserCreated",
-            EntityType = "Student",
-            EntityId = student.Id,
-            Details = $"Student {student.FirstName} {student.LastName} created by admin"
+            EntityType = "User",
+            EntityId = user.Id,
+            Details = $"User {user.FirstName} {user.LastName} ({dto.Role}) created by admin"
         });
 
-        return ServiceResult<UserListDto>.Ok(MapStudentToUserList(student));
+        return ServiceResult<UserListDto>.Ok(MapUserToDto(user));
     }
 
-    public async Task<ServiceResult<BulkImportPreviewDto>> PreviewBulkImportAsync(Stream fileStream, string fileName)
+    public async Task<ServiceResult<List<UserListDto>>> GetAllUsersAsync(string? role = null, bool? isActive = null)
     {
-        var rows = await ParseFileAsync(fileStream, fileName);
-        var preview = new BulkImportPreviewDto
-        {
-            TotalRows = rows.Count,
-            Rows = new List<BulkImportPreviewRowDto>()
-        };
+        IEnumerable<User> users;
 
-        var emailSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(role))
+            users = await _userRepo.GetByRoleAsync(role);
+        else
+            users = await _userRepo.GetAllAsync();
 
-        for (int i = 0; i < rows.Count; i++)
-        {
-            var row = rows[i];
-            var previewRow = new BulkImportPreviewRowDto
-            {
-                Row = i + 1,
-                Email = row.Email,
-                FirstName = row.FirstName,
-                LastName = row.LastName,
-                DepartmentId = row.DepartmentId,
-                IsValid = true
-            };
+        if (isActive.HasValue)
+            users = users.Where(u => u.IsActive == isActive.Value);
 
-            // Validate
-            if (string.IsNullOrWhiteSpace(row.Email) || !IsValidEmail(row.Email))
-            {
-                previewRow.IsValid = false;
-                previewRow.Error = "Invalid email";
-            }
-            else if (await _studentRepo.EmailExistsAsync(row.Email))
-            {
-                previewRow.IsValid = false;
-                previewRow.Error = "Email already exists";
-                previewRow.IsDuplicate = true;
-            }
-            else if (!emailSet.Add(row.Email))
-            {
-                previewRow.IsValid = false;
-                previewRow.Error = "Duplicate email in file";
-                previewRow.IsDuplicate = true;
-            }
-
-            if (string.IsNullOrWhiteSpace(row.FirstName))
-            {
-                previewRow.IsValid = false;
-                previewRow.Error = (previewRow.Error != null ? previewRow.Error + "; " : "") + "First name required";
-            }
-
-            preview.Rows.Add(previewRow);
-        }
-
-        preview.ValidRows = preview.Rows.Count(r => r.IsValid);
-        preview.InvalidRows = preview.Rows.Count(r => !r.IsValid);
-        return ServiceResult<BulkImportPreviewDto>.Ok(preview);
+        var list = users.Select(MapUserToDto).ToList();
+        return ServiceResult<List<UserListDto>>.Ok(list);
     }
 
-    public async Task<ServiceResult<BulkImportResultDto>> BulkImportStudentsAsync(Stream fileStream, string fileName, int adminId)
+    public async Task<ServiceResult<UserListDto>> GetUserByIdAsync(int userId)
     {
-        var rows = await ParseFileAsync(fileStream, fileName);
-        var result = new BulkImportResultDto { TotalRows = rows.Count };
+        var user = await _userRepo.GetByIdAsync(userId);
+        if (user == null)
+            return ServiceResult<UserListDto>.Fail("User not found.");
 
-        for (int i = 0; i < rows.Count; i++)
-        {
-            var row = rows[i];
-            try
-            {
-                if (string.IsNullOrWhiteSpace(row.Email) || !IsValidEmail(row.Email))
-                {
-                    result.Errors.Add(new BulkImportErrorDto { Row = i + 1, Email = row.Email, Reason = "Invalid email" });
-                    result.FailedCount++;
-                    continue;
-                }
+        return ServiceResult<UserListDto>.Ok(MapUserToDto(user));
+    }
 
-                if (await _studentRepo.EmailExistsAsync(row.Email))
-                {
-                    result.Errors.Add(new BulkImportErrorDto { Row = i + 1, Email = row.Email, Reason = "Email already exists" });
-                    result.FailedCount++;
-                    continue;
-                }
+    public async Task<ServiceResult> UpdateUserStatusAsync(int userId, bool isActive, int adminId)
+    {
+        var user = await _userRepo.GetByIdAsync(userId);
+        if (user == null)
+            return ServiceResult.Fail("User not found.");
 
-                var username = await GenerateUniqueUsername(row.FirstName, row.LastName);
-                var rawPassword = GenerateSecurePassword();
-                var studentId = await GenerateStudentId();
-
-                var student = new Student
-                {
-                    Email = row.Email,
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(rawPassword),
-                    FirstName = row.FirstName,
-                    LastName = row.LastName,
-                    Username = username,
-                    StudentId = studentId,
-                    DepartmentId = row.DepartmentId,
-                    ApprovalStatus = "approved",
-                    MustChangePassword = true,
-                    EmailVerified = true
-                };
-
-                await _studentRepo.CreateAsync(student);
-
-                // Send credentials email (fire-and-forget)
-                _ = _emailService.SendCredentialsEmailAsync(student.Email, student.FirstName, username, rawPassword, "Student");
-
-                result.SuccessCount++;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Bulk import error at row {Row}", i + 1);
-                result.Errors.Add(new BulkImportErrorDto { Row = i + 1, Email = row.Email, Reason = ex.Message });
-                result.FailedCount++;
-            }
-        }
+        user.IsActive = isActive;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepo.UpdateAsync(user);
 
         await _activityLogRepo.CreateAsync(new ActivityLog
         {
             PerformedByUserId = adminId,
             PerformedByUserType = "Admin",
-            Action = "BulkImport",
-            EntityType = "Student",
-            Details = $"Bulk imported {result.SuccessCount}/{result.TotalRows} students"
+            Action = isActive ? "UserActivated" : "UserDeactivated",
+            EntityType = "User",
+            EntityId = userId,
+            Details = $"User {user.Email} {(isActive ? "activated" : "deactivated")} by admin"
         });
 
-        return ServiceResult<BulkImportResultDto>.Ok(result);
+        return ServiceResult.Ok($"User {(isActive ? "activated" : "deactivated")} successfully.");
     }
 
-    public async Task<ServiceResult<List<UserListDto>>> GetAllUsersAsync()
+    public async Task<ServiceResult> UpdateUserRoleAsync(int userId, string role, int adminId)
     {
-        var students = await _studentRepo.GetAllAsync();
-        var faculties = await _facultyRepo.GetAllAsync();
-        var admins = await _adminRepo.GetAllAsync();
+        if (!UserRoles.IsValidRole(role))
+            return ServiceResult.Fail($"Invalid role. Must be one of: {string.Join(", ", UserRoles.AllRoles)}");
 
-        var users = new List<UserListDto>();
+        var user = await _userRepo.GetByIdAsync(userId);
+        if (user == null)
+            return ServiceResult.Fail("User not found.");
 
-        users.AddRange(students.Select(MapStudentToUserList));
-        users.AddRange(faculties.Select(f => new UserListDto
-        {
-            Id = f.Id,
-            Email = f.Email,
-            FirstName = f.FirstName,
-            LastName = f.LastName,
-            UserType = "Faculty",
-            Username = f.FacultyId,
-            IsActive = f.IsActive,
-            MustChangePassword = f.MustChangePassword,
-            Status = "active",
-            CreatedAt = f.CreatedAt
-        }));
-        users.AddRange(admins.Select(a => new UserListDto
-        {
-            Id = a.Id,
-            Email = a.Email,
-            FirstName = a.FirstName,
-            LastName = a.LastName,
-            UserType = "Admin",
-            Username = a.Email,
-            IsActive = a.IsActive,
-            MustChangePassword = a.MustChangePassword,
-            Status = a.Role,
-            CreatedAt = a.CreatedAt
-        }));
-
-        return ServiceResult<List<UserListDto>>.Ok(users.OrderByDescending(u => u.CreatedAt).ToList());
-    }
-
-    public async Task<ServiceResult<UserListDto>> GetUserByIdAsync(int id, string userType)
-    {
-        switch (userType)
-        {
-            case "Student":
-                var student = await _studentRepo.GetByIdAsync(id);
-                if (student == null) return ServiceResult<UserListDto>.Fail("Student not found.");
-                return ServiceResult<UserListDto>.Ok(MapStudentToUserList(student));
-            case "Faculty":
-                var faculty = await _facultyRepo.GetByIdAsync(id);
-                if (faculty == null) return ServiceResult<UserListDto>.Fail("Faculty not found.");
-                return ServiceResult<UserListDto>.Ok(new UserListDto
-                {
-                    Id = faculty.Id, Email = faculty.Email, FirstName = faculty.FirstName,
-                    LastName = faculty.LastName, UserType = "Faculty", IsActive = faculty.IsActive,
-                    CreatedAt = faculty.CreatedAt
-                });
-            case "Admin":
-                var admin = await _adminRepo.GetByIdAsync(id);
-                if (admin == null) return ServiceResult<UserListDto>.Fail("Admin not found.");
-                return ServiceResult<UserListDto>.Ok(new UserListDto
-                {
-                    Id = admin.Id, Email = admin.Email, FirstName = admin.FirstName,
-                    LastName = admin.LastName, UserType = "Admin", IsActive = admin.IsActive,
-                    CreatedAt = admin.CreatedAt
-                });
-            default:
-                return ServiceResult<UserListDto>.Fail("Invalid user type.");
-        }
-    }
-
-    public async Task<ServiceResult> DeactivateUserAsync(int id, string userType, int adminId)
-    {
-        BaseUser? user = userType switch
-        {
-            "Student" => await _studentRepo.GetByIdAsync(id),
-            "Faculty" => await _facultyRepo.GetByIdAsync(id),
-            "Admin" => await _adminRepo.GetByIdAsync(id),
-            _ => null
-        };
-
-        if (user == null) return ServiceResult.Fail("User not found.");
-        user.IsActive = false;
-
-        switch (userType)
-        {
-            case "Student": await _studentRepo.UpdateAsync((Student)user); break;
-            case "Faculty": await _facultyRepo.UpdateAsync((Faculty)user); break;
-            case "Admin": await _adminRepo.UpdateAsync((Models.Authentication.Admin)user); break;
-        }
+        var oldRole = user.Role;
+        user.Role = role;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepo.UpdateAsync(user);
 
         await _activityLogRepo.CreateAsync(new ActivityLog
         {
-            PerformedByUserId = adminId, PerformedByUserType = "Admin",
-            Action = "UserDeactivated", EntityType = userType, EntityId = id
+            PerformedByUserId = adminId,
+            PerformedByUserType = "Admin",
+            Action = "UserRoleChanged",
+            EntityType = "User",
+            EntityId = userId,
+            Details = $"User {user.Email} role changed from {oldRole} to {role} by admin"
         });
 
-        return ServiceResult.Ok("User deactivated.");
+        return ServiceResult.Ok("User role updated successfully.");
     }
 
-    public async Task<ServiceResult> ActivateUserAsync(int id, string userType, int adminId)
+    public async Task<ServiceResult> DeleteUserAsync(int userId, int adminId)
     {
-        BaseUser? user = userType switch
-        {
-            "Student" => await _studentRepo.GetByIdAsync(id),
-            "Faculty" => await _facultyRepo.GetByIdAsync(id),
-            "Admin" => await _adminRepo.GetByIdAsync(id),
-            _ => null
-        };
+        var user = await _userRepo.GetByIdAsync(userId);
+        if (user == null)
+            return ServiceResult.Fail("User not found.");
 
-        if (user == null) return ServiceResult.Fail("User not found.");
-        user.IsActive = true;
-
-        switch (userType)
-        {
-            case "Student": await _studentRepo.UpdateAsync((Student)user); break;
-            case "Faculty": await _facultyRepo.UpdateAsync((Faculty)user); break;
-            case "Admin": await _adminRepo.UpdateAsync((Models.Authentication.Admin)user); break;
-        }
-
-        return ServiceResult.Ok("User activated.");
-    }
-
-    public async Task<ServiceResult> DeleteUserAsync(int id, string userType, int adminId)
-    {
-        switch (userType)
-        {
-            case "Student": await _studentRepo.DeleteAsync(id); break;
-            case "Faculty": await _facultyRepo.DeleteAsync(id); break;
-            case "Admin": await _adminRepo.DeleteAsync(id); break;
-            default: return ServiceResult.Fail("Invalid user type.");
-        }
+        await _userRepo.DeleteAsync(userId);
 
         await _activityLogRepo.CreateAsync(new ActivityLog
         {
-            PerformedByUserId = adminId, PerformedByUserType = "Admin",
-            Action = "UserDeleted", EntityType = userType, EntityId = id
+            PerformedByUserId = adminId,
+            PerformedByUserType = "Admin",
+            Action = "UserDeleted",
+            EntityType = "User",
+            EntityId = userId,
+            Details = $"User {user.Email} deleted by admin"
         });
 
-        return ServiceResult.Ok("User deleted.");
+        return ServiceResult.Ok("User deleted successfully.");
     }
 
     public async Task<ServiceResult<DashboardStatsDto>> GetDashboardStatsAsync()
     {
-        var students = await _studentRepo.GetAllAsync();
-        var faculties = await _facultyRepo.GetAllAsync();
         var admins = await _adminRepo.GetAllAsync();
-        var clubs = await _clubRepo.GetAllAsync();
+        var totalAdmins = admins.Count();
+
+        var totalUsers = await _userRepo.CountAsync();
+        var normalStudentCount = await _userRepo.CountByRoleAsync(UserRoles.NormalStudent);
+        var mediaClubCount = await _userRepo.CountByRoleAsync(UserRoles.MediaClub);
+        var sportsClubCount = await _userRepo.CountByRoleAsync(UserRoles.SportsClub);
+        var eventManagementCount = await _userRepo.CountByRoleAsync(UserRoles.EventManagement);
 
         return ServiceResult<DashboardStatsDto>.Ok(new DashboardStatsDto
         {
-            TotalStudents = students.Count,
-            TotalFaculty = faculties.Count,
-            TotalAdmins = admins.Count,
-            TotalClubs = clubs.Count,
-            ActiveStudents = students.Count(s => s.IsActive),
-            ClubStats = clubs.Select(c => new ClubStatDto
-            {
-                ClubName = c.Name,
-                MemberCount = c.StudentClubs?.Count ?? 0
-            }).ToList()
+            TotalUsers = totalUsers,
+            TotalAdmins = totalAdmins,
+            NormalStudentCount = normalStudentCount,
+            MediaClubCount = mediaClubCount,
+            SportsClubCount = sportsClubCount,
+            EventManagementCount = eventManagementCount
         });
     }
 
-    // ---- Private Helpers ----
-
-    private async Task<string> GenerateUniqueUsername(string firstName, string lastName)
+    private static UserListDto MapUserToDto(User user)
     {
-        var baseName = Regex.Replace($"{firstName.ToLower().Trim()}{lastName.ToLower().Trim()[..Math.Min(1, lastName.Trim().Length)]}", @"[^a-z]", "");
-        var random = new Random();
-        string username;
-        do
+        return new UserListDto
         {
-            username = $"{baseName}{random.Next(100, 999)}";
-        } while (await _studentRepo.UsernameExistsAsync(username));
-
-        return username;
+            Id = user.Id,
+            Email = user.Email,
+            Username = user.Username,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            UserType = "User",
+            Role = user.Role,
+            Department = user.Department,
+            IsActive = user.IsActive,
+            CreatedAt = user.CreatedAt
+        };
     }
 
     private static string GenerateSecurePassword()
     {
-        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-        const string lower = "abcdefghjkmnpqrstuvwxyz";
-        const string digits = "23456789";
-        const string special = "!@#$%";
+        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%";
         var random = new Random();
-
-        var password = new char[12];
-        password[0] = upper[random.Next(upper.Length)];
-        password[1] = lower[random.Next(lower.Length)];
-        password[2] = digits[random.Next(digits.Length)];
-        password[3] = special[random.Next(special.Length)];
-
-        var allChars = upper + lower + digits + special;
-        for (int i = 4; i < 12; i++)
-            password[i] = allChars[random.Next(allChars.Length)];
-
-        // Shuffle
-        for (int i = password.Length - 1; i > 0; i--)
-        {
-            int j = random.Next(i + 1);
-            (password[i], password[j]) = (password[j], password[i]);
-        }
-
-        return new string(password);
-    }
-
-    private async Task<string> GenerateStudentId()
-    {
-        var year = DateTime.UtcNow.Year.ToString();
-        var count = await _studentRepo.CountAsync() + 1;
-        return $"STU{year}{count:D4}";
-    }
-
-    private static bool IsValidEmail(string email)
-    {
-        try
-        {
-            var addr = new System.Net.Mail.MailAddress(email);
-            return addr.Address == email;
-        }
-        catch { return false; }
-    }
-
-    private async Task<List<BulkImportRow>> ParseFileAsync(Stream fileStream, string fileName)
-    {
-        var rows = new List<BulkImportRow>();
-
-        if (fileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
-        {
-            using var reader = new StreamReader(fileStream);
-            // Skip header
-            await reader.ReadLineAsync();
-            string? line;
-            while ((line = await reader.ReadLineAsync()) != null)
-            {
-                var parts = line.Split(',');
-                if (parts.Length >= 3)
-                {
-                    rows.Add(new BulkImportRow
-                    {
-                        Email = parts[0].Trim().Trim('"'),
-                        FirstName = parts[1].Trim().Trim('"'),
-                        LastName = parts[2].Trim().Trim('"'),
-                        DepartmentId = parts.Length > 3 && int.TryParse(parts[3].Trim(), out var deptId) ? deptId : 1
-                    });
-                }
-            }
-        }
-        else if (fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) || fileName.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
-        {
-            using var workbook = new XLWorkbook(fileStream);
-            var worksheet = workbook.Worksheets.First();
-            var rowCount = worksheet.LastRowUsed()?.RowNumber() ?? 0;
-
-            for (int i = 2; i <= rowCount; i++) // Skip header row
-            {
-                var email = worksheet.Cell(i, 1).GetString().Trim();
-                var firstName = worksheet.Cell(i, 2).GetString().Trim();
-                var lastName = worksheet.Cell(i, 3).GetString().Trim();
-                var deptStr = worksheet.Cell(i, 4).GetString().Trim();
-                int.TryParse(deptStr, out var deptId);
-
-                if (!string.IsNullOrEmpty(email))
-                {
-                    rows.Add(new BulkImportRow
-                    {
-                        Email = email,
-                        FirstName = firstName,
-                        LastName = lastName,
-                        DepartmentId = deptId > 0 ? deptId : 1
-                    });
-                }
-            }
-        }
-
-        return rows;
-    }
-
-    private static UserListDto MapStudentToUserList(Student s)
-    {
-        return new UserListDto
-        {
-            Id = s.Id,
-            Email = s.Email,
-            FirstName = s.FirstName,
-            LastName = s.LastName,
-            UserType = "Student",
-            Username = s.Username,
-            IsActive = s.IsActive,
-            MustChangePassword = s.MustChangePassword,
-            Status = s.Status,
-            CreatedAt = s.CreatedAt,
-            ClubMemberships = s.StudentClubs?.Select(sc => $"{sc.Club?.Name}:{sc.Position}").ToList() ?? new()
-        };
-    }
-
-    private class BulkImportRow
-    {
-        public string Email { get; set; } = string.Empty;
-        public string FirstName { get; set; } = string.Empty;
-        public string LastName { get; set; } = string.Empty;
-        public int DepartmentId { get; set; }
+        return new string(Enumerable.Repeat(chars, 12).Select(s => s[random.Next(s.Length)]).ToArray());
     }
 }

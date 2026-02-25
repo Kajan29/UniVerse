@@ -2,7 +2,7 @@ using UniVerse.Api.Data;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services.Email;
-      using AdminModel = UniVerse.Api.Models.Authentication.Admin;
+using AdminModel = UniVerse.Api.Models.Authentication.Admin;
 
 namespace UniVerse.Api.Services;
 
@@ -35,9 +35,6 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         // Auto-create admin if ADMIN_EMAIL is configured and no admin exists
         await SeedAdminAsync();
-
-        // Seed default clubs
-        await SeedDefaultClubsAsync();
     }
 
     private async Task SeedAdminAsync()
@@ -66,7 +63,6 @@ public class DatabaseSeederService : IDatabaseSeederService
             LastName = "Admin",
             Department = "Administration",
             Role = "superadmin",
-            AccessLevel = "full",
             IsActive = true,
             MustChangePassword = true,
             EmailVerified = true,
@@ -89,47 +85,10 @@ public class DatabaseSeederService : IDatabaseSeederService
         }
     }
 
-    private async Task SeedDefaultClubsAsync()
-    {
-        if (_context.Clubs.Any())
-            return;
-
-        var clubs = new[]
-        {
-            new Models.Club.Club { Name = "Media Club", Description = "Photography, videography, and media content creation" },
-            new Models.Club.Club { Name = "Sports Club", Description = "Sports events and athletics coordination" },
-            new Models.Club.Club { Name = "Event Management", Description = "University event planning and coordination" }
-        };
-
-        _context.Clubs.AddRange(clubs);
-        await _context.SaveChangesAsync();
-        _logger.LogInformation("Default clubs seeded: {Clubs}", string.Join(", ", clubs.Select(c => c.Name)));
-    }
-
     private static string GenerateSecurePassword()
     {
-        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-        const string lower = "abcdefghjkmnpqrstuvwxyz";
-        const string digits = "23456789";
-        const string special = "!@#$%";
+        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%";
         var random = new Random();
-
-        var password = new char[14];
-        password[0] = upper[random.Next(upper.Length)];
-        password[1] = lower[random.Next(lower.Length)];
-        password[2] = digits[random.Next(digits.Length)];
-        password[3] = special[random.Next(special.Length)];
-
-        var allChars = upper + lower + digits + special;
-        for (int i = 4; i < 14; i++)
-            password[i] = allChars[random.Next(allChars.Length)];
-
-        for (int i = password.Length - 1; i > 0; i--)
-        {
-            int j = random.Next(i + 1);
-            (password[i], password[j]) = (password[j], password[i]);
-        }
-
-        return new string(password);
+        return new string(Enumerable.Repeat(chars, 12).Select(s => s[random.Next(s.Length)]).ToArray());
     }
 }

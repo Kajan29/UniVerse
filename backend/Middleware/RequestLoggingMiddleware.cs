@@ -1,4 +1,5 @@
-// TODO: Implement RequestLoggingMiddleware
+using System.Diagnostics;
+
 namespace UniVerse.Api.Middleware;
 
 public class RequestLoggingMiddleware
@@ -12,20 +13,22 @@ public class RequestLoggingMiddleware
         _logger = logger;
     }
 
-    public async Task InvokeAsync(HttpContext context)
+    public async Task Invoke(HttpContext context)
     {
-        _logger.LogInformation(
-            "Request: {Method} {Path} at {Time}",
-            context.Request.Method,
-            context.Request.Path,
-            DateTime.UtcNow);
+        var stopwatch = Stopwatch.StartNew();
+        var requestMethod = context.Request.Method;
+        var requestPath = context.Request.Path;
+
+        _logger.LogInformation("Incoming request: {Method} {Path}", requestMethod, requestPath);
 
         await _next(context);
 
+        stopwatch.Stop();
+        var statusCode = context.Response.StatusCode;
+        var elapsedMs = stopwatch.ElapsedMilliseconds;
+
         _logger.LogInformation(
-            "Response: {StatusCode} for {Method} {Path}",
-            context.Response.StatusCode,
-            context.Request.Method,
-            context.Request.Path);
+            "Completed request: {Method} {Path} - Status: {StatusCode} - Duration: {Duration}ms",
+            requestMethod, requestPath, statusCode, elapsedMs);
     }
 }

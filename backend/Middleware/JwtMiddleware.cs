@@ -1,4 +1,3 @@
-// TODO: Implement JwtMiddleware
 using UniVerse.Api.Helpers;
 
 namespace UniVerse.Api.Middleware;
@@ -6,27 +5,40 @@ namespace UniVerse.Api.Middleware;
 public class JwtMiddleware
 {
     private readonly RequestDelegate _next;
+    private readonly JwtHelper _jwtHelper;
 
-    public JwtMiddleware(RequestDelegate next)
+    public JwtMiddleware(RequestDelegate next, JwtHelper jwtHelper)
     {
         _next = next;
+        _jwtHelper = jwtHelper;
     }
 
-    public async Task InvokeAsync(HttpContext context, JwtHelper jwtHelper)
+    public async Task Invoke(HttpContext context)
     {
         var token = context.Request.Headers["Authorization"]
             .FirstOrDefault()?.Split(" ").Last();
 
         if (token != null)
         {
-            // TODO: Attach user to context on successful jwt validation
-            var principal = jwtHelper.ValidateToken(token);
+            AttachUserToContext(context, token);
+        }
+
+        await _next(context);
+    }
+
+    private void AttachUserToContext(HttpContext context, string token)
+    {
+        try
+        {
+            var principal = _jwtHelper.ValidateToken(token);
             if (principal != null)
             {
                 context.User = principal;
             }
         }
-
-        await _next(context);
+        catch
+        {
+            // Token validation failed - do nothing
+        }
     }
 }

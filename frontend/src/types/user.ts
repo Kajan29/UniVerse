@@ -1,11 +1,11 @@
 export interface User {
   id: number;
   email: string;
+  username?: string;
   firstName: string;
   lastName: string;
-  userType: 'Student' | 'Faculty' | 'Admin';
-  role: string;
-  clubRoles: string[];
+  userType: 'User' | 'Admin';
+  role: string; // NormalStudent, MediaClub, SportsClub, EventManagement, admin, superadmin
   isFirstLogin: boolean;
 }
 
@@ -34,11 +34,11 @@ export interface AuthResponse {
   userType: string;
   userId: number;
   email: string;
+  username?: string;
   firstName: string;
   lastName: string;
   isFirstLogin: boolean;
   role: string;
-  clubRoles: string[];
 }
 
 export interface Club {
@@ -62,24 +62,23 @@ export interface ClubMember {
 export interface UserListItem {
   id: number;
   email: string;
+  username: string;
   firstName: string;
   lastName: string;
   userType: string;
-  username: string;
+  role: string;
+  department?: string;
   isActive: boolean;
-  mustChangePassword: boolean;
-  status: string;
   createdAt: string;
-  clubMemberships: string[];
 }
 
 export interface DashboardStats {
-  totalStudents: number;
-  totalFaculty: number;
+  totalUsers: number;
   totalAdmins: number;
-  totalClubs: number;
-  activeStudents: number;
-  clubStats: { clubName: string; memberCount: number }[];
+  normalStudentCount: number;
+  mediaClubCount: number;
+  sportsClubCount: number;
+  eventManagementCount: number;
 }
 
 export interface BulkImportResult {

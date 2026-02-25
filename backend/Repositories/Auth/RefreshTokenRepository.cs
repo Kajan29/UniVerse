@@ -36,8 +36,27 @@ public class RefreshTokenRepository
             .ToListAsync();
 
         foreach (var t in tokens)
+        {
             t.IsRevoked = true;
+            t.RevokedAt = DateTime.UtcNow;
+        }
 
         await _context.SaveChangesAsync();
     }
+
+    public async Task RemoveExpiredTokensAsync()
+    {
+        var expired = await _context.RefreshTokens
+            .Where(rt => rt.ExpiresAt < DateTime.UtcNow)
+            .ToListAsync();
+
+        _context.RefreshTokens.RemoveRange(expired);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<List<RefreshToken>> GetActiveTokensByUserAsync(int userId, string userType)
+        => await _context.RefreshTokens
+            .Where(rt => rt.UserId == userId && rt.UserType == userType && !rt.IsRevoked && !rt.IsUsed && rt.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(rt => rt.CreatedAt)
+            .ToListAsync();
 }

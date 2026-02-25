@@ -8,15 +8,6 @@ import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import UserManagement from './pages/UserManagement';
-import ClubManagement from './pages/ClubManagement';
-import Students from './pages/Students';
-import Faculty from './pages/Faculty';
-import Courses from './pages/Courses';
-import Departments from './pages/Departments';
-import Attendance from './pages/Attendance';
-import Grades from './pages/Grades';
-import Library from './pages/Library';
-import Fees from './pages/Fees';
 
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -77,23 +68,16 @@ function App() {
           <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
 
           {/* Admin routes */}
+          <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="/admin/users" element={<AdminRoute><UserManagement /></AdminRoute>} />
-          <Route path="/admin/clubs" element={<AdminRoute><ClubManagement /></AdminRoute>} />
 
-          {/* Protected routes */}
+          {/* User dashboard */}
           <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
-          <Route path="/faculty" element={<ProtectedRoute><Faculty /></ProtectedRoute>} />
-          <Route path="/courses" element={<ProtectedRoute><Courses /></ProtectedRoute>} />
-          <Route path="/departments" element={<ProtectedRoute><Departments /></ProtectedRoute>} />
-          <Route path="/attendance" element={<ProtectedRoute><Attendance /></ProtectedRoute>} />
-          <Route path="/grades" element={<ProtectedRoute><Grades /></ProtectedRoute>} />
-          <Route path="/library" element={<ProtectedRoute><Library /></ProtectedRoute>} />
-          <Route path="/fees" element={<ProtectedRoute><Fees /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
 
           {/* Catch-all */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </Router>
     </AuthProvider>

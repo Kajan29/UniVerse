@@ -1,5 +1,5 @@
 import api from './api';
-import type { UserListItem, DashboardStats, BulkImportResult, BulkImportPreview, ActivityLog } from '../types/user';
+import type { UserListItem, DashboardStats, ActivityLog } from '../types/user';
 
 export const adminService = {
   getDashboard: async (): Promise<DashboardStats> => {
@@ -7,60 +7,45 @@ export const adminService = {
     return response.data;
   },
 
-  getAllUsers: async (): Promise<UserListItem[]> => {
-    const response = await api.get('/admin/users');
+  getAllUsers: async (role?: string, isActive?: boolean): Promise<UserListItem[]> => {
+    const params = new URLSearchParams();
+    if (role) params.append('role', role);
+    if (isActive !== undefined) params.append('isActive', String(isActive));
+    const response = await api.get(`/admin/users?${params.toString()}`);
     return response.data;
   },
 
-  getUser: async (userType: string, id: number) => {
-    const response = await api.get(`/admin/users/${userType}/${id}`);
+  getUser: async (id: number) => {
+    const response = await api.get(`/admin/users/${id}`);
     return response.data;
   },
 
-  createStudent: async (data: {
+  createUser: async (data: {
     email: string;
+    username: string;
     firstName: string;
     lastName: string;
-    departmentId: number;
+    role: string;
+    department?: string;
     phoneNumber?: string;
     address?: string;
-    dateOfBirth?: string;
-    gender?: string;
   }): Promise<UserListItem> => {
-    const response = await api.post('/admin/students', data);
+    const response = await api.post('/admin/users', data);
     return response.data;
   },
 
-  previewBulkImport: async (file: File): Promise<BulkImportPreview> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    const response = await api.post('/admin/students/bulk-import/preview', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+  updateUserStatus: async (id: number, isActive: boolean) => {
+    const response = await api.put(`/admin/users/${id}/status`, { isActive });
     return response.data;
   },
 
-  bulkImportStudents: async (file: File): Promise<BulkImportResult> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    const response = await api.post('/admin/students/bulk-import', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+  updateUserRole: async (id: number, role: string) => {
+    const response = await api.put(`/admin/users/${id}/role`, { role });
     return response.data;
   },
 
-  deactivateUser: async (userType: string, id: number) => {
-    const response = await api.post(`/admin/users/${userType}/${id}/deactivate`);
-    return response.data;
-  },
-
-  activateUser: async (userType: string, id: number) => {
-    const response = await api.post(`/admin/users/${userType}/${id}/activate`);
-    return response.data;
-  },
-
-  deleteUser: async (userType: string, id: number) => {
-    const response = await api.delete(`/admin/users/${userType}/${id}`);
+  deleteUser: async (id: number) => {
+    const response = await api.delete(`/admin/users/${id}`);
     return response.data;
   },
 

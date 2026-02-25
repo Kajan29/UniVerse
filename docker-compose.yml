@@ -1,6 +1,7 @@
 version: '3.8'
 
 services:
+  # MySQL Database
   mysql:
     image: mysql:8.0
     container_name: universe-mysql
@@ -16,7 +17,13 @@ services:
       - mysql_data:/var/lib/mysql
     networks:
       - universe-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
+  # Backend API
   backend:
     build:
       context: ./backend
@@ -26,16 +33,38 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:5000
-      DB_CONNECTION: ${DB_CONNECTION:-Server=mysql;Port=3306;Database=universe_db;User=universe_user;Password=universe_password;}
-      JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key}
+      DB_CONNECTION_STRING: ${DB_CONNECTION:-Server=mysql;Port=3306;Database=universe_db;User=universe_user;Password=universe_password;}
+      JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key-change-this-in-production}
       JWT_EXPIRY_MINUTES: ${JWT_EXPIRY_MINUTES:-60}
+      JWT_REFRESH_TOKEN_EXPIRY_DAYS: ${JWT_REFRESH_TOKEN_EXPIRY_DAYS:-7}
+      JWT_ISSUER: ${JWT_ISSUER:-UniVerseAPI}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-UniVerseClient}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@universe.com}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-UniVerse System}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@university.edu}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
     ports:
       - "5000:5000"
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
     networks:
       - universe-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
+  # Frontend
   frontend:
     build:
       context: ./frontend
@@ -48,10 +77,16 @@ services:
       - backend
     networks:
       - universe-network
-
-volumes:
-  mysql_data:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
 networks:
   universe-network:
     driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local

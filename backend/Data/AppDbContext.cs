@@ -24,29 +24,89 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // ---- User ----
-        modelBuilder.Entity<User>(e =>
+        // User configuration
+        modelBuilder.Entity<User>(entity =>
         {
-            e.HasIndex(u => u.Email).IsUnique();
-            e.HasIndex(u => u.Username).IsUnique();
+            entity.ToTable("Users");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.HasIndex(e => e.Username).IsUnique();
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.PasswordHash).IsRequired();
+            entity.Property(e => e.FirstName).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.LastName).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Username).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.PhoneNumber).HasMaxLength(20);
+            entity.Property(e => e.Address).HasMaxLength(500);
+            entity.Property(e => e.Role).HasMaxLength(30).HasDefaultValue("NormalStudent");
+            entity.Property(e => e.Department).HasMaxLength(100);
+            entity.Property(e => e.Gender).HasMaxLength(20);
+            entity.Property(e => e.StudentId).HasMaxLength(50);
+            entity.Property(e => e.Bio).HasMaxLength(1000);
         });
 
-        // ---- Admin ----
-        modelBuilder.Entity<Admin>(e =>
+        // Admin configuration
+        modelBuilder.Entity<Admin>(entity =>
         {
-            e.HasIndex(a => a.Email).IsUnique();
+            entity.ToTable("Admins");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.PasswordHash).IsRequired();
+            entity.Property(e => e.FirstName).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.LastName).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Role).HasMaxLength(20).HasDefaultValue("admin");
+            entity.Property(e => e.Department).HasMaxLength(100);
         });
 
-        // ---- RefreshToken ----
-        modelBuilder.Entity<RefreshToken>(e =>
+        // RefreshToken configuration
+        modelBuilder.Entity<RefreshToken>(entity =>
         {
-            e.HasIndex(rt => rt.Token).IsUnique();
+            entity.ToTable("RefreshTokens");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.Property(e => e.Token).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.JwtId).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.UserType).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.ReplacedByToken).HasMaxLength(500);
+            entity.Property(e => e.RevokedByIp).HasMaxLength(50);
         });
 
-        // ---- EmailOTP ----
-        modelBuilder.Entity<EmailOTP>(e =>
+        // EmailOTP configuration
+        modelBuilder.Entity<EmailOTP>(entity =>
         {
-            e.HasIndex(o => new { o.Email, o.Purpose });
+            entity.ToTable("EmailOTPs");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Email);
+            entity.HasIndex(e => new { e.Email, e.Purpose });
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.OtpCode).IsRequired().HasMaxLength(6);
+            entity.Property(e => e.Purpose).HasMaxLength(50);
+        });
+
+        // LoginLog configuration
+        modelBuilder.Entity<LoginLog>(entity =>
+        {
+            entity.ToTable("LoginLogs");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Email);
+            entity.Property(e => e.Email).HasMaxLength(100);
+            entity.Property(e => e.UserType).HasMaxLength(20);
+            entity.Property(e => e.IpAddress).HasMaxLength(50);
+            entity.Property(e => e.UserAgent).HasMaxLength(500);
+            entity.Property(e => e.DeviceInfo).HasMaxLength(200);
+        });
+
+        // ActivityLog configuration
+        modelBuilder.Entity<ActivityLog>(entity =>
+        {
+            entity.ToTable("ActivityLogs");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.EntityType);
+            entity.Property(e => e.Action).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.EntityType).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.PerformedByUserType).HasMaxLength(20);
+            entity.Property(e => e.Details).HasMaxLength(2000);
         });
     }
 }

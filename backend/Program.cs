@@ -8,11 +8,9 @@ using UniVerse.Api.Helpers;
 using UniVerse.Api.Middleware;
 using UniVerse.Api.Repositories;
 using UniVerse.Api.Repositories.Auth;
-using UniVerse.Api.Repositories.Club;
 using UniVerse.Api.Services;
 using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.Auth;
-using UniVerse.Api.Services.Club;
 using UniVerse.Api.Services.Email;
 
 // Load .env file if present
@@ -80,18 +78,15 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 
 // ---- Repositories ----
-builder.Services.AddScoped<StudentRepository>();
+builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<AdminRepository>();
-builder.Services.AddScoped<FacultyRepository>();
 builder.Services.AddScoped<RefreshTokenRepository>();
 builder.Services.AddScoped<LoginLogRepository>();
-builder.Services.AddScoped<ClubRepository>();
 builder.Services.AddScoped<ActivityLogRepository>();
 
 // ---- Services ----
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<IClubService, ClubService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 

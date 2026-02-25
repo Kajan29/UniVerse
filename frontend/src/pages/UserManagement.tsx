@@ -1,26 +1,59 @@
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { adminService } from '../services/adminService';
-import type { UserListItem, BulkImportPreview, BulkImportResult } from '../types/user';
+import type { UserListItem } from '../types/user';
+
+type UserRole = 'NormalStudent' | 'MediaClub' | 'SportsClub' | 'EventManagement';
+
+interface CreateUserForm {
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  department: string;
+  phoneNumber: string;
+}
+
+const initialForm: CreateUserForm = {
+  email: '',
+  username: '',
+  firstName: '',
+  lastName: '',
+  role: 'NormalStudent',
+  department: '',
+  phoneNumber: '',
+};
+
+const roleColors: Record<string, string> = {
+  NormalStudent: 'bg-green-100 text-green-700',
+  MediaClub: 'bg-blue-100 text-blue-700',
+  SportsClub: 'bg-orange-100 text-orange-700',
+  EventManagement: 'bg-purple-100 text-purple-700',
+};
+
+const roleLabels: Record<string, string> = {
+  NormalStudent: 'Normal Student',
+  MediaClub: 'Media Club',
+  SportsClub: 'Sports Club',
+  EventManagement: 'Event Management',
+};
 
 function UserManagement() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [users, setUsers] = useState<UserListItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
-  const [showCreate, setShowCreate] = useState(false);
-  const [showBulk, setShowBulk] = useState(false);
+  const [filter, setFilter] = useState<string>('all');
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState<CreateUserForm>(initialForm);
+  const [formLoading, setFormLoading] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Create form
-  const [form, setForm] = useState({ email: '', firstName: '', lastName: '', departmentId: 1, phoneNumber: '', gender: '' });
-  const [createLoading, setCreateLoading] = useState(false);
-  const [createMsg, setCreateMsg] = useState('');
-
-  // Bulk import
-  const [bulkFile, setBulkFile] = useState<File | null>(null);
-  const [bulkPreview, setBulkPreview] = useState<BulkImportPreview | null>(null);
-  const [bulkResult, setBulkResult] = useState<BulkImportResult | null>(null);
-  const [bulkLoading, setBulkLoading] = useState(false);
-
-  useEffect(() => { loadUsers(); }, []);
+  useEffect(() => {
+    loadUsers();
+  }, []);
 
   const loadUsers = async () => {
     try {
@@ -28,7 +61,7 @@ function UserManagement() {
       const data = await adminService.getAllUsers();
       setUsers(data);
     } catch (err) {
-      console.error(err);
+      console.error('Failed to load users:', err);
     } finally {
       setLoading(false);
     }
@@ -36,277 +69,415 @@ function UserManagement() {
 
   const filteredUsers = users.filter((u) => {
     if (filter === 'all') return true;
-    return u.userType.toLowerCase() === filter;
+    if (filter === 'active') return u.isActive;
+    if (filter === 'inactive') return !u.isActive;
+    return u.role === filter;
   });
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCreateLoading(true);
-    setCreateMsg('');
+    setFormLoading(true);
+    setMessage(null);
+
     try {
-      await adminService.createStudent(form);
-      setCreateMsg('Student created! Credentials sent via email.');
-      setForm({ email: '', firstName: '', lastName: '', departmentId: 1, phoneNumber: '', gender: '' });
+      await adminService.createUser({
+        email: form.email,
+        username: form.username,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        role: form.role,
+        department: form.department,
+        phoneNumber: form.phoneNumber,
+      });
+      setMessage({ type: 'success', text: 'User created! Credentials sent via email.' });
+      setForm(initialForm);
       loadUsers();
+      setTimeout(() => {
+        setShowModal(false);
+        setMessage(null);
+      }, 1500);
     } catch (err: any) {
-      setCreateMsg(err.response?.data?.message || 'Failed to create student.');
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to create user' });
     } finally {
-      setCreateLoading(false);
+      setFormLoading(false);
     }
   };
 
-  const handlePreview = async () => {
-    if (!bulkFile) return;
-    setBulkLoading(true);
+  const toggleUserStatus = async (userItem: UserListItem) => {
     try {
-      const preview = await adminService.previewBulkImport(bulkFile);
-      setBulkPreview(preview);
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setBulkLoading(false);
-    }
-  };
-
-  const handleBulkImport = async () => {
-    if (!bulkFile) return;
-    setBulkLoading(true);
-    try {
-      const result = await adminService.bulkImportStudents(bulkFile);
-      setBulkResult(result);
-      setBulkPreview(null);
-      loadUsers();
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setBulkLoading(false);
-    }
-  };
-
-  const toggleActive = async (user: UserListItem) => {
-    try {
-      if (user.isActive) {
-        await adminService.deactivateUser(user.userType, user.id);
-      } else {
-        await adminService.activateUser(user.userType, user.id);
-      }
+      await adminService.updateUserStatus(userItem.id, !userItem.isActive);
       loadUsers();
     } catch (err) {
-      console.error(err);
+      console.error('Failed to toggle user status:', err);
     }
   };
 
-  const deleteUser = async (user: UserListItem) => {
-    if (!confirm(`Delete ${user.firstName} ${user.lastName}?`)) return;
+  const deleteUser = async (userItem: UserListItem) => {
+    if (!window.confirm(`Are you sure you want to delete ${userItem.firstName} ${userItem.lastName}?`)) {
+      return;
+    }
+
     try {
-      await adminService.deleteUser(user.userType, user.id);
+      await adminService.deleteUser(userItem.id);
       loadUsers();
     } catch (err) {
-      console.error(err);
+      console.error('Failed to delete user:', err);
     }
   };
 
-  const getRoleBadge = (user: UserListItem) => {
-    const badges: JSX.Element[] = [];
-    const baseStyle = { padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' as const, marginRight: '4px' };
-
-    if (user.userType === 'Admin')
-      badges.push(<span key="admin" style={{ ...baseStyle, background: '#e74c3c', color: '#fff' }}>Admin</span>);
-    else if (user.userType === 'Faculty')
-      badges.push(<span key="faculty" style={{ ...baseStyle, background: '#8e44ad', color: '#fff' }}>Faculty</span>);
-    else
-      badges.push(<span key="student" style={{ ...baseStyle, background: '#27ae60', color: '#fff' }}>Student</span>);
-
-    user.clubMemberships?.forEach((cm, i) => {
-      const [club, pos] = cm.split(':');
-      const color = pos === 'president' ? '#8e44ad' : pos === 'vice_president' ? '#e67e22' : pos === 'secretary' ? '#2980b9' : '#95a5a6';
-      badges.push(
-        <span key={`club-${i}`} style={{ ...baseStyle, background: color, color: '#fff' }}>
-          {club} • {pos.replace('_', ' ')}
-        </span>
-      );
-    });
-
-    return badges;
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
   };
+
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-gray-100">
+        <aside className="w-64 bg-gradient-to-b from-slate-900 to-slate-800 fixed left-0 top-0 bottom-0">
+          <div className="p-6 border-b border-white/10 flex items-center gap-3">
+            <span className="text-2xl">🎓</span>
+            <span className="text-xl font-bold text-white">UniVerse</span>
+          </div>
+        </aside>
+        <main className="flex-1 ml-64 flex items-center justify-center">
+          <div className="text-center">
+            <div className="w-10 h-10 border-4 border-gray-200 border-t-indigo-500 rounded-full animate-spin mx-auto"></div>
+            <p className="mt-4 text-gray-500">Loading users...</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
-    <div className="container" style={{ padding: '24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <h1>User Management</h1>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button onClick={() => { setShowCreate(!showCreate); setShowBulk(false); }}
-            style={{ padding: '8px 16px', background: '#4a90d9', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
-            ➕ Create Student
-          </button>
-          <button onClick={() => { setShowBulk(!showBulk); setShowCreate(false); }}
-            style={{ padding: '8px 16px', background: '#27ae60', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
-            📤 Bulk Import
-          </button>
+    <div className="flex min-h-screen bg-gray-100">
+      {/* Sidebar */}
+      <aside className="w-64 bg-gradient-to-b from-slate-900 to-slate-800 fixed left-0 top-0 bottom-0 flex flex-col z-50">
+        <div className="p-6 border-b border-white/10 flex items-center gap-3">
+          <span className="text-2xl">🎓</span>
+          <span className="text-xl font-bold text-white tracking-tight">UniVerse</span>
         </div>
-      </div>
 
-      {/* Create Student Form */}
-      {showCreate && (
-        <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
-          <h3 style={{ marginBottom: '16px' }}>Create Student Account</h3>
-          {createMsg && <p style={{ color: createMsg.includes('created') ? '#27ae60' : '#e74c3c', marginBottom: '12px' }}>{createMsg}</p>}
-          <form onSubmit={handleCreate} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <input placeholder="Email *" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="form-input" />
-            <input placeholder="First Name *" required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="form-input" />
-            <input placeholder="Last Name *" required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className="form-input" />
-            <input placeholder="Department ID" type="number" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: parseInt(e.target.value) || 1 })} className="form-input" />
-            <input placeholder="Phone" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} className="form-input" />
-            <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="form-input">
-              <option value="">Gender</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-              <option value="Other">Other</option>
-            </select>
-            <button type="submit" disabled={createLoading}
-              style={{ gridColumn: 'span 2', padding: '10px', background: '#4a90d9', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
-              {createLoading ? 'Creating...' : 'Create & Send Credentials'}
-            </button>
-          </form>
-          <p style={{ color: '#888', fontSize: '13px', marginTop: '8px' }}>
-            System will auto-generate username & password and send via email.
-          </p>
-        </div>
-      )}
+        <nav className="flex-1 p-3 space-y-1">
+          <Link to="/admin" className="flex items-center gap-3 px-4 py-3 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors">
+            <span>📊</span>
+            <span className="font-medium">Dashboard</span>
+          </Link>
+          <Link to="/admin/users" className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/30">
+            <span>👥</span>
+            <span className="font-medium">User Management</span>
+          </Link>
+          <Link to="/admin/settings" className="flex items-center gap-3 px-4 py-3 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors">
+            <span>⚙️</span>
+            <span className="font-medium">Settings</span>
+          </Link>
+        </nav>
 
-      {/* Bulk Import */}
-      {showBulk && (
-        <div className="card" style={{ padding: '24px', marginBottom: '24px' }}>
-          <h3 style={{ marginBottom: '16px' }}>📤 Bulk Import Students</h3>
-          <p style={{ color: '#666', marginBottom: '12px' }}>Upload a CSV or Excel file with columns: Email, FirstName, LastName, DepartmentId</p>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '16px' }}>
-            <input type="file" accept=".csv,.xlsx,.xls" onChange={(e) => { setBulkFile(e.target.files?.[0] || null); setBulkPreview(null); setBulkResult(null); }} />
-            <button onClick={handlePreview} disabled={!bulkFile || bulkLoading}
-              style={{ padding: '8px 16px', background: '#f39c12', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
-              {bulkLoading ? 'Processing...' : 'Preview'}
-            </button>
-          </div>
-
-          {/* Preview Table */}
-          {bulkPreview && (
+        <div className="p-4 border-t border-white/10">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold text-sm">
+              {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
+            </div>
             <div>
-              <div style={{ display: 'flex', gap: '16px', marginBottom: '12px' }}>
-                <span>Total: <strong>{bulkPreview.totalRows}</strong></span>
-                <span style={{ color: '#27ae60' }}>Valid: <strong>{bulkPreview.validRows}</strong></span>
-                <span style={{ color: '#e74c3c' }}>Invalid: <strong>{bulkPreview.invalidRows}</strong></span>
-              </div>
-              <div style={{ maxHeight: '300px', overflow: 'auto', marginBottom: '12px' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-                  <thead>
-                    <tr style={{ background: '#f8f9fa' }}>
-                      <th style={{ padding: '8px' }}>#</th>
-                      <th style={{ padding: '8px' }}>Email</th>
-                      <th style={{ padding: '8px' }}>Name</th>
-                      <th style={{ padding: '8px' }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bulkPreview.rows.map((row) => (
-                      <tr key={row.row} style={{ borderTop: '1px solid #eee', background: row.isValid ? '#fff' : '#fff5f5' }}>
-                        <td style={{ padding: '8px' }}>{row.row}</td>
-                        <td style={{ padding: '8px' }}>{row.email}</td>
-                        <td style={{ padding: '8px' }}>{row.firstName} {row.lastName}</td>
-                        <td style={{ padding: '8px' }}>
-                          {row.isValid
-                            ? <span style={{ color: '#27ae60' }}>✅ Valid</span>
-                            : <span style={{ color: '#e74c3c' }}>❌ {row.error}</span>}
-                          {row.isDuplicate && <span style={{ color: '#f39c12', marginLeft: '4px' }}>(duplicate)</span>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <button onClick={handleBulkImport} disabled={bulkLoading || bulkPreview.validRows === 0}
-                style={{ padding: '10px 24px', background: '#27ae60', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
-                {bulkLoading ? 'Importing...' : `Import ${bulkPreview.validRows} Valid Rows`}
-              </button>
+              <div className="text-white font-semibold text-sm">{user?.firstName} {user?.lastName}</div>
+              <div className="text-white/50 text-xs capitalize">{user?.role}</div>
             </div>
-          )}
-
-          {/* Result */}
-          {bulkResult && (
-            <div style={{ padding: '16px', background: '#d4edda', borderRadius: '8px', marginTop: '12px' }}>
-              <p><strong>Import Complete!</strong></p>
-              <p>Success: {bulkResult.successCount} | Failed: {bulkResult.failedCount} | Total: {bulkResult.totalRows}</p>
-              {bulkResult.errors.length > 0 && (
-                <div style={{ marginTop: '8px' }}>
-                  <strong>Errors:</strong>
-                  <ul style={{ fontSize: '13px', color: '#721c24' }}>
-                    {bulkResult.errors.map((e) => <li key={e.row}>Row {e.row} ({e.email}): {e.reason}</li>)}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Filter Tabs */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-        {['all', 'student', 'faculty', 'admin'].map((f) => (
-          <button key={f} onClick={() => setFilter(f)}
-            style={{ padding: '6px 16px', borderRadius: '20px', border: 'none', cursor: 'pointer',
-              background: filter === f ? '#4a90d9' : '#e9ecef', color: filter === f ? '#fff' : '#333' }}>
-            {f.charAt(0).toUpperCase() + f.slice(1)}
+          </div>
+          <button
+            onClick={handleLogout}
+            className="w-full py-3 bg-red-500/15 border border-red-500/30 rounded-lg text-red-400 font-medium hover:bg-red-500/25 transition-colors"
+          >
+            Logout
           </button>
-        ))}
-      </div>
+        </div>
+      </aside>
 
-      {/* Users Table */}
-      {loading ? <p>Loading users...</p> : (
-        <div style={{ background: '#fff', borderRadius: '8px', overflow: 'auto', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      {/* Main Content */}
+      <main className="flex-1 ml-64 p-8">
+        <header className="flex justify-between items-start mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">User Management</h1>
+            <p className="text-gray-500 mt-1">Create, view, and manage all users in the system</p>
+          </div>
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-semibold rounded-xl hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/30 transition-all duration-300"
+          >
+            <span>➕</span> Create User
+          </button>
+        </header>
+
+        {/* Filter Tabs */}
+        <div className="flex flex-wrap gap-2 mb-6">
+          {[
+            { key: 'all', label: `All Users (${users.length})` },
+            { key: 'NormalStudent', label: 'Normal Students' },
+            { key: 'MediaClub', label: 'Media Club' },
+            { key: 'SportsClub', label: 'Sports Club' },
+            { key: 'EventManagement', label: 'Event Management' },
+            { key: 'active', label: 'Active' },
+            { key: 'inactive', label: 'Inactive' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setFilter(tab.key)}
+              className={`px-5 py-2.5 rounded-full font-medium transition-all duration-200 ${
+                filter === tab.key
+                  ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white'
+                  : 'bg-white border-2 border-gray-200 text-gray-600 hover:border-indigo-500'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Users Table */}
+        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+          <table className="w-full">
             <thead>
-              <tr style={{ background: '#f8f9fa', textAlign: 'left' }}>
-                <th style={{ padding: '12px' }}>Name</th>
-                <th style={{ padding: '12px' }}>Email</th>
-                <th style={{ padding: '12px' }}>Username</th>
-                <th style={{ padding: '12px' }}>Roles</th>
-                <th style={{ padding: '12px' }}>Status</th>
-                <th style={{ padding: '12px' }}>Actions</th>
+              <tr className="bg-gray-50">
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">User</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Role</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Department</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Joined</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {filteredUsers.map((user) => (
-                <tr key={`${user.userType}-${user.id}`} style={{ borderTop: '1px solid #eee' }}>
-                  <td style={{ padding: '12px' }}>
-                    <strong>{user.firstName} {user.lastName}</strong>
-                    {user.mustChangePassword && <span style={{ color: '#e74c3c', fontSize: '11px', marginLeft: '4px' }}>⚠ must change pw</span>}
-                  </td>
-                  <td style={{ padding: '12px', color: '#666' }}>{user.email}</td>
-                  <td style={{ padding: '12px', fontFamily: 'monospace', color: '#888' }}>{user.username}</td>
-                  <td style={{ padding: '12px' }}>{getRoleBadge(user)}</td>
-                  <td style={{ padding: '12px' }}>
-                    <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '12px',
-                      background: user.isActive ? '#d4edda' : '#f8d7da', color: user.isActive ? '#155724' : '#721c24' }}>
-                      {user.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px' }}>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <button onClick={() => toggleActive(user)} title={user.isActive ? 'Deactivate' : 'Activate'}
-                        style={{ padding: '4px 8px', border: '1px solid #ddd', borderRadius: '4px', background: '#fff', cursor: 'pointer', fontSize: '12px' }}>
-                        {user.isActive ? '🚫' : '✅'}
-                      </button>
-                      <button onClick={() => deleteUser(user)} title="Delete"
-                        style={{ padding: '4px 8px', border: '1px solid #ddd', borderRadius: '4px', background: '#fff', cursor: 'pointer', fontSize: '12px' }}>
-                        🗑️
-                      </button>
-                    </div>
+            <tbody className="divide-y divide-gray-100">
+              {filteredUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-10 text-gray-400">
+                    No users found
                   </td>
                 </tr>
-              ))}
-              {filteredUsers.length === 0 && (
-                <tr><td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: '#888' }}>No users found</td></tr>
+              ) : (
+                filteredUsers.map((userItem) => (
+                  <tr key={userItem.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold text-sm">
+                          {getInitials(userItem.firstName, userItem.lastName)}
+                        </div>
+                        <div>
+                          <div className="font-semibold text-slate-900">{userItem.firstName} {userItem.lastName}</div>
+                          <div className="text-sm text-gray-500">{userItem.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${roleColors[userItem.role] || 'bg-gray-100 text-gray-700'}`}>
+                        {roleLabels[userItem.role] || userItem.role}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">{userItem.department || '-'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+                        userItem.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                      }`}>
+                        <span className={`w-2 h-2 rounded-full ${userItem.isActive ? 'bg-green-500' : 'bg-red-500'}`}></span>
+                        {userItem.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-500">
+                      {new Date(userItem.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => toggleUserStatus(userItem)}
+                          className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+                            userItem.isActive
+                              ? 'bg-orange-100 text-orange-600 hover:bg-orange-200'
+                              : 'bg-green-100 text-green-600 hover:bg-green-200'
+                          }`}
+                          title={userItem.isActive ? 'Deactivate' : 'Activate'}
+                        >
+                          {userItem.isActive ? '🔒' : '🔓'}
+                        </button>
+                        <button
+                          onClick={() => deleteUser(userItem)}
+                          className="w-9 h-9 rounded-lg bg-red-100 text-red-600 hover:bg-red-200 flex items-center justify-center transition-colors"
+                          title="Delete"
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
+        </div>
+      </main>
+
+      {/* Create User Modal */}
+      {showModal && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1000]"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center p-6 border-b border-gray-100">
+              <h2 className="text-xl font-semibold text-slate-900">Create New User</h2>
+              <button
+                onClick={() => setShowModal(false)}
+                className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateUser}>
+              <div className="p-6 space-y-5">
+                {message && (
+                  <div className={`p-3 rounded-lg text-sm ${
+                    message.type === 'success'
+                      ? 'bg-green-100 text-green-700 border border-green-200'
+                      : 'bg-red-100 text-red-700 border border-red-200'
+                  }`}>
+                    {message.text}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1.5">First Name</label>
+                    <input
+                      type="text"
+                      id="firstName"
+                      name="firstName"
+                      value={form.firstName}
+                      onChange={handleInputChange}
+                      required
+                      placeholder="Enter first name"
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1.5">Last Name</label>
+                    <input
+                      type="text"
+                      id="lastName"
+                      name="lastName"
+                      value={form.lastName}
+                      onChange={handleInputChange}
+                      required
+                      placeholder="Enter last name"
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1.5">Email Address</label>
+                  <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    value={form.email}
+                    onChange={handleInputChange}
+                    required
+                    placeholder="user@example.com"
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-1.5">Username</label>
+                  <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    value={form.username}
+                    onChange={handleInputChange}
+                    required
+                    placeholder="Enter username"
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
+                    <select
+                      id="role"
+                      name="role"
+                      value={form.role}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all bg-white"
+                    >
+                      <option value="NormalStudent">Normal Student</option>
+                      <option value="MediaClub">Media Club</option>
+                      <option value="SportsClub">Sports Club</option>
+                      <option value="EventManagement">Event Management</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-1.5">Department</label>
+                    <input
+                      type="text"
+                      id="department"
+                      name="department"
+                      value={form.department}
+                      onChange={handleInputChange}
+                      placeholder="e.g., Computer Science"
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="phoneNumber" className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
+                  <input
+                    type="tel"
+                    id="phoneNumber"
+                    name="phoneNumber"
+                    value={form.phoneNumber}
+                    onChange={handleInputChange}
+                    placeholder="e.g., +1 234 567 8900"
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all"
+                  />
+                </div>
+
+                <p className="text-sm text-gray-500 bg-blue-50 p-3 rounded-lg">
+                  📧 A secure password will be auto-generated and sent to the user's email address.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-3 p-6 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="px-6 py-3 border-2 border-gray-200 rounded-xl font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={formLoading}
+                  className="px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-indigo-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {formLoading ? 'Creating...' : 'Create User'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
