@@ -1,11 +1,10 @@
-// TODO: Implement IAuthService interface
 using UniVerse.Api.DTOs.Auth;
 
 namespace UniVerse.Api.Services.Auth;
 
 public interface IAuthService
 {
-    Task<ServiceResult<AuthResponseDto>> LoginAsync(LoginDto dto);
+    Task<ServiceResult<AuthResponseDto>> LoginAsync(LoginDto dto, string? ipAddress = null, string? userAgent = null);
     Task<ServiceResult<AuthResponseDto>> RegisterAsync(RegisterDto dto);
     Task<ServiceResult<AuthResponseDto>> RefreshTokenAsync(string refreshToken);
     Task<bool> RevokeTokenAsync(string refreshToken);
@@ -20,10 +19,20 @@ public class ServiceResult<T>
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
     public T? Data { get; set; }
+
+    public static ServiceResult<T> Ok(T data, string message = "Success")
+        => new() { Success = true, Data = data, Message = message };
+    public static ServiceResult<T> Fail(string message)
+        => new() { Success = false, Message = message };
 }
 
 public class ServiceResult
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
+
+    public static ServiceResult Ok(string message = "Success")
+        => new() { Success = true, Message = message };
+    public static ServiceResult Fail(string message)
+        => new() { Success = false, Message = message };
 }

@@ -1,4 +1,3 @@
-// TODO: Implement AuthResponseDto
 namespace UniVerse.Api.DTOs.Auth;
 
 public class AuthResponseDto
@@ -11,4 +10,6 @@ public class AuthResponseDto
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public bool IsFirstLogin { get; set; }
+    public string Role { get; set; } = string.Empty;
+    public List<string> ClubRoles { get; set; } = new();
 }
