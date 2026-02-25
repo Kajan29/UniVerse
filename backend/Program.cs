@@ -86,7 +86,9 @@ builder.Services.AddScoped<ActivityLogRepository>();
 
 // ---- Services ----
 builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<IEmailValidationService, EmailValidationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 

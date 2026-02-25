@@ -319,14 +319,13 @@ public class AuthService : IAuthService
     public async Task<ServiceResult> ForgotPasswordAsync(string email)
     {
         BaseUser? baseUser = null;
-        string userType = "";
 
         var user = await _userRepo.GetByEmailAsync(email);
-        if (user != null) { baseUser = user; userType = "User"; }
+        if (user != null) { baseUser = user; }
         else
         {
             var admin = await _adminRepo.GetByEmailAsync(email);
-            if (admin != null) { baseUser = admin; userType = "Admin"; }
+            if (admin != null) { baseUser = admin; }
         }
 
         // Always return success message to prevent email enumeration
@@ -446,9 +445,9 @@ public class AuthService : IAuthService
             UserId = userId,
             Email = email,
             UserType = userType,
-            IpAddress = ip,
-            UserAgent = ua,
-            DeviceInfo = ua,
+            IpAddress = ip ?? "",
+            UserAgent = ua ?? "",
+            DeviceInfo = ua ?? "",
             Success = success,
             FailureReason = reason
         });

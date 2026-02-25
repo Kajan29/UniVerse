@@ -40,9 +40,6 @@ public class UserRepository
     public async Task<bool> UsernameExistsAsync(string username)
         => await _context.Users.AnyAsync(u => u.Username == username);
 
-    public async Task<User?> GetByGoogleIdAsync(string googleId)
-        => await _context.Users.FirstOrDefaultAsync(u => u.GoogleId == googleId);
-
     public async Task<User?> GetByEmailVerificationTokenAsync(string token)
         => await _context.Users.FirstOrDefaultAsync(u => u.EmailVerificationToken == token);
 

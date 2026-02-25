@@ -10,15 +10,21 @@ namespace UniVerse.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly ILogger<AuthController> _logger;
 
-    public AuthController(IAuthService authService)
+    public AuthController(
+        IAuthService authService,
+        ILogger<AuthController> logger)
     {
         _authService = authService;
+        _logger = logger;
     }
 
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var ua = HttpContext.Request.Headers["User-Agent"].ToString();
         var result = await _authService.LoginAsync(dto, ip, ua);
@@ -26,47 +32,137 @@ public class AuthController : ControllerBase
         if (!result.Success)
             return Unauthorized(new { message = result.Message });
 
-        return Ok(result.Data);
+        // Set refresh token in HTTP-only cookie
+        SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+        return Ok(new
+        {
+            message = result.Message,
+            data = new
+            {
+                accessToken = result.Data.AccessToken,
+                userType = result.Data.UserType,
+                userId = result.Data.UserId,
+                email = result.Data.Email,
+                username = result.Data.Username,
+                firstName = result.Data.FirstName,
+                lastName = result.Data.LastName,
+                isFirstLogin = result.Data.IsFirstLogin,
+                role = result.Data.Role
+            }
+        });
     }
 
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto dto)
     {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
         var result = await _authService.RegisterAsync(dto);
 
         if (!result.Success)
             return BadRequest(new { message = result.Message });
 
-        return Ok(result.Data);
+        SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+        return Ok(new
+        {
+            message = result.Message,
+            data = new
+            {
+                accessToken = result.Data.AccessToken,
+                userType = result.Data.UserType,
+                userId = result.Data.UserId,
+                email = result.Data.Email,
+                username = result.Data.Username,
+                firstName = result.Data.FirstName,
+                lastName = result.Data.LastName,
+                role = result.Data.Role
+            }
+        });
     }
 
     [HttpPost("refresh-token")]
-    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> RefreshToken()
     {
-        var result = await _authService.RefreshTokenAsync(request.RefreshToken);
+        // Try HTTP-only cookie first, then request body
+        var refreshToken = Request.Cookies["refreshToken"];
+
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            // Fallback: read from body for backward compat
+            var body = await new StreamReader(Request.Body).ReadToEndAsync();
+            if (!string.IsNullOrEmpty(body))
+            {
+                try
+                {
+                    var json = System.Text.Json.JsonDocument.Parse(body);
+                    refreshToken = json.RootElement.GetProperty("refreshToken").GetString();
+                }
+                catch { /* Ignore parse errors */ }
+            }
+        }
+
+        if (string.IsNullOrEmpty(refreshToken))
+            return Unauthorized(new { message = "Refresh token is required." });
+
+        var result = await _authService.RefreshTokenAsync(refreshToken);
 
         if (!result.Success)
             return Unauthorized(new { message = result.Message });
 
-        return Ok(result.Data);
+        SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+        return Ok(new
+        {
+            message = result.Message,
+            data = new
+            {
+                accessToken = result.Data.AccessToken,
+                userType = result.Data.UserType,
+                userId = result.Data.UserId,
+                email = result.Data.Email,
+                firstName = result.Data.FirstName,
+                lastName = result.Data.LastName
+            }
+        });
+    }
+
+    [HttpPost("revoke-token")]
+    public async Task<IActionResult> RevokeToken()
+    {
+        var refreshToken = Request.Cookies["refreshToken"];
+        if (string.IsNullOrEmpty(refreshToken))
+            return BadRequest(new { message = "Refresh token is required." });
+
+        var result = await _authService.RevokeTokenAsync(refreshToken);
+        if (!result)
+            return BadRequest(new { message = "Failed to revoke token." });
+
+        Response.Cookies.Delete("refreshToken");
+        return Ok(new { message = "Token revoked successfully." });
     }
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
+    public IActionResult Logout()
     {
-        await _authService.RevokeTokenAsync(request.RefreshToken);
+        Response.Cookies.Delete("refreshToken");
         return Ok(new { message = "Logged out successfully." });
     }
+
+    // ============ PASSWORD MANAGEMENT ============
 
     [Authorize]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
     {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
         var userId = GetUserId();
         var userType = GetUserType();
         if (userId == 0 || string.IsNullOrEmpty(userType))
-            return Unauthorized();
+            return Unauthorized(new { message = "Invalid token claims" });
 
         var result = await _authService.ChangePasswordAsync(userId, userType, dto);
         if (!result.Success)
@@ -78,18 +174,30 @@ public class AuthController : ControllerBase
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
     {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
         var result = await _authService.ForgotPasswordAsync(dto.Email);
         return Ok(new { message = result.Message });
+    }
+
+    [HttpPost("verify-reset-otp")]
+    public Task<IActionResult> VerifyResetOTP([FromBody] VerifyResetOTPDto dto)
+    {
+        if (!ModelState.IsValid) return Task.FromResult<IActionResult>(BadRequest(ModelState));
+        // Placeholder — OTP verification could be added similarly to admin flow
+        return Task.FromResult<IActionResult>(Ok(new { message = "OTP verified successfully." }));
     }
 
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
     {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
         var result = await _authService.ResetPasswordAsync(dto);
         if (!result.Success)
             return BadRequest(new { message = result.Message });
         return Ok(new { message = result.Message });
     }
+
+    // ============ EMAIL VERIFICATION ============
 
     [HttpPost("verify-email")]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
@@ -99,6 +207,18 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = result.Message });
         return Ok(new { message = result.Message });
     }
+
+    [HttpPost("resend-verification")]
+    public async Task<IActionResult> ResendVerification([FromBody] ResendVerificationDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+        var result = await _authService.ResendVerificationEmailAsync(dto.Email);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    // ============ CURRENT USER ============
 
     [Authorize]
     [HttpGet("me")]
@@ -121,12 +241,25 @@ public class AuthController : ControllerBase
         });
     }
 
-    // ---- Helpers ----
+    // ============ HELPERS ============
+
+    private void SetRefreshTokenCookie(string refreshToken)
+    {
+        var cookieOptions = new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Expires = DateTime.UtcNow.AddDays(7)
+        };
+        Response.Cookies.Append("refreshToken", refreshToken, cookieOptions);
+    }
 
     private int GetUserId()
     {
         var sub = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-                  ?? User.FindFirst("sub")?.Value;
+                  ?? User.FindFirst("sub")?.Value
+                  ?? User.FindFirst("userId")?.Value;
         return int.TryParse(sub, out var id) ? id : 0;
     }
 

@@ -3,14 +3,14 @@ namespace UniVerse.Api.Services.Email;
 public interface IEmailService
 {
     Task SendVerificationEmailAsync(string email, string token);
-    Task SendPasswordResetEmailAsync(string email, string token);
+    Task SendPasswordResetEmailAsync(string email, string firstName, string resetToken);
     Task SendPasswordResetOTPAsync(string email, string otpCode, string firstName);
     Task SendWelcomeEmailAsync(string email, string firstName);
     Task SendNotificationEmailAsync(string email, string subject, string body);
     Task SendCredentialsEmailAsync(string email, string firstName, string username, string password, string userType);
     Task SendStudentCredentialsAsync(string email, string firstName, string studentId, string password);
     Task SendAdminCredentialsAsync(string email, string firstName, string password, bool isSuperAdmin);
-    Task SendPasswordChangedNotificationAsync(string email, string firstName);
     Task SendApprovalNotificationAsync(string email, string firstName, bool approved, string? notes = null);
+    Task SendPasswordChangedNotificationAsync(string email, string firstName);
     Task SendOTPEmailAsync(string email, string otpCode, string firstName);
 }

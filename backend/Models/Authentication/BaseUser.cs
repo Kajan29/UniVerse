@@ -17,10 +17,6 @@ public abstract class BaseUser
     public string? EmailVerificationToken { get; set; }
     public DateTime? EmailVerificationTokenExpiry { get; set; }
 
-    // Google OAuth
-    public string? GoogleId { get; set; }
-    public string? ProfilePictureUrl { get; set; }
-
     // Approval System (for Admin roles)
     public string ApprovalStatus { get; set; } = "approved";
     public string? ApprovalNotes { get; set; }
