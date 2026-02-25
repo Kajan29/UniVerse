@@ -32,18 +32,18 @@ export const clubService = {
     return response.data;
   },
 
-  assignMember: async (studentId: number, clubId: number, position = 'member') => {
-    const response = await api.post('/club/members', { studentId, clubId, position });
+  assignMember: async (clubId: number, data: { studentId: number; position: string }) => {
+    const response = await api.post('/club/members', { ...data, clubId });
     return response.data;
   },
 
-  removeMember: async (studentId: number, clubId: number) => {
+  removeMember: async (clubId: number, studentId: number) => {
     const response = await api.delete(`/club/members/${studentId}/${clubId}`);
     return response.data;
   },
 
-  updatePosition: async (studentId: number, clubId: number, position: string) => {
-    const response = await api.put('/club/members/position', { studentId, clubId, position });
+  updatePosition: async (clubId: number, studentId: number, data: { position: string }) => {
+    const response = await api.put('/club/members/position', { studentId, clubId, position: data.position });
     return response.data;
   },
 };

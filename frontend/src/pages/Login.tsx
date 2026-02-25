@@ -24,8 +24,14 @@ function Login() {
 
     setLoading(true);
     try {
-      await login(email, password, userType);
-      navigate('/');
+      const user = await login(email, password, userType);
+      if (user.isFirstLogin) {
+        navigate('/change-password');
+      } else if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
+        navigate('/admin/dashboard');
+      } else {
+        navigate('/');
+      }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Login failed. Please try again.';
       setError(msg);
