@@ -1,13 +1,34 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import {
-  UserPlus, Search, Eye, Pencil, Trash2,
+  UserPlus, Search, Eye, Trash2,
   ChevronLeft, ChevronRight, X, CheckCircle2, XCircle, Clock,
-  ShieldCheck, GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
-  Download, Mail, AlertCircle, Loader2, FileText, Check, Copy
+  GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
+  Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen
 } from "lucide-react";
 import { cn } from "../../utils/cn";
-import { mockUsers } from "../../data/adminMockData";
 import { useToast } from "../../hooks";
+
+// API base URL
+const API_BASE = "/api/admin";
+
+// User interface matching backend UserListDto
+interface UserData {
+  id: number;
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  userType: string;
+  role: string;
+  department?: string;
+  studentId?: string;
+  phoneNumber?: string;
+  isActive: boolean;
+  accountLocked: boolean;
+  failedLoginAttempts: number;
+  lastLoginAt?: string;
+  createdAt: string;
+}
 
 // User roles matching backend
 const USER_ROLES = [
@@ -17,9 +38,10 @@ const USER_ROLES = [
   { value: "EventManagement", label: "Event Management", icon: Users, color: "bg-orange-500/10 text-orange-600" },
 ];
 
-const ROLES = ["All", "Admin", "Student", "Staff", "Faculty"];
+// User roles for filters - matching backend
+const ROLES = ["All", "NormalStudent", "MediaClub", "SportsClub", "EventManagement"];
 const STATUSES = ["All", "Active", "Blocked", "Pending"];
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 const statusConfig: Record<string, { label: string; icon: React.ElementType; className: string }> = {
   Active: { label: "Active", icon: CheckCircle2, className: "bg-green-500/10 text-green-500 border border-green-500/20" },
@@ -28,10 +50,10 @@ const statusConfig: Record<string, { label: string; icon: React.ElementType; cla
 };
 
 const roleConfig: Record<string, { icon: React.ElementType; className: string }> = {
-  Admin: { icon: ShieldCheck, className: "bg-primary/10 text-primary border border-primary/20" },
-  Student: { icon: GraduationCap, className: "bg-blue-500/10 text-blue-500 border border-blue-500/20" },
-  Staff: { icon: Briefcase, className: "bg-red-500/10 text-red-500 border border-red-500/20" },
-  Faculty: { icon: Users, className: "bg-green-500/10 text-green-500 border border-green-500/20" },
+  NormalStudent: { icon: GraduationCap, className: "bg-blue-500/10 text-blue-500 border border-blue-500/20" },
+  MediaClub: { icon: FileText, className: "bg-purple-500/10 text-purple-500 border border-purple-500/20" },
+  SportsClub: { icon: Briefcase, className: "bg-green-500/10 text-green-500 border border-green-500/20" },
+  EventManagement: { icon: Users, className: "bg-orange-500/10 text-orange-500 border border-orange-500/20" },
 };
 
 const avatarGradients = [
@@ -127,7 +149,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
         },
         body: JSON.stringify(form),
       });
@@ -219,7 +241,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
       const response = await fetch("/api/admin/import-students", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
         },
         body: formData,
       });
@@ -261,7 +283,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
     try {
       const response = await fetch(`/api/admin/download-template?format=${format}`, {
         headers: {
-          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
         },
       });
 
@@ -775,33 +797,259 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
 // MAIN USER MANAGEMENT PAGE
 // =====================================
 export const UserManagementPage = () => {
+  const { toast } = useToast();
+  const [users, setUsers] = useState<UserData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
+  const [actionLoading, setActionLoading] = useState<number | null>(null);
 
-  const filtered = mockUsers.filter((u: any) => {
-    const matchSearch = u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase());
-    const matchRole = roleFilter === "All" || u.role === roleFilter;
-    const matchStatus = statusFilter === "All" || u.status === statusFilter;
-    return matchSearch && matchRole && matchStatus;
+  // Stats state
+  const [stats, setStats] = useState({
+    total: 0,
+    active: 0,
+    blocked: 0,
+    pending: 0,
   });
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Fetch users from API
+  const fetchUsers = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams({
+        page: page.toString(),
+        pageSize: PAGE_SIZE.toString(),
+      });
 
-  const stats = [
-    { label: "Total Users", value: mockUsers.length, color: "text-primary", bgColor: "bg-primary/10" },
-    { label: "Active", value: mockUsers.filter((u: any) => u.status === "Active").length, color: "text-green-500", bgColor: "bg-green-500/10" },
-    { label: "Blocked", value: mockUsers.filter((u: any) => u.status === "Blocked").length, color: "text-red-500", bgColor: "bg-red-500/10" },
-    { label: "Pending", value: mockUsers.filter((u: any) => u.status === "Pending").length, color: "text-yellow-500", bgColor: "bg-yellow-500/10" },
+      if (search) params.append("search", search);
+      if (roleFilter !== "All") params.append("role", roleFilter);
+      if (statusFilter === "Active") params.append("isActive", "true");
+      if (statusFilter === "Blocked") params.append("isActive", "false");
+
+      const response = await fetch(`${API_BASE}/users?${params}`, {
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setUsers(data.users);
+        setTotalCount(data.pagination.totalCount);
+        setTotalPages(data.pagination.totalPages);
+        
+        // Update stats
+        setStats({
+          total: data.pagination.totalCount,
+          active: data.users.filter((u: UserData) => u.isActive && !u.accountLocked).length,
+          blocked: data.users.filter((u: UserData) => u.accountLocked).length,
+          pending: data.users.filter((u: UserData) => !u.isActive && !u.accountLocked).length,
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to load users",
+          type: "error"
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch users:", error);
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [page, search, roleFilter, statusFilter, toast]);
+
+  // Fetch users on mount and when filters change
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
+
+  // Fetch global stats (all users, not just filtered)
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/users?pageSize=10000`, {
+          headers: {
+            "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+          },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setStats({
+            total: data.pagination.totalCount,
+            active: data.users.filter((u: UserData) => u.isActive && !u.accountLocked).length,
+            blocked: data.users.filter((u: UserData) => u.accountLocked).length,
+            pending: data.users.filter((u: UserData) => !u.isActive && !u.accountLocked).length,
+          });
+        }
+      } catch (error) {
+        console.error("Failed to fetch stats:", error);
+      }
+    };
+    fetchStats();
+  }, []);
+
+  // Handle user status toggle
+  const handleToggleStatus = async (userId: number, currentlyActive: boolean) => {
+    setActionLoading(userId);
+    try {
+      const response = await fetch(`${API_BASE}/users/${userId}/status`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+        body: JSON.stringify({ isActive: !currentlyActive }),
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Success",
+          description: `User ${currentlyActive ? "deactivated" : "activated"} successfully`,
+          type: "success"
+        });
+        fetchUsers();
+      } else {
+        const data = await response.json();
+        toast({
+          title: "Error",
+          description: data.message || "Failed to update user status",
+          type: "error"
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error"
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Handle unlock user
+  const handleUnlockUser = async (userId: number) => {
+    setActionLoading(userId);
+    try {
+      const response = await fetch(`${API_BASE}/users/${userId}/unlock`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Success",
+          description: "User account unlocked successfully",
+          type: "success"
+        });
+        fetchUsers();
+      } else {
+        const data = await response.json();
+        toast({
+          title: "Error",
+          description: data.message || "Failed to unlock user",
+          type: "error"
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error"
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Handle delete user
+  const handleDeleteUser = async (userId: number) => {
+    if (!confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
+      return;
+    }
+
+    setActionLoading(userId);
+    try {
+      const response = await fetch(`${API_BASE}/users/${userId}`, {
+        method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Success",
+          description: "User deleted successfully",
+          type: "success"
+        });
+        setSelectedUser(null);
+        fetchUsers();
+      } else {
+        const data = await response.json();
+        toast({
+          title: "Error",
+          description: data.message || "Failed to delete user",
+          type: "error"
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error"
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Get user status display
+  const getUserStatus = (user: UserData): string => {
+    if (user.accountLocked) return "Blocked";
+    if (!user.isActive) return "Pending";
+    return "Active";
+  };
+
+  // Get user initials for avatar
+  const getInitials = (user: UserData): string => {
+    return `${user.firstName?.charAt(0) || ""}${user.lastName?.charAt(0) || ""}`.toUpperCase() || "?";
+  };
+
+  // Format date
+  const formatDate = (dateStr?: string): string => {
+    if (!dateStr) return "N/A";
+    return new Date(dateStr).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  const statsDisplay = [
+    { label: "Total Users", value: stats.total, color: "text-primary", bgColor: "bg-primary/10" },
+    { label: "Active", value: stats.active, color: "text-green-500", bgColor: "bg-green-500/10" },
+    { label: "Blocked", value: stats.blocked, color: "text-red-500", bgColor: "bg-red-500/10" },
+    { label: "Pending", value: stats.pending, color: "text-yellow-500", bgColor: "bg-yellow-500/10" },
   ];
 
   return (
     <div className="space-y-5">
-      {showAddModal && <AddUserModal onClose={() => setShowAddModal(false)} />}
+      {showAddModal && <AddUserModal onClose={() => setShowAddModal(false)} onUserCreated={fetchUsers} />}
 
       {/* Page header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -809,18 +1057,28 @@ export const UserManagementPage = () => {
           <h1 className="text-2xl font-bold text-foreground">User Management</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Manage university members, create accounts, and import users in bulk</p>
         </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md"
-        >
-          <UserPlus size={16} />
-          Add New Users
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={fetchUsers}
+            disabled={isLoading}
+            className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors"
+          >
+            <RefreshCw size={16} className={isLoading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md"
+          >
+            <UserPlus size={16} />
+            Add New Users
+          </button>
+        </div>
       </div>
 
       {/* Summary row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {stats.map((s) => (
+        {statsDisplay.map((s) => (
           <div key={s.label} className="bg-card rounded-xl p-4 border border-border shadow-card">
             <div className="flex items-center justify-between">
               <div>
@@ -901,7 +1159,16 @@ export const UserManagementPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {paginated.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="py-16 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                      <p className="text-sm text-muted-foreground">Loading users...</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-16 text-center">
                     <div className="flex flex-col items-center gap-3 text-muted-foreground">
@@ -914,11 +1181,13 @@ export const UserManagementPage = () => {
                   </td>
                 </tr>
               ) : (
-                paginated.map((user: any, i: number) => {
-                  const statusCfg = statusConfig[user.status] || statusConfig.Active;
+                users.map((user: UserData, i: number) => {
+                  const userStatus = getUserStatus(user);
+                  const statusCfg = statusConfig[userStatus] || statusConfig.Active;
                   const StatusIcon = statusCfg.icon;
                   const roleCfg = roleConfig[user.role] || roleConfig.Student;
                   const RoleIcon = roleCfg.icon;
+                  const isActionLoading = actionLoading === user.id;
                   return (
                     <tr key={user.id} className="hover:bg-muted/20 transition-colors">
                       <td className="pl-5 pr-2 py-3.5 text-xs text-muted-foreground font-mono">
@@ -927,10 +1196,10 @@ export const UserManagementPage = () => {
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0", avatarGradients[i % avatarGradients.length])}>
-                            {user.avatar}
+                            {getInitials(user)}
                           </div>
                           <div>
-                            <p className="text-sm font-semibold text-foreground">{user.name}</p>
+                            <p className="text-sm font-semibold text-foreground">{user.firstName} {user.lastName}</p>
                             <p className="text-xs text-muted-foreground">{user.email}</p>
                           </div>
                         </div>
@@ -942,23 +1211,50 @@ export const UserManagementPage = () => {
                       </td>
                       <td className="px-4 py-3.5">
                         <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg", statusCfg.className)}>
-                          <StatusIcon size={11} />{user.status}
+                          <StatusIcon size={11} />{userStatus}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-sm text-muted-foreground">{user.joinedDate}</td>
+                      <td className="px-4 py-3.5 text-sm text-muted-foreground">{formatDate(user.createdAt)}</td>
                       <td className="px-4 py-3.5">
                         <div className="flex gap-1.5">
                           <button
                             onClick={() => setSelectedUser(user)}
                             className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary hover:bg-primary hover:text-white transition-all"
+                            title="View Details"
                           >
                             <Eye size={13} />
                           </button>
-                          <button className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-500 hover:bg-blue-500 hover:text-white transition-all">
-                            <Pencil size={13} />
-                          </button>
-                          <button className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-500 hover:bg-red-500 hover:text-white transition-all">
-                            <Trash2 size={13} />
+                          {user.accountLocked ? (
+                            <button
+                              onClick={() => handleUnlockUser(user.id)}
+                              disabled={isActionLoading}
+                              className="w-7 h-7 rounded-lg bg-yellow-500/10 flex items-center justify-center text-yellow-600 hover:bg-yellow-500 hover:text-white transition-all disabled:opacity-50"
+                              title="Unlock Account"
+                            >
+                              {isActionLoading ? <Loader2 size={13} className="animate-spin" /> : <LockOpen size={13} />}
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleToggleStatus(user.id, user.isActive)}
+                              disabled={isActionLoading}
+                              className={cn(
+                                "w-7 h-7 rounded-lg flex items-center justify-center transition-all disabled:opacity-50",
+                                user.isActive
+                                  ? "bg-orange-500/10 text-orange-500 hover:bg-orange-500 hover:text-white"
+                                  : "bg-green-500/10 text-green-500 hover:bg-green-500 hover:text-white"
+                              )}
+                              title={user.isActive ? "Deactivate" : "Activate"}
+                            >
+                              {isActionLoading ? <Loader2 size={13} className="animate-spin" /> : user.isActive ? <Lock size={13} /> : <CheckCircle2 size={13} />}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteUser(user.id)}
+                            disabled={isActionLoading}
+                            className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-500 hover:bg-red-500 hover:text-white transition-all disabled:opacity-50"
+                            title="Delete User"
+                          >
+                            {isActionLoading ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
                           </button>
                         </div>
                       </td>
@@ -973,7 +1269,7 @@ export const UserManagementPage = () => {
         {/* Pagination */}
         <div className="flex items-center justify-between p-4 border-t border-border">
           <p className="text-xs text-muted-foreground">
-            {filtered.length === 0 ? "No results" : `Showing ${Math.min((page - 1) * PAGE_SIZE + 1, filtered.length)}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length} users`}
+            {totalCount === 0 ? "No results" : `Showing ${Math.min((page - 1) * PAGE_SIZE + 1, totalCount)}–${Math.min(page * PAGE_SIZE, totalCount)} of ${totalCount} users`}
           </p>
           <div className="flex items-center gap-1.5">
             <button
@@ -1009,7 +1305,7 @@ export const UserManagementPage = () => {
       {/* User Detail Modal */}
       {selectedUser && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-sm">
+          <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-md">
             <div className="flex items-center justify-between p-5 border-b border-border">
               <h2 className="font-bold text-foreground">User Details</h2>
               <button onClick={() => setSelectedUser(null)} className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground">
@@ -1019,19 +1315,24 @@ export const UserManagementPage = () => {
             <div className="p-5">
               <div className="flex items-center gap-4 mb-5">
                 <div className="w-14 h-14 rounded-2xl gradient-primary flex items-center justify-center text-white text-lg font-bold">
-                  {selectedUser.avatar}
+                  {getInitials(selectedUser)}
                 </div>
                 <div>
-                  <p className="font-bold text-foreground text-lg">{selectedUser.name}</p>
+                  <p className="font-bold text-foreground text-lg">{selectedUser.firstName} {selectedUser.lastName}</p>
                   <p className="text-sm text-muted-foreground">{selectedUser.email}</p>
                 </div>
               </div>
               <div className="space-y-3">
                 {[
+                  { label: "Username", value: selectedUser.username },
                   { label: "Role", value: selectedUser.role },
-                  { label: "Status", value: selectedUser.status },
-                  { label: "Joined", value: selectedUser.joinedDate },
-                  { label: "User ID", value: `#UH-${selectedUser.id}` },
+                  { label: "Department", value: selectedUser.department || "N/A" },
+                  { label: "Student ID", value: selectedUser.studentId || "N/A" },
+                  { label: "Phone", value: selectedUser.phoneNumber || "N/A" },
+                  { label: "Status", value: getUserStatus(selectedUser) },
+                  { label: "Last Login", value: formatDate(selectedUser.lastLoginAt) },
+                  { label: "Joined", value: formatDate(selectedUser.createdAt) },
+                  { label: "User ID", value: `#${selectedUser.id}` },
                 ].map(({ label, value }) => (
                   <div key={label} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                     <span className="text-sm text-muted-foreground">{label}</span>
@@ -1041,10 +1342,30 @@ export const UserManagementPage = () => {
               </div>
             </div>
             <div className="flex gap-2 p-5 pt-0">
-              <button className="flex-1 px-3 py-2 rounded-xl bg-blue-500/10 text-blue-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-blue-500 hover:text-white transition-all">
-                <Pencil size={13} /> Edit
-              </button>
-              <button className="flex-1 px-3 py-2 rounded-xl bg-red-500/10 text-red-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-red-500 hover:text-white transition-all">
+              {selectedUser.accountLocked ? (
+                <button
+                  onClick={() => { handleUnlockUser(selectedUser.id); setSelectedUser(null); }}
+                  className="flex-1 px-3 py-2 rounded-xl bg-yellow-500/10 text-yellow-600 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-yellow-500 hover:text-white transition-all"
+                >
+                  <LockOpen size={13} /> Unlock
+                </button>
+              ) : (
+                <button
+                  onClick={() => { handleToggleStatus(selectedUser.id, selectedUser.isActive); setSelectedUser(null); }}
+                  className={cn(
+                    "flex-1 px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-1.5 transition-all",
+                    selectedUser.isActive
+                      ? "bg-orange-500/10 text-orange-500 hover:bg-orange-500 hover:text-white"
+                      : "bg-green-500/10 text-green-500 hover:bg-green-500 hover:text-white"
+                  )}
+                >
+                  {selectedUser.isActive ? <><Lock size={13} /> Deactivate</> : <><CheckCircle2 size={13} /> Activate</>}
+                </button>
+              )}
+              <button
+                onClick={() => handleDeleteUser(selectedUser.id)}
+                className="flex-1 px-3 py-2 rounded-xl bg-red-500/10 text-red-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-red-500 hover:text-white transition-all"
+              >
                 <Trash2 size={13} /> Delete
               </button>
             </div>
