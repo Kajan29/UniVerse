@@ -79,6 +79,24 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Smart redirect — redirects to appropriate dashboard based on user type
+function SmartRedirect() {
+  const { isAuthenticated, isLoading, isAdmin } = useAuth();
+
+  if (isLoading) return null;
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Redirect admins to admin dashboard, others to regular dashboard
+  if (isAdmin()) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+
+  return <Navigate to="/dashboard" replace />;
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -96,11 +114,11 @@ function App() {
           <Route path="/admin/*" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
           {/* User dashboard */}
-          <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
 
-          {/* Catch-all */}
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          {/* Smart redirects for root and catch-all */}
+          <Route path="/" element={<SmartRedirect />} />
+          <Route path="*" element={<SmartRedirect />} />
         </Routes>
       </Router>
     </AuthProvider>

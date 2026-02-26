@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, Navigate } from 'react-router-dom';
 
 const roleDescriptions: Record<string, string> = {
   NormalStudent: "Here's your student portal overview.",
@@ -16,8 +16,13 @@ const roleColors: Record<string, string> = {
 };
 
 function Dashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const navigate = useNavigate();
+
+  // Redirect admin users to admin dashboard
+  if (isAdmin()) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
 
   const handleLogout = async () => {
     await logout();

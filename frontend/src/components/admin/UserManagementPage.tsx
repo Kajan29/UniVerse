@@ -1,12 +1,21 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import {
   UserPlus, Search, Eye, Pencil, Trash2,
   ChevronLeft, ChevronRight, X, CheckCircle2, XCircle, Clock,
-  ShieldCheck, GraduationCap, Briefcase, Users
+  ShieldCheck, GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
+  Download, Mail, AlertCircle, Loader2, FileText, Check, Copy
 } from "lucide-react";
 import { cn } from "../../utils/cn";
 import { mockUsers } from "../../data/adminMockData";
-// AdminUser type from "../../types/admin" available if needed
+import { useToast } from "../../hooks";
+
+// User roles matching backend
+const USER_ROLES = [
+  { value: "NormalStudent", label: "Normal Student", icon: GraduationCap, color: "bg-blue-500/10 text-blue-600" },
+  { value: "MediaClub", label: "Media Club", icon: FileText, color: "bg-purple-500/10 text-purple-600" },
+  { value: "SportsClub", label: "Sports Club", icon: Briefcase, color: "bg-green-500/10 text-green-600" },
+  { value: "EventManagement", label: "Event Management", icon: Users, color: "bg-orange-500/10 text-orange-600" },
+];
 
 const ROLES = ["All", "Admin", "Student", "Staff", "Faculty"];
 const STATUSES = ["All", "Active", "Blocked", "Pending"];
@@ -29,84 +38,751 @@ const avatarGradients = [
   "gradient-primary", "gradient-red", "gradient-info", "gradient-success", "gradient-warning",
 ];
 
-interface AddUserModalProps {
-  onClose: () => void;
+// Interface for form data
+interface CreateUserForm {
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  department: string;
+  phoneNumber: string;
+  address: string;
 }
 
-const AddUserModal = ({ onClose }: AddUserModalProps) => {
-  const [form, setForm] = useState({ name: "", email: "", role: "Student", status: "Active" });
+// Interface for imported users
+interface ImportedUser {
+  studentId: string;
+  fullName: string;
+  email: string;
+  username: string;
+  generatedPassword: string;
+  emailSent: boolean;
+}
+
+interface ImportResult {
+  totalRecords: number;
+  successCount: number;
+  failedCount: number;
+  errors: string[];
+  importedUsers: ImportedUser[];
+}
+
+// =====================================
+// ADD USER MODAL COMPONENT
+// =====================================
+interface AddUserModalProps {
+  onClose: () => void;
+  onUserCreated?: () => void;
+}
+
+const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<"manual" | "import">("manual");
+  const [isLoading, setIsLoading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [showCredentials, setShowCredentials] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [form, setForm] = useState<CreateUserForm>({
+    email: "",
+    username: "",
+    firstName: "",
+    lastName: "",
+    role: "NormalStudent",
+    department: "",
+    phoneNumber: "",
+    address: "",
+  });
+
+  const [errors, setErrors] = useState<Partial<CreateUserForm>>({});
+
+  // Validate form
+  const validateForm = (): boolean => {
+    const newErrors: Partial<CreateUserForm> = {};
+    
+    if (!form.email) newErrors.email = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) newErrors.email = "Invalid email format";
+    
+    if (!form.username) newErrors.username = "Username is required";
+    else if (form.username.length < 3) newErrors.username = "Username must be at least 3 characters";
+    
+    if (!form.firstName) newErrors.firstName = "First name is required";
+    if (!form.lastName) newErrors.lastName = "Last name is required";
+    if (!form.role) newErrors.role = "Role is required";
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // Handle manual user creation
+  const handleCreateUser = async () => {
+    if (!validateForm()) return;
+
+    setIsLoading(true);
+    try {
+      const response = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: JSON.stringify(form),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast({
+          title: "User Created Successfully",
+          description: `Account created for ${form.firstName} ${form.lastName}. Credentials sent to their email.`,
+          type: "success"
+        });
+        onUserCreated?.();
+        handleClose();
+      } else {
+        toast({
+          title: "Failed to Create User",
+          description: data.message || "An error occurred",
+          type: "error"
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Handle file drag events
+  const handleDrag = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  }, []);
+
+  // Handle file drop
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelect(e.dataTransfer.files[0]);
+    }
+  }, []);
+
+  // Handle file selection
+  const handleFileSelect = (file: File) => {
+    const validExtensions = [".csv", ".xlsx", ".xls"];
+    const extension = file.name.toLowerCase().substring(file.name.lastIndexOf("."));
+    
+    if (!validExtensions.includes(extension)) {
+      toast({
+        title: "Invalid File Type",
+        description: "Please upload a CSV or Excel file (.csv, .xlsx, .xls)",
+        type: "error"
+      });
+      return;
+    }
+
+    setSelectedFile(file);
+    setImportResult(null);
+  };
+
+  // Handle file input change
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      handleFileSelect(e.target.files[0]);
+    }
+  };
+
+  // Handle file import
+  const handleImportUsers = async () => {
+    if (!selectedFile) return;
+
+    setIsLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("ExcelFile", selectedFile);
+
+      const response = await fetch("/api/admin/import-students", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setImportResult(data.result);
+        setShowCredentials(true);
+        toast({
+          title: "Import Completed",
+          description: `Successfully imported ${data.result.successCount} user(s). ${data.result.failedCount} failed.`,
+          type: "success"
+        });
+        onUserCreated?.();
+      } else {
+        toast({
+          title: "Import Failed",
+          description: data.message || "An error occurred during import",
+          type: "error"
+        });
+        if (data.result) {
+          setImportResult(data.result);
+        }
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Download template
+  const handleDownloadTemplate = async (format: "csv" | "xlsx") => {
+    try {
+      const response = await fetch(`/api/admin/download-template?format=${format}`, {
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
+      });
+
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `student_import_template.${format}`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        a.remove();
+      }
+    } catch (error) {
+      toast({
+        title: "Download Failed",
+        description: "Failed to download template",
+        type: "error"
+      });
+    }
+  };
+
+  // Copy credentials to clipboard
+  const copyCredentials = (user: ImportedUser) => {
+    const text = `Username: ${user.username}\nPassword: ${user.generatedPassword}`;
+    navigator.clipboard.writeText(text);
+    toast({
+      title: "Copied",
+      description: "Credentials copied to clipboard",
+      type: "success"
+    });
+  };
+
+  // Reset and close
+  const handleClose = () => {
+    setForm({
+      email: "",
+      username: "",
+      firstName: "",
+      lastName: "",
+      role: "NormalStudent",
+      department: "",
+      phoneNumber: "",
+      address: "",
+    });
+    setErrors({});
+    setSelectedFile(null);
+    setImportResult(null);
+    setShowCredentials(false);
+    setActiveTab("manual");
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-md">
-        <div className="flex items-center justify-between p-6 border-b border-border">
-          <div>
-            <h2 className="font-bold text-foreground text-lg">Add New User</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Register a new university member</p>
+      <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-border sticky top-0 bg-card z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
+              <UserPlus className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h2 className="font-bold text-foreground text-lg">Add New Users</h2>
+              <p className="text-xs text-muted-foreground">Create users manually or import from file</p>
+            </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={handleClose} className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
             <X size={16} />
           </button>
         </div>
-        <div className="p-6 space-y-4">
-          {[
-            { label: "Full Name", key: "name", placeholder: "e.g. John Smith", type: "text" },
-            { label: "Email Address", key: "email", placeholder: "e.g. john@unihub.edu", type: "email" },
-          ].map(({ label, key, placeholder, type }) => (
-            <div key={key}>
-              <label className="text-sm font-medium text-foreground block mb-1.5">{label}</label>
-              <input
-                type={type}
-                placeholder={placeholder}
-                value={form[key as keyof typeof form]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
-              />
+
+        {/* Tabs */}
+        <div className="flex gap-2 p-4 border-b border-border bg-muted/30">
+          <button
+            onClick={() => setActiveTab("manual")}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all",
+              activeTab === "manual"
+                ? "gradient-primary text-white shadow-md"
+                : "bg-card border border-border text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <UserPlus size={16} />
+            Manual Entry
+          </button>
+          <button
+            onClick={() => setActiveTab("import")}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all",
+              activeTab === "import"
+                ? "gradient-primary text-white shadow-md"
+                : "bg-card border border-border text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Upload size={16} />
+            Bulk Import
+          </button>
+        </div>
+
+        {/* Manual Entry Tab */}
+        {activeTab === "manual" && (
+          <div className="p-6 space-y-5">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">First Name *</label>
+                <input
+                  type="text"
+                  placeholder="John"
+                  value={form.firstName}
+                  onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                  className={cn(
+                    "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
+                    errors.firstName ? "border-red-500" : "border-border"
+                  )}
+                />
+                {errors.firstName && <p className="text-xs text-red-500 mt-1">{errors.firstName}</p>}
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">Last Name *</label>
+                <input
+                  type="text"
+                  placeholder="Doe"
+                  value={form.lastName}
+                  onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                  className={cn(
+                    "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
+                    errors.lastName ? "border-red-500" : "border-border"
+                  )}
+                />
+                {errors.lastName && <p className="text-xs text-red-500 mt-1">{errors.lastName}</p>}
+              </div>
             </div>
-          ))}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-sm font-medium text-foreground block mb-1.5">Role</label>
-              <select
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all"
-              >
-                {["Admin", "Student", "Staff", "Faculty"].map(r => <option key={r}>{r}</option>)}
-              </select>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">Email Address *</label>
+                <input
+                  type="email"
+                  placeholder="john.doe@university.edu"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className={cn(
+                    "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
+                    errors.email ? "border-red-500" : "border-border"
+                  )}
+                />
+                {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">Username *</label>
+                <input
+                  type="text"
+                  placeholder="johndoe"
+                  value={form.username}
+                  onChange={(e) => setForm({ ...form, username: e.target.value })}
+                  className={cn(
+                    "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
+                    errors.username ? "border-red-500" : "border-border"
+                  )}
+                />
+                {errors.username && <p className="text-xs text-red-500 mt-1">{errors.username}</p>}
+              </div>
             </div>
-            <div>
-              <label className="text-sm font-medium text-foreground block mb-1.5">Status</label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all"
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">Role *</label>
+                <select
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all"
+                >
+                  {USER_ROLES.map((role) => (
+                    <option key={role.value} value={role.value}>{role.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
+                <input
+                  type="text"
+                  placeholder="Computer Science"
+                  value={form.department}
+                  onChange={(e) => setForm({ ...form, department: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">Phone Number</label>
+                <input
+                  type="text"
+                  placeholder="+1234567890"
+                  value={form.phoneNumber}
+                  onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-1.5">Address</label>
+                <input
+                  type="text"
+                  placeholder="123 University St"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Info box */}
+            <div className="bg-blue-50 dark:bg-blue-950/30 rounded-xl p-4 flex items-start gap-3">
+              <Mail className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-blue-900 dark:text-blue-100">Automatic Notification</p>
+                <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
+                  A secure password will be generated automatically and sent to the user's email address along with their login credentials.
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 pt-2">
+              <button onClick={handleClose} className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors">
+                Cancel
+              </button>
+              <button
+                onClick={handleCreateUser}
+                disabled={isLoading}
+                className="flex-1 px-4 py-2.5 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {["Active", "Blocked", "Pending"].map(s => <option key={s}>{s}</option>)}
-              </select>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  <>
+                    <UserPlus size={16} />
+                    Create User
+                  </>
+                )}
+              </button>
             </div>
           </div>
-        </div>
-        <div className="flex gap-3 p-6 pt-0">
-          <button onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors">
-            Cancel
-          </button>
-          <button onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md">
-            Add User
-          </button>
-        </div>
+        )}
+
+        {/* Bulk Import Tab */}
+        {activeTab === "import" && (
+          <div className="p-6 space-y-5">
+            {!showCredentials ? (
+              <>
+                {/* Download templates */}
+                <div className="flex items-center justify-between p-4 bg-muted/30 rounded-xl border border-border">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Download Template</p>
+                    <p className="text-xs text-muted-foreground">Use our template to ensure correct format</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleDownloadTemplate("csv")}
+                      className="px-3 py-2 rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2"
+                    >
+                      <Download size={14} />
+                      CSV
+                    </button>
+                    <button
+                      onClick={() => handleDownloadTemplate("xlsx")}
+                      className="px-3 py-2 rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors flex items-center gap-2"
+                    >
+                      <Download size={14} />
+                      Excel
+                    </button>
+                  </div>
+                </div>
+
+                {/* File drop zone */}
+                <div
+                  className={cn(
+                    "border-2 border-dashed rounded-xl p-8 text-center transition-all",
+                    dragActive ? "border-primary bg-primary/5" : "border-border",
+                    selectedFile && "border-green-500 bg-green-50 dark:bg-green-950/20"
+                  )}
+                  onDragEnter={handleDrag}
+                  onDragLeave={handleDrag}
+                  onDragOver={handleDrag}
+                  onDrop={handleDrop}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={handleFileInputChange}
+                    className="hidden"
+                  />
+
+                  {selectedFile ? (
+                    <div className="space-y-3">
+                      <div className="w-16 h-16 mx-auto rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                        <FileSpreadsheet className="h-8 w-8 text-green-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-foreground">{selectedFile.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {(selectedFile.size / 1024).toFixed(1)} KB
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setSelectedFile(null)}
+                        className="px-3 py-1.5 rounded-lg text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center gap-1 mx-auto"
+                      >
+                        <X size={14} />
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="w-16 h-16 mx-auto rounded-xl bg-muted flex items-center justify-center">
+                        <Upload className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-foreground">Drop your file here</p>
+                        <p className="text-sm text-muted-foreground">or click to browse</p>
+                      </div>
+                      <button
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-4 py-2 rounded-xl bg-muted text-sm font-medium text-foreground hover:bg-muted/80 transition-colors"
+                      >
+                        Select File
+                      </button>
+                      <p className="text-xs text-muted-foreground">
+                        Supports CSV, XLSX, XLS files
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Format info */}
+                <div className="bg-amber-50 dark:bg-amber-950/30 rounded-xl p-4 border border-amber-200 dark:border-amber-800">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-sm font-medium text-amber-900 dark:text-amber-100">File Format Requirements</p>
+                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                        Columns: StudentId, FirstName, LastName, Email, PhoneNumber, Department, Role
+                      </p>
+                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                        Valid Roles: NormalStudent, MediaClub, SportsClub, EventManagement
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Errors from previous import */}
+                {importResult && importResult.errors.length > 0 && (
+                  <div className="bg-red-50 dark:bg-red-950/20 rounded-xl p-4 max-h-32 overflow-y-auto border border-red-200 dark:border-red-800">
+                    <p className="text-sm font-medium text-red-600 flex items-center gap-2 mb-2">
+                      <XCircle className="h-4 w-4" />
+                      Import Errors
+                    </p>
+                    <ul className="text-xs text-red-600 space-y-1">
+                      {importResult.errors.map((error: string, i: number) => (
+                        <li key={i}>• {error}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-3 pt-2">
+                  <button onClick={handleClose} className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors">
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleImportUsers}
+                    disabled={!selectedFile || isLoading}
+                    className="flex-1 px-4 py-2.5 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Importing...
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={16} />
+                        Import Users
+                      </>
+                    )}
+                  </button>
+                </div>
+              </>
+            ) : (
+              /* Import Results */
+              <div className="space-y-5">
+                {/* Summary */}
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="bg-muted/30 rounded-xl p-4 text-center border border-border">
+                    <p className="text-2xl font-bold text-foreground">{importResult?.totalRecords || 0}</p>
+                    <p className="text-xs text-muted-foreground">Total Records</p>
+                  </div>
+                  <div className="bg-green-50 dark:bg-green-950/30 rounded-xl p-4 text-center border border-green-200 dark:border-green-800">
+                    <p className="text-2xl font-bold text-green-600">{importResult?.successCount || 0}</p>
+                    <p className="text-xs text-green-600">Successful</p>
+                  </div>
+                  <div className="bg-red-50 dark:bg-red-950/30 rounded-xl p-4 text-center border border-red-200 dark:border-red-800">
+                    <p className="text-2xl font-bold text-red-600">{importResult?.failedCount || 0}</p>
+                    <p className="text-xs text-red-600">Failed</p>
+                  </div>
+                </div>
+
+                {/* Imported users with credentials */}
+                {importResult?.importedUsers && importResult.importedUsers.length > 0 && (
+                  <div className="border border-border rounded-xl overflow-hidden">
+                    <div className="bg-muted/30 px-4 py-3 border-b border-border">
+                      <p className="text-sm font-semibold text-foreground">Created Users & Credentials</p>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto">
+                      <table className="w-full">
+                        <thead className="bg-muted/30 sticky top-0">
+                          <tr>
+                            <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Name</th>
+                            <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Username</th>
+                            <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Password</th>
+                            <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Email</th>
+                            <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {importResult.importedUsers.map((user: ImportedUser, i: number) => (
+                            <tr key={i} className="hover:bg-muted/20">
+                              <td className="px-4 py-2.5">
+                                <p className="text-sm font-medium text-foreground">{user.fullName}</p>
+                                <p className="text-xs text-muted-foreground">{user.email}</p>
+                              </td>
+                              <td className="px-4 py-2.5 font-mono text-sm text-foreground">{user.username}</td>
+                              <td className="px-4 py-2.5 font-mono text-sm text-primary">{user.generatedPassword}</td>
+                              <td className="px-4 py-2.5">
+                                {user.emailSent ? (
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg bg-green-100 text-green-600 dark:bg-green-900/30">
+                                    <Check size={12} />
+                                    Sent
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg bg-amber-100 text-amber-600 dark:bg-amber-900/30">
+                                    <AlertCircle size={12} />
+                                    Pending
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <button
+                                  onClick={() => copyCredentials(user)}
+                                  className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all"
+                                >
+                                  <Copy size={13} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Errors */}
+                {importResult?.errors && importResult.errors.length > 0 && (
+                  <div className="bg-red-50 dark:bg-red-950/20 rounded-xl p-4 max-h-32 overflow-y-auto border border-red-200 dark:border-red-800">
+                    <p className="text-sm font-medium text-red-600 flex items-center gap-2 mb-2">
+                      <XCircle className="h-4 w-4" />
+                      Errors ({importResult.errors.length})
+                    </p>
+                    <ul className="text-xs text-red-600 space-y-1">
+                      {importResult.errors.map((error: string, i: number) => (
+                        <li key={i}>• {error}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-3 pt-2">
+                  <button
+                    onClick={() => { setShowCredentials(false); setSelectedFile(null); setImportResult(null); }}
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                  >
+                    Import More
+                  </button>
+                  <button
+                    onClick={handleClose}
+                    className="flex-1 px-4 py-2.5 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
 };
 
+// =====================================
+// MAIN USER MANAGEMENT PAGE
+// =====================================
 export const UserManagementPage = () => {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [page, setPage] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
 
-  const filtered = mockUsers.filter((u) => {
+  const filtered = mockUsers.filter((u: any) => {
     const matchSearch = u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase());
     const matchRole = roleFilter === "All" || u.role === roleFilter;
     const matchStatus = statusFilter === "All" || u.status === statusFilter;
@@ -117,10 +793,10 @@ export const UserManagementPage = () => {
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const stats = [
-    { label: "Total Users", value: mockUsers.length, color: "text-primary" },
-    { label: "Active", value: mockUsers.filter(u => u.status === "Active").length, color: "text-green-500" },
-    { label: "Blocked", value: mockUsers.filter(u => u.status === "Blocked").length, color: "text-red-500" },
-    { label: "Pending", value: mockUsers.filter(u => u.status === "Pending").length, color: "text-yellow-500" },
+    { label: "Total Users", value: mockUsers.length, color: "text-primary", bgColor: "bg-primary/10" },
+    { label: "Active", value: mockUsers.filter((u: any) => u.status === "Active").length, color: "text-green-500", bgColor: "bg-green-500/10" },
+    { label: "Blocked", value: mockUsers.filter((u: any) => u.status === "Blocked").length, color: "text-red-500", bgColor: "bg-red-500/10" },
+    { label: "Pending", value: mockUsers.filter((u: any) => u.status === "Pending").length, color: "text-yellow-500", bgColor: "bg-yellow-500/10" },
   ];
 
   return (
@@ -131,14 +807,14 @@ export const UserManagementPage = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">User Management</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Manage all university members and their roles</p>
+          <p className="text-sm text-muted-foreground mt-0.5">Manage university members, create accounts, and import users in bulk</p>
         </div>
         <button
           onClick={() => setShowAddModal(true)}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md"
         >
           <UserPlus size={16} />
-          Add New User
+          Add New Users
         </button>
       </div>
 
@@ -146,8 +822,15 @@ export const UserManagementPage = () => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {stats.map((s) => (
           <div key={s.label} className="bg-card rounded-xl p-4 border border-border shadow-card">
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className={cn("text-2xl font-bold mt-1", s.color)}>{s.value}</p>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground">{s.label}</p>
+                <p className={cn("text-2xl font-bold mt-1", s.color)}>{s.value}</p>
+              </div>
+              <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", s.bgColor)}>
+                <Users className={cn("h-5 w-5", s.color)} />
+              </div>
+            </div>
           </div>
         ))}
       </div>
@@ -212,51 +895,77 @@ export const UserManagementPage = () => {
           <table className="w-full">
             <thead>
               <tr className="bg-muted/30">
-                {["User", "Role", "Status", "Joined", "Actions"].map(h => (
+                {["#", "User", "Role", "Status", "Joined", "Actions"].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider first:pl-5">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {paginated.map((user, i) => {
-                const statusCfg = statusConfig[user.status] || statusConfig.Active;
-                const StatusIcon = statusCfg.icon;
-                const roleCfg = roleConfig[user.role] || roleConfig.Student;
-                const RoleIcon = roleCfg.icon;
-                return (
-                  <tr key={user.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="pl-5 pr-4 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0", avatarGradients[i % avatarGradients.length])}>
-                          {user.avatar}
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-foreground">{user.name}</p>
-                          <p className="text-xs text-muted-foreground">{user.email}</p>
-                        </div>
+              {paginated.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-16 text-center">
+                    <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                      <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center">
+                        <Users size={24} className="opacity-40" />
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border", roleCfg.className)}>
-                        <RoleIcon size={11} />{user.role}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg", statusCfg.className)}>
-                        <StatusIcon size={11} />{user.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-sm text-muted-foreground">{user.joinedDate}</td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex gap-1.5">
-                        <button className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all"><Eye size={13} /></button>
-                        <button className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all"><Pencil size={13} /></button>
-                        <button className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-500 hover:bg-red-500 hover:text-white transition-all"><Trash2 size={13} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                      <p className="font-medium">No users found</p>
+                      <p className="text-sm">Try adjusting your search or filters</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                paginated.map((user: any, i: number) => {
+                  const statusCfg = statusConfig[user.status] || statusConfig.Active;
+                  const StatusIcon = statusCfg.icon;
+                  const roleCfg = roleConfig[user.role] || roleConfig.Student;
+                  const RoleIcon = roleCfg.icon;
+                  return (
+                    <tr key={user.id} className="hover:bg-muted/20 transition-colors">
+                      <td className="pl-5 pr-2 py-3.5 text-xs text-muted-foreground font-mono">
+                        {String((page - 1) * PAGE_SIZE + i + 1).padStart(2, "0")}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0", avatarGradients[i % avatarGradients.length])}>
+                            {user.avatar}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-foreground">{user.name}</p>
+                            <p className="text-xs text-muted-foreground">{user.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border", roleCfg.className)}>
+                          <RoleIcon size={11} />{user.role}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg", statusCfg.className)}>
+                          <StatusIcon size={11} />{user.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-muted-foreground">{user.joinedDate}</td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={() => setSelectedUser(user)}
+                            className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary hover:bg-primary hover:text-white transition-all"
+                          >
+                            <Eye size={13} />
+                          </button>
+                          <button className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-500 hover:bg-blue-500 hover:text-white transition-all">
+                            <Pencil size={13} />
+                          </button>
+                          <button className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-500 hover:bg-red-500 hover:text-white transition-all">
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -264,7 +973,7 @@ export const UserManagementPage = () => {
         {/* Pagination */}
         <div className="flex items-center justify-between p-4 border-t border-border">
           <p className="text-xs text-muted-foreground">
-            Showing {paginated.length} of {filtered.length} users
+            {filtered.length === 0 ? "No results" : `Showing ${Math.min((page - 1) * PAGE_SIZE + 1, filtered.length)}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length} users`}
           </p>
           <div className="flex items-center gap-1.5">
             <button
@@ -274,7 +983,18 @@ export const UserManagementPage = () => {
             >
               <ChevronLeft size={14} />
             </button>
-            <span className="text-xs font-medium text-foreground px-2">{page} / {totalPages}</span>
+            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => (
+              <button
+                key={i + 1}
+                onClick={() => setPage(i + 1)}
+                className={cn(
+                  "w-8 h-8 rounded-lg text-xs font-semibold transition-all",
+                  page === i + 1 ? "gradient-primary text-white" : "border border-border text-muted-foreground hover:bg-muted"
+                )}
+              >
+                {i + 1}
+              </button>
+            ))}
             <button
               disabled={page >= totalPages}
               onClick={() => setPage(p => p + 1)}
@@ -285,6 +1005,52 @@ export const UserManagementPage = () => {
           </div>
         </div>
       </div>
+
+      {/* User Detail Modal */}
+      {selectedUser && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-sm">
+            <div className="flex items-center justify-between p-5 border-b border-border">
+              <h2 className="font-bold text-foreground">User Details</h2>
+              <button onClick={() => setSelectedUser(null)} className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5">
+              <div className="flex items-center gap-4 mb-5">
+                <div className="w-14 h-14 rounded-2xl gradient-primary flex items-center justify-center text-white text-lg font-bold">
+                  {selectedUser.avatar}
+                </div>
+                <div>
+                  <p className="font-bold text-foreground text-lg">{selectedUser.name}</p>
+                  <p className="text-sm text-muted-foreground">{selectedUser.email}</p>
+                </div>
+              </div>
+              <div className="space-y-3">
+                {[
+                  { label: "Role", value: selectedUser.role },
+                  { label: "Status", value: selectedUser.status },
+                  { label: "Joined", value: selectedUser.joinedDate },
+                  { label: "User ID", value: `#UH-${selectedUser.id}` },
+                ].map(({ label, value }) => (
+                  <div key={label} className="flex items-center justify-between py-2 border-b border-border last:border-0">
+                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <span className="text-sm font-semibold text-foreground">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2 p-5 pt-0">
+              <button className="flex-1 px-3 py-2 rounded-xl bg-blue-500/10 text-blue-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-blue-500 hover:text-white transition-all">
+                <Pencil size={13} /> Edit
+              </button>
+              <button className="flex-1 px-3 py-2 rounded-xl bg-red-500/10 text-red-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-red-500 hover:text-white transition-all">
+                <Trash2 size={13} /> Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

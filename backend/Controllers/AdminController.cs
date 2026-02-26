@@ -98,22 +98,25 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> ImportStudents([FromForm] BulkUserImportDto dto)
     {
         if (dto.ExcelFile == null || dto.ExcelFile.Length == 0)
-            return BadRequest(new { message = "Please upload a valid Excel file" });
+            return BadRequest(new { message = "Please upload a valid file" });
 
-        var allowedExtensions = new[] { ".xlsx", ".xls" };
+        var allowedExtensions = new[] { ".xlsx", ".xls", ".csv" };
         var fileExtension = Path.GetExtension(dto.ExcelFile.FileName).ToLower();
 
         if (!allowedExtensions.Contains(fileExtension))
-            return BadRequest(new { message = "Only Excel files (.xlsx, .xls) are allowed" });
+            return BadRequest(new { message = "Only Excel files (.xlsx, .xls) and CSV files (.csv) are allowed" });
 
         try
         {
-            var result = await _excelImportService.ImportStudentsFromExcelAsync(dto.ExcelFile);
+            var result = await _excelImportService.ImportStudentsFromFileAsync(dto.ExcelFile);
 
-            if (result.SuccessCount == 0)
+            if (result.SuccessCount == 0 && result.Errors.Count > 0)
                 return BadRequest(new { message = "No students were imported", result });
 
-            return Ok(new { message = $"Successfully imported {result.SuccessCount} students", result });
+            return Ok(new { 
+                message = $"Successfully imported {result.SuccessCount} student(s). {result.FailedCount} failed.", 
+                result 
+            });
         }
         catch (Exception ex)
         {
@@ -389,14 +392,54 @@ public class AdminController : ControllerBase
         });
     }
 
-    // ============ DOWNLOAD EXCEL TEMPLATE ============
+    // ============ DOWNLOAD IMPORT TEMPLATES ============
 
     [HttpGet("download-template")]
-    public IActionResult DownloadTemplate()
+    public IActionResult DownloadTemplate([FromQuery] string format = "csv")
     {
         var csvContent = "StudentId,FirstName,LastName,Email,PhoneNumber,Department,Role\n" +
                         "S2024001,John,Doe,john.doe@university.edu,+1234567890,Computer Science,NormalStudent\n" +
-                        "S2024002,Jane,Smith,jane.smith@university.edu,+1234567891,Engineering,MediaClub\n";
+                        "S2024002,Jane,Smith,jane.smith@university.edu,+1234567891,Engineering,MediaClub\n" +
+                        "S2024003,Bob,Wilson,bob.wilson@university.edu,+1234567892,Arts,SportsClub\n" +
+                        "S2024004,Alice,Brown,alice.brown@university.edu,+1234567893,Business,EventManagement\n";
+
+        if (format.ToLower() == "xlsx")
+        {
+            using var workbook = new ClosedXML.Excel.XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Students");
+            
+            // Headers
+            var headers = new[] { "StudentId", "FirstName", "LastName", "Email", "PhoneNumber", "Department", "Role" };
+            for (int i = 0; i < headers.Length; i++)
+            {
+                worksheet.Cell(1, i + 1).Value = headers[i];
+                worksheet.Cell(1, i + 1).Style.Font.Bold = true;
+                worksheet.Cell(1, i + 1).Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.LightBlue;
+            }
+            
+            // Sample data
+            var sampleData = new[]
+            {
+                new[] { "S2024001", "John", "Doe", "john.doe@university.edu", "+1234567890", "Computer Science", "NormalStudent" },
+                new[] { "S2024002", "Jane", "Smith", "jane.smith@university.edu", "+1234567891", "Engineering", "MediaClub" },
+                new[] { "S2024003", "Bob", "Wilson", "bob.wilson@university.edu", "+1234567892", "Arts", "SportsClub" },
+                new[] { "S2024004", "Alice", "Brown", "alice.brown@university.edu", "+1234567893", "Business", "EventManagement" }
+            };
+            
+            for (int row = 0; row < sampleData.Length; row++)
+            {
+                for (int col = 0; col < sampleData[row].Length; col++)
+                {
+                    worksheet.Cell(row + 2, col + 1).Value = sampleData[row][col];
+                }
+            }
+            
+            worksheet.Columns().AdjustToContents();
+            
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "student_import_template.xlsx");
+        }
 
         var bytes = System.Text.Encoding.UTF8.GetBytes(csvContent);
         return File(bytes, "text/csv", "student_import_template.csv");
