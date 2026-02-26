@@ -6,7 +6,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string, userType: string) => Promise<User>;
+  login: (email: string, password: string) => Promise<User>;
   logout: () => void;
   updateUser: (user: User) => void;
   hasRole: (role: string) => boolean;
@@ -34,8 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  const login = async (email: string, password: string, userType: string): Promise<User> => {
-    const response = await authService.login(email, password, userType);
+  const login = async (email: string, password: string): Promise<User> => {
+    const response = await authService.login(email, password);
     const userData: User = {
       id: response.userId,
       email: response.email,

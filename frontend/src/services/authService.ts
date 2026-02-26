@@ -2,11 +2,10 @@ import api from './api';
 import type { AuthResponse } from '../types/user';
 
 export const authService = {
-  login: async (identifier: string, password: string, userType: string): Promise<AuthResponse> => {
-    // Map frontend userType to backend expected values
-    const backendUserType = userType === 'Admin' ? 'Admin' : 'User';
-    const response = await api.post('/auth/login', { identifier, password, userType: backendUserType });
-    return response.data;
+  login: async (identifier: string, password: string): Promise<AuthResponse> => {
+    const response = await api.post('/auth/login', { identifier, password });
+    // Backend wraps response as { message, data: { accessToken, ... } }
+    return response.data.data ?? response.data;
   },
 
   register: async (data: { email: string; username: string; password: string; firstName: string; lastName: string; role?: string; department?: string }) => {

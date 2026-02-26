@@ -38,31 +38,30 @@ public class AuthService : IAuthService
     public async Task<ServiceResult<AuthResponseDto>> LoginAsync(LoginDto dto, string? ipAddress = null, string? userAgent = null)
     {
         BaseUser? baseUser = null;
-        string userType = dto.UserType;
+        string userType = "";
         string role = "";
         string? username = null;
 
         var identifier = dto.Identifier.Trim();
 
-        switch (dto.UserType)
+        // Auto-detect: try User table first, then Admin table
+        var user = await _userRepo.GetByEmailOrUsernameAsync(identifier);
+        if (user != null)
         {
-            case "User":
-                var user = await _userRepo.GetByEmailOrUsernameAsync(identifier);
-                if (user != null)
-                {
-                    baseUser = user;
-                    role = user.Role;
-                    username = user.Username;
-                }
-                break;
-            case "Admin":
-                var admin = await _adminRepo.GetByEmailAsync(identifier);
-                if (admin != null)
-                {
-                    baseUser = admin;
-                    role = admin.Role;
-                }
-                break;
+            baseUser = user;
+            userType = "User";
+            role = user.Role;
+            username = user.Username;
+        }
+        else
+        {
+            var admin = await _adminRepo.GetByEmailAsync(identifier);
+            if (admin != null)
+            {
+                baseUser = admin;
+                userType = "Admin";
+                role = admin.Role;
+            }
         }
 
         if (baseUser == null)

@@ -7,7 +7,6 @@ import ForgotPassword from './pages/ForgotPassword';
 import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
-import UserManagement from './pages/UserManagement';
 
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -34,25 +33,50 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-// Admin-only route wrapper
+// Admin route wrapper — redirects non-admin users to regular dashboard
 function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading, isAdmin, user } = useAuth();
+  const { isAuthenticated, isLoading, user, isAdmin } = useAuth();
 
-  if (isLoading) return null;
+  if (isLoading) {
+    return (
+      <div className="auth-page">
+        <div style={{ textAlign: 'center', color: '#fff' }}>
+          <span className="spinner" style={{ width: 32, height: 32 }} />
+          <p style={{ marginTop: 12, opacity: 0.6 }}>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (user?.isFirstLogin) return <Navigate to="/change-password" replace />;
-  if (!isAdmin()) return <Navigate to="/" replace />;
+
+  // Force first-login users to change password before accessing any page
+  if (user?.isFirstLogin && window.location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  // Check if user is admin
+  if (!isAdmin()) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return <>{children}</>;
 }
 
-// Public route wrapper (redirect to dashboard if already logged in)
+// Public route wrapper (redirect to appropriate dashboard if already logged in)
 function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, isAdmin } = useAuth();
 
   if (isLoading) return null;
+  if (isAuthenticated) {
+    // Redirect admins to admin dashboard, others to regular dashboard
+    if (isAdmin()) {
+      return <Navigate to="/admin/dashboard" replace />;
+    }
+    return <Navigate to="/dashboard" replace />;
+  }
 
-  return isAuthenticated ? <Navigate to="/" replace /> : <>{children}</>;
+  return <>{children}</>;
 }
 
 function App() {
@@ -64,13 +88,12 @@ function App() {
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
 
-          {/* First-login password change — protected but not admin-gated */}
+          {/* First-login password change */}
           <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
 
-          {/* Admin routes */}
-          <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+          {/* Admin dashboard routes */}
           <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
-          <Route path="/admin/users" element={<AdminRoute><UserManagement /></AdminRoute>} />
+          <Route path="/admin/*" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
           {/* User dashboard */}
           <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

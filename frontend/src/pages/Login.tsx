@@ -2,15 +2,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const userTypes = [
-  { value: 'User', label: 'User', icon: '🎓', desc: 'Student & Club Members' },
-  { value: 'Admin', label: 'Admin', icon: '🛡️', desc: 'System administration' },
-];
-
 function Login() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [userType, setUserType] = useState('User');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
@@ -29,7 +23,7 @@ function Login() {
 
     setLoading(true);
     try {
-      const user = await login(identifier.trim(), password, userType);
+      const user = await login(identifier.trim(), password);
       if (user.isFirstLogin) {
         navigate('/change-password');
       } else if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
@@ -68,21 +62,6 @@ function Login() {
           </div>
           <h1 className="auth-title">Welcome to UniVerse</h1>
           <p className="auth-subtitle">Sign in to your university portal</p>
-
-          {/* User Type Selector */}
-          <div className="user-type-selector">
-            {userTypes.map((type) => (
-              <button
-                key={type.value}
-                type="button"
-                className={`user-type-btn ${userType === type.value ? 'active' : ''}`}
-                onClick={() => setUserType(type.value)}
-              >
-                <span className="user-type-icon">{type.icon}</span>
-                <span className="user-type-label">{type.label}</span>
-              </button>
-            ))}
-          </div>
 
           {/* Error */}
           {error && (
@@ -167,7 +146,7 @@ function Login() {
                   Signing in...
                 </>
               ) : (
-                `Sign In as ${userType}`
+                'Sign In'
               )}
             </button>
           </form>
