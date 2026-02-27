@@ -60,10 +60,24 @@ public class DatabaseSeederService : IDatabaseSeederService
         }
 
         // Seed admin account
-        await SeedAdminAsync();
+        try
+        {
+            await SeedAdminAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Admin seeding failed - admin may already exist");
+        }
         
         // Seed test users for development
-        await SeedTestUsersAsync();
+        try
+        {
+            await SeedTestUsersAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Test user seeding failed");
+        }
 
         _logger.LogInformation("========================================");
         _logger.LogInformation("  Database Seeding Complete!");
@@ -72,70 +86,147 @@ public class DatabaseSeederService : IDatabaseSeederService
     
     private async Task SeedTestUsersAsync()
     {
-        // Check if users already exist
-        if (await _context.Users.AnyAsync())
+        // Check if we already have enough users (at least 1000)
+        var existingCount = await _context.Users.CountAsync();
+        if (existingCount >= 1000)
         {
-            _logger.LogInformation("[Seeder] Users already exist. Skipping test user creation.");
+            _logger.LogInformation("[Seeder] Already have {Count} users. Skipping bulk user creation.", existingCount);
             return;
         }
 
-        _logger.LogInformation("[Seeder] Creating test users...");
+        _logger.LogInformation("[Seeder] Creating 1000+ sample users for charts...");
         
-        var testUsers = new[]
+        var random = new Random(42); // Fixed seed for reproducibility
+        var departments = new[] { "Computer Science", "Information Technology", "Business Administration", "Engineering", "Mathematics", "Physics", "Chemistry", "Biology", "Economics", "Psychology" };
+        var firstNames = new[] { "John", "Emma", "Michael", "Sarah", "David", "Jessica", "James", "Emily", "Robert", "Ashley", "William", "Amanda", "Daniel", "Stephanie", "Matthew", "Jennifer", "Christopher", "Nicole", "Andrew", "Rachel", "Joshua", "Lauren", "Anthony", "Melissa", "Joseph", "Brittany", "Ryan", "Kimberly", "Kevin", "Samantha", "Brian", "Christina", "Justin", "Amber", "Brandon", "Michelle", "Tyler", "Heather", "Jonathan", "Megan", "Eric", "Kayla", "Aaron", "Courtney", "Adam", "Danielle", "Jason", "Rebecca", "Nicholas", "Tiffany" };
+        var lastNames = new[] { "Smith", "Johnson", "Williams", "Brown", "Jones", "Davis", "Miller", "Wilson", "Moore", "Taylor", "Anderson", "Thomas", "Jackson", "White", "Harris", "Martin", "Thompson", "Garcia", "Martinez", "Robinson", "Clark", "Rodriguez", "Lewis", "Lee", "Walker", "Hall", "Allen", "Young", "King", "Wright", "Lopez", "Hill", "Scott", "Green", "Adams", "Baker", "Gonzalez", "Nelson", "Carter", "Mitchell", "Perez", "Roberts", "Turner", "Phillips", "Campbell", "Parker", "Evans", "Edwards", "Collins", "Stewart" };
+        
+        var usersToCreate = 1000 - existingCount;
+        var baseDate = DateTime.UtcNow.AddMonths(-12); // Start from 12 months ago
+        
+        // Distribute users across the past 12 months with growth trend
+        var usersList = new List<User>();
+        var clubMembershipsList = new List<ClubMembership>();
+        
+        for (int i = 0; i < usersToCreate; i++)
         {
-            new { FirstName = "John", LastName = "Smith", Email = "john.smith@test.edu", Department = "Computer Science" },
-            new { FirstName = "Emma", LastName = "Johnson", Email = "emma.johnson@test.edu", Department = "Information Technology" },
-            new { FirstName = "Michael", LastName = "Williams", Email = "michael.williams@test.edu", Department = "Computer Science" },
-            new { FirstName = "Sarah", LastName = "Brown", Email = "sarah.brown@test.edu", Department = "Business Administration" },
-            new { FirstName = "David", LastName = "Jones", Email = "david.jones@test.edu", Department = "Engineering" },
-        };
-
-        foreach (var testUser in testUsers)
-        {
-            var username = testUser.Email.Split('@')[0];
+            var firstName = firstNames[random.Next(firstNames.Length)];
+            var lastName = lastNames[random.Next(lastNames.Length)];
+            var department = departments[random.Next(departments.Length)];
+            var studentNum = existingCount + i + 1;
+            var email = $"{firstName.ToLower()}.{lastName.ToLower()}{studentNum}@university.edu";
+            var username = $"{firstName.ToLower()}{lastName.ToLower()}{studentNum}";
+            
+            // Create date distributed over 12 months with increasing trend (more recent = more users)
+            var monthOffset = random.Next(0, 12);
+            // Weight towards recent months
+            if (random.NextDouble() > 0.3)
+            {
+                monthOffset = random.Next(0, 6); // 70% of users created in last 6 months
+            }
+            var createdAt = baseDate.AddMonths(12 - monthOffset).AddDays(random.Next(0, 28)).AddHours(random.Next(0, 24));
+            
+            var isActive = random.NextDouble() > 0.05; // 95% active
+            var isBlocked = !isActive && random.NextDouble() > 0.5; // Half of inactive are blocked
+            
             var user = new User
             {
-                Email = testUser.Email,
+                Email = email,
                 Username = username,
-                StudentId = $"STU{new Random().Next(10000, 99999)}",
+                StudentId = $"STU{100000 + studentNum:D6}",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Test@1234"),
-                FirstName = testUser.FirstName,
-                LastName = testUser.LastName,
-                Department = testUser.Department,
+                FirstName = firstName,
+                LastName = lastName,
+                Department = department,
                 Role = UserRoles.NormalStudent,
                 ClubPosition = ClubPositions.None,
                 EmailVerified = true,
                 ApprovalStatus = "approved",
-                IsActive = true,
-                MustChangePassword = true,
-                CreatedAt = DateTime.UtcNow
+                IsActive = isActive,
+                AccountLocked = isBlocked,
+                MustChangePassword = false,
+                CreatedAt = createdAt,
+                LastLoginAt = isActive ? createdAt.AddDays(random.Next(1, 30)) : null
             };
 
-            _context.Users.Add(user);
+            usersList.Add(user);
         }
-
+        
+        // Bulk insert users
+        await _context.Users.AddRangeAsync(usersList);
         await _context.SaveChangesAsync();
-        _logger.LogInformation("[Seeder] ✅ Created {Count} test users", testUsers.Length);
+        
+        _logger.LogInformation("[Seeder] Created {Count} users", usersList.Count);
+        
+        // Now add club memberships to some users
+        var allUsers = await _context.Users.ToListAsync();
+        var clubTypes = new[] { Clubs.MediaClub, Clubs.SportsClub, Clubs.EventManagement };
+        var positions = new[] { ClubPositions.Member, ClubPositions.Member, ClubPositions.Member, ClubPositions.Treasurer, ClubPositions.Secretary, ClubPositions.VicePresident, ClubPositions.President };
+        
+        // Add club memberships to ~40% of users
+        foreach (var user in allUsers)
+        {
+            if (random.NextDouble() < 0.4) // 40% chance of being in a club
+            {
+                var numClubs = random.NextDouble() < 0.7 ? 1 : (random.NextDouble() < 0.9 ? 2 : 3); // Most in 1 club, some in 2-3
+                var assignedClubs = new HashSet<string>();
+                
+                for (int c = 0; c < numClubs; c++)
+                {
+                    var clubType = clubTypes[random.Next(clubTypes.Length)];
+                    if (assignedClubs.Contains(clubType)) continue;
+                    assignedClubs.Add(clubType);
+                    
+                    var position = positions[random.Next(positions.Length)];
+                    
+                    // Only one leadership position per user across all clubs
+                    if (position != ClubPositions.Member && clubMembershipsList.Any(m => m.UserId == user.Id && m.Position != ClubPositions.Member))
+                    {
+                        position = ClubPositions.Member;
+                    }
+                    
+                    clubMembershipsList.Add(new ClubMembership
+                    {
+                        UserId = user.Id,
+                        ClubType = clubType,
+                        Position = position,
+                        JoinedAt = user.CreatedAt.AddDays(random.Next(1, 30)),
+                        IsActive = true
+                    });
+                }
+            }
+        }
+        
+        if (clubMembershipsList.Any())
+        {
+            await _context.ClubMemberships.AddRangeAsync(clubMembershipsList);
+            await _context.SaveChangesAsync();
+            _logger.LogInformation("[Seeder] Created {Count} club memberships", clubMembershipsList.Count);
+        }
+        
+        _logger.LogInformation("[Seeder] ✅ Sample data creation complete!");
     }
 
     private async Task SeedAdminAsync()
     {
+        // Get admin email from config or use default test admin
+        const string testAdminEmail = "admin@universe.edu";
+        const string testAdminPassword = "Admin@123";
+        
         var adminEmail = Environment.GetEnvironmentVariable("ADMIN_EMAIL")
-                        ?? _config["Admin:Email"];
-        if (string.IsNullOrEmpty(adminEmail))
+                        ?? _config["Admin:Email"]
+                        ?? testAdminEmail;
+        
+        // Check if admin with this email already exists
+        var existingAdmin = await _context.Admins.FirstOrDefaultAsync(a => a.Email == adminEmail);
+        if (existingAdmin != null)
         {
-            _logger.LogInformation("[Seeder] No ADMIN_EMAIL configured. Skipping auto-admin creation.");
+            _logger.LogInformation("[Seeder] Admin already exists: {Email}", adminEmail);
             return;
         }
-
-        // Check if any admin exists
-        if (await _adminRepo.AnyExistsAsync())
-        {
-            _logger.LogInformation("[Seeder] Admin already exists. Skipping auto-admin creation.");
-            return;
-        }
-
-        var rawPassword = GenerateSecurePassword();
+        
+        var isTestAdmin = adminEmail == testAdminEmail;
+        var rawPassword = isTestAdmin ? testAdminPassword : GenerateSecurePassword();
         var admin = new AdminModel
         {
             Email = adminEmail,
@@ -145,8 +236,8 @@ public class DatabaseSeederService : IDatabaseSeederService
             Department = "Administration",
             Role = "superadmin",
             IsActive = true,
-            IsFirstLogin = true,
-            MustChangePassword = true,
+            IsFirstLogin = !isTestAdmin,
+            MustChangePassword = !isTestAdmin,
             EmailVerified = true,
             ApprovalStatus = "approved",
             CreatedAt = DateTime.UtcNow
@@ -154,17 +245,20 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         await _adminRepo.CreateAsync(admin);
         _logger.LogInformation("[Seeder] ✅ Super Admin created: {Email}", adminEmail);
+        _logger.LogInformation("[Seeder] 🔑 Admin Login: {Email} / {Password}", adminEmail, rawPassword);
 
-        // Send credentials via email
-        try
+        // Send credentials via email (skip for test admin)
+        if (!isTestAdmin)
         {
-            await _emailService.SendAdminCredentialsAsync(adminEmail, "System Admin", rawPassword, true);
-            _logger.LogInformation("[Seeder] ✅ Admin credentials sent to {Email}", adminEmail);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[Seeder] ⚠ Failed to email admin credentials. Logging password as fallback.");
-            _logger.LogWarning("[Seeder] Admin Password: {Password}", rawPassword);
+            try
+            {
+                await _emailService.SendAdminCredentialsAsync(adminEmail, "System Admin", rawPassword, true);
+                _logger.LogInformation("[Seeder] ✅ Admin credentials sent to {Email}", adminEmail);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[Seeder] ⚠ Failed to email admin credentials. Logging password as fallback.");
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import { SportsManagementPage } from "../components/admin/SportsManagementPage";
 import { MediaClubPage } from "../components/admin/MediaClubPage";
 import { EventManagementPage } from "../components/admin/EventManagementPage";
 import { BookingsPage } from "../components/admin/BookingsPage";
+import { AdminProfilePage } from "../components/admin/AdminProfilePage";
 import { Menu } from "lucide-react";
 import { cn } from "../utils/cn";
 
@@ -17,6 +18,7 @@ const pageComponents: Record<string, React.ComponentType> = {
   media: MediaClubPage,
   events: EventManagementPage,
   bookings: BookingsPage,
+  profile: AdminProfilePage,
 };
 
 const pageTitles: Record<string, string> = {
@@ -27,7 +29,7 @@ const pageTitles: Record<string, string> = {
   events: "Event Management",
   bookings: "Bookings",
   reports: "Reports & Analytics",
-  settings: "Settings",
+  profile: "My Profile",
 };
 
 const ComingSoon = ({ title }: { title: string }) => (
@@ -93,16 +95,16 @@ const AdminDashboard = () => {
           <button onClick={() => setMobileSidebarOpen(true)} className="w-9 h-9 rounded-xl flex items-center justify-center bg-muted text-muted-foreground">
             <Menu size={18} />
           </button>
-          <span className="font-bold text-lg text-primary">UniHub</span>
+          <span className="font-extrabold text-lg" style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</span>
           <span className="text-sm ml-1 text-muted-foreground">/ {pageTitle}</span>
         </div>
 
         {/* Navbar */}
-        <AdminNavbar darkMode={darkMode} onToggleDark={toggleDark} />
+        <AdminNavbar darkMode={darkMode} onToggleDark={toggleDark} onNavigate={setActiveItem} />
 
         {/* Breadcrumb */}
         <div className="hidden md:flex items-center gap-2 px-6 py-2.5 text-xs bg-card border-b border-border text-muted-foreground">
-          <span className="font-medium text-primary">UniHub</span>
+          <span className="font-extrabold" style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</span>
           <span>/</span>
           <span className="font-medium text-foreground">{pageTitle}</span>
         </div>

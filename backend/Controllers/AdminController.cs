@@ -54,6 +54,90 @@ public class AdminController : ControllerBase
         _context = context;
     }
 
+    // ============ ADMIN PROFILE ============
+
+    /// <summary>
+    /// Get current admin profile
+    /// </summary>
+    [HttpGet("profile")]
+    public async Task<IActionResult> GetProfile()
+    {
+        var adminId = GetAdminId();
+        var admin = await _adminRepo.GetByIdAsync(adminId);
+        if (admin == null)
+            return NotFound(new { message = "Admin not found" });
+
+        return Ok(new
+        {
+            id = admin.Id,
+            email = admin.Email,
+            firstName = admin.FirstName,
+            lastName = admin.LastName,
+            department = admin.Department,
+            role = admin.Role,
+            isActive = admin.IsActive,
+            createdAt = admin.CreatedAt,
+            lastLoginAt = admin.LastLoginAt
+        });
+    }
+
+    /// <summary>
+    /// Update current admin profile
+    /// </summary>
+    [HttpPut("profile")]
+    public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto dto)
+    {
+        var adminId = GetAdminId();
+        var admin = await _adminRepo.GetByIdAsync(adminId);
+        if (admin == null)
+            return NotFound(new { message = "Admin not found" });
+
+        if (!string.IsNullOrWhiteSpace(dto.FirstName))
+            admin.FirstName = dto.FirstName;
+        if (!string.IsNullOrWhiteSpace(dto.LastName))
+            admin.LastName = dto.LastName;
+        if (!string.IsNullOrWhiteSpace(dto.Department))
+            admin.Department = dto.Department;
+
+        admin.UpdatedAt = DateTime.UtcNow;
+        await _adminRepo.UpdateAsync(admin);
+
+        return Ok(new { message = "Profile updated successfully" });
+    }
+
+    /// <summary>
+    /// Change password with current password verification (no OTP)
+    /// </summary>
+    [HttpPost("profile/change-password")]
+    public async Task<IActionResult> ChangePasswordSimple([FromBody] SimplePasswordChangeDto dto)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Validation failed" });
+
+        var adminId = GetAdminId();
+        var admin = await _adminRepo.GetByIdAsync(adminId);
+        if (admin == null)
+            return NotFound(new { message = "Admin not found" });
+
+        // Verify current password
+        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, admin.PasswordHash))
+            return BadRequest(new { message = "Current password is incorrect" });
+
+        // Validate new password
+        if (dto.NewPassword.Length < 8)
+            return BadRequest(new { message = "Password must be at least 8 characters" });
+
+        admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        admin.MustChangePassword = false;
+        admin.IsFirstLogin = false;
+        admin.UpdatedAt = DateTime.UtcNow;
+        await _adminRepo.UpdateAsync(admin);
+
+        _logger.LogInformation("Admin {AdminId} changed password successfully", adminId);
+
+        return Ok(new { message = "Password changed successfully" });
+    }
+
     // ============ DASHBOARD ============
 
     [HttpGet("dashboard")]
@@ -93,6 +177,70 @@ public class AdminController : ControllerBase
                 UniqueUsers = loginStats.GetValueOrDefault("uniqueUsers", 0)
             },
             LastUpdated = DateTime.UtcNow
+        });
+    }
+
+    /// <summary>
+    /// Get user growth data for charts (last 12 months)
+    /// </summary>
+    [HttpGet("user-growth")]
+    public async Task<IActionResult> GetUserGrowth()
+    {
+        var now = DateTime.UtcNow;
+        var monthsData = new List<object>();
+        
+        // Get last 12 months of user registration data
+        for (int i = 11; i >= 0; i--)
+        {
+            var monthStart = new DateTime(now.Year, now.Month, 1).AddMonths(-i);
+            var monthEnd = monthStart.AddMonths(1);
+            
+            var usersCreatedByMonth = await _context.Users
+                .CountAsync(u => u.CreatedAt < monthEnd);
+            
+            monthsData.Add(new
+            {
+                month = monthStart.ToString("MMM"),
+                year = monthStart.Year,
+                users = usersCreatedByMonth
+            });
+        }
+        
+        return Ok(monthsData);
+    }
+
+    /// <summary>
+    /// Get user distribution by status and role
+    /// </summary>
+    [HttpGet("user-distribution")]
+    public async Task<IActionResult> GetUserDistribution()
+    {
+        var totalUsers = await _context.Users.CountAsync();
+        var activeUsers = await _context.Users.CountAsync(u => u.IsActive && !u.AccountLocked);
+        var blockedUsers = await _context.Users.CountAsync(u => u.AccountLocked);
+        var pendingUsers = await _context.Users.CountAsync(u => !u.IsActive && !u.AccountLocked);
+        
+        var normalStudents = await _context.Users.CountAsync(u => !u.ClubMemberships.Any(m => m.IsActive));
+        var mediaClub = await _context.ClubMemberships.CountAsync(m => m.ClubType == Clubs.MediaClub && m.IsActive);
+        var sportsClub = await _context.ClubMemberships.CountAsync(m => m.ClubType == Clubs.SportsClub && m.IsActive);
+        var eventMgmt = await _context.ClubMemberships.CountAsync(m => m.ClubType == Clubs.EventManagement && m.IsActive);
+        
+        return Ok(new
+        {
+            byStatus = new[]
+            {
+                new { name = "Active", value = activeUsers, color = "#22c55e" },
+                new { name = "Blocked", value = blockedUsers, color = "#ef4444" },
+                new { name = "Pending", value = pendingUsers, color = "#eab308" }
+            },
+            byRole = new[]
+            {
+                new { name = "Normal Students", value = normalStudents, color = "#3b82f6" },
+                new { name = "Media Club", value = mediaClub, color = "#8b5cf6" },
+                new { name = "Sports Club", value = sportsClub, color = "#22c55e" },
+                new { name = "Event Mgmt", value = eventMgmt, color = "#f97316" }
+            },
+            total = totalUsers
         });
     }
 
@@ -183,6 +331,13 @@ public class AdminController : ControllerBase
             query = query.Where(u => u.IsActive == isActive.Value);
 
         var totalCount = await query.CountAsync();
+        
+        // Get global stats (unaffected by filters) for the stats display
+        var totalUsersGlobal = await _context.Users.CountAsync();
+        var activeUsersGlobal = await _context.Users.CountAsync(u => u.IsActive && !u.AccountLocked);
+        var blockedUsersGlobal = await _context.Users.CountAsync(u => u.AccountLocked);
+        var pendingUsersGlobal = await _context.Users.CountAsync(u => !u.IsActive && !u.AccountLocked);
+        
         var users = await query
             .OrderByDescending(u => u.CreatedAt)
             .Skip((page - 1) * pageSize)
@@ -224,6 +379,13 @@ public class AdminController : ControllerBase
                 pageSize,
                 totalCount,
                 totalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
+            },
+            stats = new
+            {
+                total = totalUsersGlobal,
+                active = activeUsersGlobal,
+                blocked = blockedUsersGlobal,
+                pending = pendingUsersGlobal
             }
         });
     }

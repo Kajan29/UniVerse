@@ -1,12 +1,42 @@
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Users, Calendar, Star, Trophy, FileImage, AlertTriangle,
-  TrendingUp, TrendingDown, Activity, Bell, Clock,
+  TrendingUp, TrendingDown, Activity, Bell, Clock, Loader2, RefreshCw,
   type LucideIcon
 } from "lucide-react";
 import { cn } from "../../utils/cn";
-import { mockStats } from "../../data/adminMockData";
 import { ChartsSection } from "./ChartsSection";
 import { QuickActions } from "./QuickActions";
+
+const API_BASE = "/api/admin";
+
+interface DashboardStats {
+  totalUsers: number;
+  totalAdmins: number;
+  normalStudentCount: number;
+  mediaClubCount: number;
+  sportsClubCount: number;
+  eventManagementCount: number;
+  logins: {
+    totalLogins: number;
+    successfulLogins: number;
+    failedLogins: number;
+    uniqueUsers: number;
+  };
+  lastUpdated: string;
+}
+
+interface UserDistribution {
+  byStatus: { name: string; value: number; color: string }[];
+  byRole: { name: string; value: number; color: string }[];
+  total: number;
+}
+
+interface UserGrowth {
+  month: string;
+  year: number;
+  users: number;
+}
 
 const iconMap: Record<string, LucideIcon> = {
   Users, Calendar, Star, Trophy, FileImage, AlertTriangle,
@@ -35,6 +65,64 @@ const upcomingEvents = [
 ];
 
 export const DashboardOverview = () => {
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [distribution, setDistribution] = useState<UserDistribution | null>(null);
+  const [userGrowth, setUserGrowth] = useState<UserGrowth[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+
+  const fetchData = async () => {
+    setIsLoading(true);
+    try {
+      const token = localStorage.getItem("accessToken");
+      const headers = { "Authorization": `Bearer ${token}` };
+
+      const [statsRes, distributionRes, growthRes] = await Promise.all([
+        fetch(`${API_BASE}/dashboard`, { headers }),
+        fetch(`${API_BASE}/user-distribution`, { headers }),
+        fetch(`${API_BASE}/user-growth`, { headers }),
+      ]);
+
+      if (statsRes.ok) {
+        const data = await statsRes.json();
+        setStats(data);
+      }
+      if (distributionRes.ok) {
+        const data = await distributionRes.json();
+        setDistribution(data);
+      }
+      if (growthRes.ok) {
+        const data = await growthRes.json();
+        setUserGrowth(data);
+      }
+      setLastRefresh(new Date());
+    } catch (error) {
+      console.error("Failed to fetch dashboard data:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Initial fetch and auto-refresh every 30 seconds
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, 30000); // Auto-refresh every 30 seconds
+    return () => clearInterval(interval);
+  }, []);
+
+  // Calculate pending users (inactive and not locked)
+  const pendingUsers = stats ? stats.totalUsers - (distribution?.byStatus.find(s => s.name === "Active")?.value || 0) - (distribution?.byStatus.find(s => s.name === "Blocked")?.value || 0) : 0;
+
+  // Build stats display from real data
+  const statsDisplay = stats ? [
+    { id: "1", title: "Total Users", value: stats.totalUsers, growth: 0, icon: "Users", gradient: "gradient-primary" },
+    { id: "2", title: "Normal Students", value: stats.normalStudentCount, growth: 0, icon: "Users", gradient: "gradient-info" },
+    { id: "3", title: "Media Club", value: stats.mediaClubCount, growth: 0, icon: "FileImage", gradient: "gradient-red" },
+    { id: "4", title: "Sports Club", value: stats.sportsClubCount, growth: 0, icon: "Trophy", gradient: "gradient-success" },
+    { id: "5", title: "Event Management", value: stats.eventManagementCount, growth: 0, icon: "Calendar", gradient: "gradient-warning" },
+    { id: "6", title: "Total Admins", value: stats.totalAdmins, growth: 0, icon: "Users", gradient: "gradient-primary" },
+  ] : [];
+
   return (
     <div className="space-y-5">
       {/* Welcome banner */}
@@ -44,19 +132,36 @@ export const DashboardOverview = () => {
         <div className="absolute top-6 right-28 w-24 h-24 rounded-full bg-red-500/15" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <p className="text-white/60 text-sm font-medium mb-1">
-              {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-            </p>
+            <div className="flex items-center gap-3 mb-1">
+              <p className="text-white/60 text-sm font-medium">
+                {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+              </p>
+              <button
+                onClick={() => fetchData()}
+                disabled={isLoading}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 hover:text-white text-xs font-medium transition-all disabled:opacity-50"
+              >
+                <RefreshCw size={12} className={isLoading ? "animate-spin" : ""} />
+                {isLoading ? "Updating..." : "Refresh"}
+              </button>
+              {!isLoading && (
+                <span className="text-white/40 text-[10px]">
+                  Updated {lastRefresh.toLocaleTimeString()}
+                </span>
+              )}
+            </div>
             <h1 className="text-2xl md:text-3xl font-bold mb-1.5">Welcome back, Admin 👋</h1>
             <p className="text-white/70 text-sm md:text-base max-w-lg">
-              Here's your university activity summary. You have <span className="text-white font-semibold">3 alerts</span>, <span className="text-white font-semibold">7 pending approvals</span>, and <span className="text-white font-semibold">28 upcoming events</span>.
+              {isLoading ? "Loading your dashboard..." : (
+                <>Here's your university activity summary. You have <span className="text-white font-semibold">{stats?.totalUsers || 0} users</span>, <span className="text-white font-semibold">{stats?.logins.uniqueUsers || 0} active today</span>, and <span className="text-white font-semibold">{stats?.totalAdmins || 0} admins</span>.</>
+              )}
             </p>
           </div>
           <div className="flex gap-3 flex-shrink-0">
             {[
-              { label: "Online Now", value: "142", icon: Activity },
-              { label: "New Today", value: "38", icon: Users },
-              { label: "Pending", value: "7", icon: Clock },
+              { label: "Total Users", value: isLoading ? "..." : (stats?.totalUsers || 0).toString(), icon: Users },
+              { label: "Active Today", value: isLoading ? "..." : (stats?.logins.uniqueUsers || 0).toString(), icon: Activity },
+              { label: "Logins Today", value: isLoading ? "..." : (stats?.logins.totalLogins || 0).toString(), icon: Clock },
             ].map(({ label, value, icon: Icon }) => (
               <div key={label} className="bg-white/10 rounded-xl px-4 py-3 backdrop-blur-sm text-center min-w-[72px] border border-white/10">
                 <Icon size={14} className="text-white/60 mx-auto mb-1" />
@@ -70,33 +175,34 @@ export const DashboardOverview = () => {
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-        {mockStats.map((stat) => {
-          const Icon = iconMap[stat.icon];
-          const isPos = stat.growth >= 0;
-          return (
-            <div
-              key={stat.id}
-              className="bg-card rounded-2xl p-4 border border-border shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1 cursor-pointer group"
-            >
-              <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mb-3 shadow-md transition-transform duration-300 group-hover:scale-110", stat.gradient)}>
-                {Icon && <Icon size={18} className="text-white" />}
+        {isLoading ? (
+          <div className="col-span-full flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          </div>
+        ) : (
+          statsDisplay.map((stat) => {
+            const Icon = iconMap[stat.icon];
+            return (
+              <div
+                key={stat.id}
+                className="bg-card rounded-2xl p-4 border border-border shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1 cursor-pointer group"
+              >
+                <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mb-3 shadow-md transition-transform duration-300 group-hover:scale-110", stat.gradient)}>
+                  {Icon && <Icon size={18} className="text-white" />}
+                </div>
+                <p className="text-xs text-muted-foreground font-medium leading-tight mb-1">{stat.title}</p>
+                <p className="text-2xl font-bold text-foreground tabular-nums">{stat.value.toLocaleString()}</p>
               </div>
-              <p className="text-xs text-muted-foreground font-medium leading-tight mb-1">{stat.title}</p>
-              <p className="text-2xl font-bold text-foreground tabular-nums">{stat.value.toLocaleString()}</p>
-              <div className={cn("flex items-center gap-1 mt-1.5 text-[11px] font-semibold", isPos ? "text-green-500" : "text-red-500")}>
-                {isPos ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
-                {isPos ? "+" : ""}{stat.growth}%
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       {/* Charts + sidebar panels */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {/* Charts take 2 cols */}
         <div className="xl:col-span-2 space-y-4">
-          <ChartsSection />
+          <ChartsSection userGrowth={userGrowth} distribution={distribution} isLoading={isLoading} />
         </div>
 
         {/* Right column */}

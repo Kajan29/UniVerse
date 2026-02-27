@@ -183,7 +183,7 @@ function ForgotPassword() {
               <GraduationCap className="w-9 h-9 text-white" />
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-white tracking-tight">UniVerse</h1>
+              <h1 className="text-4xl font-extrabold tracking-tight" style={{ background: 'linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</h1>
               <p className="text-white/50 text-sm font-medium tracking-widest uppercase">Management System</p>
             </div>
           </div>
@@ -222,7 +222,7 @@ function ForgotPassword() {
             <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
               <GraduationCap className="w-7 h-7 text-white" />
             </div>
-            <span className="text-2xl font-bold text-slate-900 dark:text-white">UniVerse</span>
+            <span className="text-2xl font-extrabold" style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</span>
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10">

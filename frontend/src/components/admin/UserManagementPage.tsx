@@ -934,7 +934,8 @@ const UserDetailModal = ({
         });
         if (response.ok) {
           const data = await response.json();
-          setMemberships(data);
+          // The API returns UserWithMembershipsDto which has clubMemberships property
+          setMemberships(data.clubMemberships || []);
         }
       } catch (error) {
         console.error("Failed to fetch memberships:", error);
@@ -1343,13 +1344,15 @@ export const UserManagementPage = () => {
         setTotalCount(data.pagination.totalCount);
         setTotalPages(data.pagination.totalPages);
         
-        // Update stats
-        setStats({
-          total: data.pagination.totalCount,
-          active: data.users.filter((u: UserData) => u.isActive && !u.accountLocked).length,
-          blocked: data.users.filter((u: UserData) => u.accountLocked).length,
-          pending: data.users.filter((u: UserData) => !u.isActive && !u.accountLocked).length,
-        });
+        // Update stats from backend (global stats, not filtered)
+        if (data.stats) {
+          setStats({
+            total: data.stats.total,
+            active: data.stats.active,
+            blocked: data.stats.blocked,
+            pending: data.stats.pending,
+          });
+        }
       } else {
         toast({
           title: "Error",
@@ -1373,31 +1376,6 @@ export const UserManagementPage = () => {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
-
-  // Fetch global stats (all users, not just filtered)
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await fetch(`${API_BASE}/users?pageSize=10000`, {
-          headers: {
-            "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
-          },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setStats({
-            total: data.pagination.totalCount,
-            active: data.users.filter((u: UserData) => u.isActive && !u.accountLocked).length,
-            blocked: data.users.filter((u: UserData) => u.accountLocked).length,
-            pending: data.users.filter((u: UserData) => !u.isActive && !u.accountLocked).length,
-          });
-        }
-      } catch (error) {
-        console.error("Failed to fetch stats:", error);
-      }
-    };
-    fetchStats();
-  }, []);
 
   // Handle user status toggle
   const handleToggleStatus = async (userId: number, currentlyActive: boolean) => {

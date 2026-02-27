@@ -7,6 +7,9 @@ export interface User {
   userType: 'User' | 'Admin';
   role: string; // NormalStudent, MediaClub, SportsClub, EventManagement, admin, superadmin
   isFirstLogin: boolean;
+  department?: string;
+  createdAt?: string;
+  lastLoginAt?: string;
 }
 
 export interface Student extends User {

@@ -31,7 +31,7 @@ const navItems = [
   { id: "events", label: "Event Management", icon: CalendarDays, badge: 3 },
   { id: "bookings", label: "Bookings", icon: BookOpen },
   { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "profile", label: "My Profile", icon: Settings },
 ];
 
 export const AdminSidebar = ({ activeItem, onItemClick, collapsed, onToggle }: SidebarProps) => {
@@ -59,8 +59,8 @@ export const AdminSidebar = ({ activeItem, onItemClick, collapsed, onToggle }: S
           </div>
           {!collapsed && (
             <div>
-              <span className="text-white font-bold text-lg leading-none">UniHub</span>
-              <p className="text-gray-400 text-[10px] leading-tight mt-0.5">Management Platform</p>
+              <span className="font-extrabold text-lg leading-none" style={{ background: 'linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</span>
+              <p className="text-gray-400 text-[10px] leading-tight mt-0.5">Management System</p>
             </div>
           )}
         </div>

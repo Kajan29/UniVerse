@@ -190,3 +190,20 @@ public class AdminPasswordChangeDto
     [Compare("NewPassword")]
     public string ConfirmPassword { get; set; } = string.Empty;
 }
+
+public class UpdateProfileDto
+{
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+    public string? Department { get; set; }
+}
+
+public class SimplePasswordChangeDto
+{
+    [Required]
+    public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required]
+    [MinLength(8)]
+    public string NewPassword { get; set; } = string.Empty;
+}

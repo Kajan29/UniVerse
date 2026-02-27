@@ -8,9 +8,10 @@ import { useNavigate } from "react-router-dom";
 interface NavbarProps {
   darkMode: boolean;
   onToggleDark: () => void;
+  onNavigate?: (id: string) => void;
 }
 
-export const AdminNavbar = ({ darkMode, onToggleDark }: NavbarProps) => {
+export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -154,11 +155,17 @@ export const AdminNavbar = ({ darkMode, onToggleDark }: NavbarProps) => {
               </div>
               <div className="p-2">
                 {[
-                  { icon: User, label: "My Profile" },
-                  { icon: Settings, label: "Settings" },
-                ].map(({ icon: Icon, label }) => (
+                  { icon: User, label: "My Profile", action: "profile" },
+                  { icon: Settings, label: "Settings", action: "settings" },
+                ].map(({ icon: Icon, label, action }) => (
                   <button
                     key={label}
+                    onClick={() => {
+                      if (onNavigate && action) {
+                        onNavigate(action);
+                        setShowProfile(false);
+                      }
+                    }}
                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted rounded-xl transition-colors"
                   >
                     <Icon size={15} />
