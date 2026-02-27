@@ -140,6 +140,10 @@ public class AdminController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
+        // Debug: Log total user count
+        var totalInDb = await _context.Users.CountAsync();
+        _logger.LogInformation("[DEBUG] Total users in DB: {Count}", totalInDb);
+        
         var query = _context.Users.Include(u => u.ClubMemberships).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -152,10 +156,26 @@ public class AdminController : ControllerBase
                 (u.StudentId != null && u.StudentId.Contains(search)));
         }
 
+        // Handle role filter - support both new roles and legacy club names
         if (!string.IsNullOrWhiteSpace(role))
-            query = query.Where(u => u.Role == role);
+        {
+            // If role is a club name, filter by club membership instead
+            if (Clubs.IsValidClub(role))
+            {
+                query = query.Where(u => u.ClubMemberships.Any(m => m.ClubType == role && m.IsActive));
+            }
+            else if (role == UserRoles.NormalStudent)
+            {
+                // Normal students have no active club memberships
+                query = query.Where(u => !u.ClubMemberships.Any(m => m.IsActive));
+            }
+            else
+            {
+                query = query.Where(u => u.Role == role);
+            }
+        }
 
-        // Filter by club membership
+        // Filter by club membership (explicit clubType parameter)
         if (!string.IsNullOrWhiteSpace(clubType))
             query = query.Where(u => u.ClubMemberships.Any(m => m.ClubType == clubType && m.IsActive));
 

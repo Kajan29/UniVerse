@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using UniVerse.Api.DTOs.Admin;
+using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services.Email;

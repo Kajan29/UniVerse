@@ -475,6 +475,22 @@ namespace UniVerse.Api.Migrations
 
                     b.ToTable("Users", (string)null);
                 });
+
+            modelBuilder.Entity("UniVerse.Api.Models.ClubMembership", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "User")
+                        .WithMany("ClubMemberships")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.Authentication.User", b =>
+                {
+                    b.Navigation("ClubMemberships");
+                });
 #pragma warning restore 612, 618
         }
     }

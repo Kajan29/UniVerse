@@ -85,3 +85,24 @@ public class ClubMembershipItemDto
     [Required]
     public string Position { get; set; } = "Member";
 }
+
+/// <summary>
+/// DTO for updating user's club position (legacy single-club support)
+/// </summary>
+public class UpdateUserClubPositionDto
+{
+    [Required]
+    public string ClubPosition { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// DTO for updating user's role and position (legacy single-club support)
+/// </summary>
+public class UpdateUserRoleAndPositionDto
+{
+    [Required]
+    public string Role { get; set; } = string.Empty;
+    
+    [Required]
+    public string ClubPosition { get; set; } = "None";
+}

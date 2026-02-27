@@ -31,6 +31,12 @@ public class UserRepository
     public async Task<List<User>> GetAllAsync()
         => await _context.Users.OrderByDescending(u => u.CreatedAt).ToListAsync();
 
+    public async Task<List<User>> GetAllWithMembershipsAsync()
+        => await _context.Users
+            .Include(u => u.ClubMemberships)
+            .OrderByDescending(u => u.CreatedAt)
+            .ToListAsync();
+
     public async Task<List<User>> GetByRoleAsync(string role)
         => await _context.Users.Where(u => u.Role == role).OrderByDescending(u => u.CreatedAt).ToListAsync();
 

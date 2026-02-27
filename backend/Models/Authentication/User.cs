@@ -1,3 +1,5 @@
+using UniVerse.Api.Models;
+
 namespace UniVerse.Api.Models.Authentication;
 
 /// <summary>
@@ -11,37 +13,6 @@ public static class UserRoles
     public static readonly string[] AllRoles = { NormalStudent, ClubMember };
     
     public static bool IsValidRole(string role) => AllRoles.Contains(role);
-}
-
-/// <summary>
-/// Club positions for users who are part of clubs
-/// </summary>
-public static class ClubPositions
-{
-    public const string None = "None";
-    public const string Member = "Member";
-    public const string Treasurer = "Treasurer";
-    public const string Secretary = "Secretary";
-    public const string VicePresident = "VicePresident";
-    public const string President = "President";
-    
-    public static readonly string[] AllPositions = { None, Member, Treasurer, Secretary, VicePresident, President };
-    public static readonly string[] LeadershipPositions = { Treasurer, Secretary, VicePresident, President };
-    public static readonly string[] MemberOnlyPositions = { Member };
-    
-    public static bool IsValidPosition(string position) => AllPositions.Contains(position);
-    
-    /// <summary>
-    /// Check if this is a leadership position (not Member or None)
-    /// </summary>
-    public static bool IsLeadershipPosition(string position) => LeadershipPositions.Contains(position);
-    
-    // Display friendly names
-    public static string GetDisplayName(string position) => position switch
-    {
-        VicePresident => "Vice President",
-        _ => position
-    };
 }
 
 /// <summary>

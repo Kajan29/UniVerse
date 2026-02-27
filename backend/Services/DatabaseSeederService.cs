@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
+using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services.Email;
@@ -60,10 +61,61 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         // Seed admin account
         await SeedAdminAsync();
+        
+        // Seed test users for development
+        await SeedTestUsersAsync();
 
         _logger.LogInformation("========================================");
         _logger.LogInformation("  Database Seeding Complete!");
         _logger.LogInformation("========================================");
+    }
+    
+    private async Task SeedTestUsersAsync()
+    {
+        // Check if users already exist
+        if (await _context.Users.AnyAsync())
+        {
+            _logger.LogInformation("[Seeder] Users already exist. Skipping test user creation.");
+            return;
+        }
+
+        _logger.LogInformation("[Seeder] Creating test users...");
+        
+        var testUsers = new[]
+        {
+            new { FirstName = "John", LastName = "Smith", Email = "john.smith@test.edu", Department = "Computer Science" },
+            new { FirstName = "Emma", LastName = "Johnson", Email = "emma.johnson@test.edu", Department = "Information Technology" },
+            new { FirstName = "Michael", LastName = "Williams", Email = "michael.williams@test.edu", Department = "Computer Science" },
+            new { FirstName = "Sarah", LastName = "Brown", Email = "sarah.brown@test.edu", Department = "Business Administration" },
+            new { FirstName = "David", LastName = "Jones", Email = "david.jones@test.edu", Department = "Engineering" },
+        };
+
+        foreach (var testUser in testUsers)
+        {
+            var username = testUser.Email.Split('@')[0];
+            var user = new User
+            {
+                Email = testUser.Email,
+                Username = username,
+                StudentId = $"STU{new Random().Next(10000, 99999)}",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Test@1234"),
+                FirstName = testUser.FirstName,
+                LastName = testUser.LastName,
+                Department = testUser.Department,
+                Role = UserRoles.NormalStudent,
+                ClubPosition = ClubPositions.None,
+                EmailVerified = true,
+                ApprovalStatus = "approved",
+                IsActive = true,
+                MustChangePassword = true,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Users.Add(user);
+        }
+
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("[Seeder] ✅ Created {Count} test users", testUsers.Length);
     }
 
     private async Task SeedAdminAsync()

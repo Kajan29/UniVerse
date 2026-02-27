@@ -51,7 +51,7 @@ public class UserManagementService : IUserManagementService
             FirstName = dto.FirstName,
             LastName = dto.LastName,
             Role = dto.Role,
-            ClubPosition = dto.Role == UserRoles.NormalStudent ? ClubPositions.None : (string.IsNullOrEmpty(dto.ClubPosition) || dto.ClubPosition == "None" ? ClubPositions.Member : dto.ClubPosition),
+            ClubPosition = "None", // Legacy field
             Department = dto.Department,
             PhoneNumber = dto.PhoneNumber,
             Address = dto.Address,
@@ -181,10 +181,12 @@ public class UserManagementService : IUserManagementService
         var totalAdmins = admins.Count();
 
         var totalUsers = await _userRepo.CountAsync();
-        var normalStudentCount = await _userRepo.CountByRoleAsync(UserRoles.NormalStudent);
-        var mediaClubCount = await _userRepo.CountByRoleAsync(UserRoles.MediaClub);
-        var sportsClubCount = await _userRepo.CountByRoleAsync(UserRoles.SportsClub);
-        var eventManagementCount = await _userRepo.CountByRoleAsync(UserRoles.EventManagement);
+        // Count users by their club memberships
+        var usersWithMemberships = await _userRepo.GetAllWithMembershipsAsync();
+        var normalStudentCount = usersWithMemberships.Count(u => !u.ClubMemberships.Any(m => m.IsActive));
+        var mediaClubCount = usersWithMemberships.Count(u => u.ClubMemberships.Any(m => m.IsActive && m.ClubType == Clubs.MediaClub));
+        var sportsClubCount = usersWithMemberships.Count(u => u.ClubMemberships.Any(m => m.IsActive && m.ClubType == Clubs.SportsClub));
+        var eventManagementCount = usersWithMemberships.Count(u => u.ClubMemberships.Any(m => m.IsActive && m.ClubType == Clubs.EventManagement));
 
         return ServiceResult<DashboardStatsDto>.Ok(new DashboardStatsDto
         {
@@ -207,8 +209,18 @@ public class UserManagementService : IUserManagementService
             FirstName = user.FirstName,
             LastName = user.LastName,
             UserType = "User",
-            Role = user.Role,
-            ClubPosition = user.ClubPosition,
+            Role = user.ClubMemberships?.Any(m => m.IsActive) == true ? UserRoles.ClubMember : UserRoles.NormalStudent,
+            ClubMemberships = user.ClubMemberships?.Where(m => m.IsActive).Select(m => new ClubMembershipDto
+            {
+                Id = m.Id,
+                UserId = m.UserId,
+                ClubType = m.ClubType,
+                ClubDisplayName = Clubs.GetDisplayName(m.ClubType),
+                Position = m.Position,
+                PositionDisplayName = ClubPositions.GetDisplayName(m.Position),
+                JoinedAt = m.JoinedAt,
+                IsActive = m.IsActive
+            }).ToList() ?? new List<ClubMembershipDto>(),
             Department = user.Department,
             IsActive = user.IsActive,
             CreatedAt = user.CreatedAt

@@ -3,13 +3,22 @@ import {
   UserPlus, Search, Eye, Trash2,
   ChevronLeft, ChevronRight, X, CheckCircle2, XCircle, Clock,
   GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
-  Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen, Crown, Award, Shield
+  Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen, Crown, Award, Shield, Plus
 } from "lucide-react";
 import { cn } from "../../utils/cn";
 import { useToast } from "../../hooks";
 
 // API base URL
 const API_BASE = "/api/admin";
+
+// Club membership interface
+interface ClubMembership {
+  id: number;
+  clubType: string;
+  position: string;
+  joinedAt: string;
+  isActive: boolean;
+}
 
 // User interface matching backend UserListDto
 interface UserData {
@@ -29,9 +38,17 @@ interface UserData {
   failedLoginAttempts: number;
   lastLoginAt?: string;
   createdAt: string;
+  clubMemberships?: ClubMembership[];
 }
 
-// User roles matching backend
+// Club types matching backend
+const CLUB_TYPES = [
+  { value: "MediaClub", label: "Media Club", icon: FileText, color: "bg-purple-500/10 text-purple-600" },
+  { value: "SportsClub", label: "Sports Club", icon: Briefcase, color: "bg-green-500/10 text-green-600" },
+  { value: "EventManagement", label: "Event Management", icon: Users, color: "bg-orange-500/10 text-orange-600" },
+];
+
+// User roles matching backend (simplified)
 const USER_ROLES = [
   { value: "NormalStudent", label: "Normal Student", icon: GraduationCap, color: "bg-blue-500/10 text-blue-600" },
   { value: "MediaClub", label: "Media Club", icon: FileText, color: "bg-purple-500/10 text-purple-600" },
@@ -58,8 +75,16 @@ const positionConfig: Record<string, { icon: React.ElementType; className: strin
   President: { icon: Crown, className: "bg-amber-500/10 text-amber-500 border border-amber-500/20", label: "President" },
 };
 
-// User roles for filters - matching backend
-const ROLES = ["All", "NormalStudent", "MediaClub", "SportsClub", "EventManagement"];
+// User roles for filters - supports both base roles and club names
+const ROLES = ["All", "NormalStudent", "ClubMember", "MediaClub", "SportsClub", "EventManagement"];
+const ROLE_LABELS: Record<string, string> = {
+  All: "All Users",
+  NormalStudent: "Normal Students",
+  ClubMember: "All Club Members",
+  MediaClub: "Media Club",
+  SportsClub: "Sports Club",
+  EventManagement: "Event Management",
+};
 const STATUSES = ["All", "Active", "Blocked", "Pending"];
 const PAGE_SIZE = 10;
 
@@ -71,9 +96,16 @@ const statusConfig: Record<string, { label: string; icon: React.ElementType; cla
 
 const roleConfig: Record<string, { icon: React.ElementType; className: string }> = {
   NormalStudent: { icon: GraduationCap, className: "bg-blue-500/10 text-blue-500 border border-blue-500/20" },
+  ClubMember: { icon: Users, className: "bg-teal-500/10 text-teal-500 border border-teal-500/20" },
   MediaClub: { icon: FileText, className: "bg-purple-500/10 text-purple-500 border border-purple-500/20" },
   SportsClub: { icon: Briefcase, className: "bg-green-500/10 text-green-500 border border-green-500/20" },
   EventManagement: { icon: Users, className: "bg-orange-500/10 text-orange-500 border border-orange-500/20" },
+};
+
+const clubTypeConfig: Record<string, { icon: React.ElementType; className: string; label: string }> = {
+  MediaClub: { icon: FileText, className: "bg-purple-500/10 text-purple-500 border border-purple-500/20", label: "Media Club" },
+  SportsClub: { icon: Briefcase, className: "bg-green-500/10 text-green-500 border border-green-500/20", label: "Sports Club" },
+  EventManagement: { icon: Users, className: "bg-orange-500/10 text-orange-500 border border-orange-500/20", label: "Event Management" },
 };
 
 const avatarGradients = [
@@ -853,7 +885,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
 };
 
 // =====================================
-// USER DETAIL MODAL WITH ROLE/POSITION EDITING
+// USER DETAIL MODAL WITH MULTI-CLUB MANAGEMENT
 // =====================================
 interface UserDetailModalProps {
   user: UserData;
@@ -879,61 +911,145 @@ const UserDetailModal = ({
   formatDate,
 }: UserDetailModalProps) => {
   const { toast } = useToast();
-  const [isEditing, setIsEditing] = useState(false);
-  const [editRole, setEditRole] = useState(user.role);
-  const [editPosition, setEditPosition] = useState(user.clubPosition || "None");
-  const [isUpdating, setIsUpdating] = useState(false);
+  const [memberships, setMemberships] = useState<ClubMembership[]>([]);
+  const [isLoadingMemberships, setIsLoadingMemberships] = useState(true);
+  const [isAddingClub, setIsAddingClub] = useState(false);
+  const [newClubType, setNewClubType] = useState("");
+  const [newPosition, setNewPosition] = useState("Member");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingMembershipId, setEditingMembershipId] = useState<number | null>(null);
+  const [editPosition, setEditPosition] = useState("");
 
-  const isClubRole = editRole !== "NormalStudent";
   const userStatus = getUserStatus(user);
-  const posCfg = positionConfig[user.clubPosition] || positionConfig.None;
 
-  // Handle role/position save
-  const handleSaveRolePosition = async () => {
-    setIsUpdating(true);
+  // Fetch user's club memberships
+  useEffect(() => {
+    const fetchMemberships = async () => {
+      setIsLoadingMemberships(true);
+      try {
+        const response = await fetch(`${API_BASE}/users/${user.id}/memberships`, {
+          headers: {
+            "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+          },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setMemberships(data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch memberships:", error);
+      } finally {
+        setIsLoadingMemberships(false);
+      }
+    };
+    fetchMemberships();
+  }, [user.id]);
+
+  // Get available clubs (not already joined)
+  const availableClubs = CLUB_TYPES.filter(
+    (club) => !memberships.some((m) => m.clubType === club.value && m.isActive)
+  );
+
+  // Check if user has a leadership position
+  const hasLeadershipPosition = memberships.some(
+    (m) => m.isActive && ["President", "VicePresident", "Secretary", "Treasurer"].includes(m.position)
+  );
+
+  // Add club membership
+  const handleAddClub = async () => {
+    if (!newClubType) {
+      toast({ title: "Error", description: "Please select a club", type: "error" });
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      const response = await fetch(`${API_BASE}/users/${user.id}/role-and-position`, {
+      const response = await fetch(`${API_BASE}/users/${user.id}/memberships`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+        body: JSON.stringify({ clubType: newClubType, position: newPosition }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setMemberships([...memberships, data]);
+        setIsAddingClub(false);
+        setNewClubType("");
+        setNewPosition("Member");
+        toast({ title: "Success", description: "Club membership added", type: "success" });
+        onRolePositionUpdate();
+      } else {
+        const data = await response.json();
+        toast({ title: "Error", description: data.message || "Failed to add membership", type: "error" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to connect to server", type: "error" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Update membership position
+  const handleUpdatePosition = async (membershipId: number) => {
+    setIsSubmitting(true);
+    try {
+      const response = await fetch(`${API_BASE}/memberships/${membershipId}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
         },
-        body: JSON.stringify({
-          role: editRole,
-          clubPosition: editRole === "NormalStudent" ? "None" : editPosition,
-        }),
+        body: JSON.stringify({ position: editPosition }),
       });
 
       if (response.ok) {
-        toast({
-          title: "Success",
-          description: "User role and position updated successfully",
-          type: "success",
-        });
-        setIsEditing(false);
+        setMemberships(memberships.map((m) => 
+          m.id === membershipId ? { ...m, position: editPosition } : m
+        ));
+        setEditingMembershipId(null);
+        toast({ title: "Success", description: "Position updated", type: "success" });
         onRolePositionUpdate();
       } else {
         const data = await response.json();
-        toast({
-          title: "Error",
-          description: data.message || "Failed to update role/position",
-          type: "error",
-        });
+        toast({ title: "Error", description: data.message || "Failed to update position", type: "error" });
       }
     } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to connect to server",
-        type: "error",
-      });
+      toast({ title: "Error", description: "Failed to connect to server", type: "error" });
     } finally {
-      setIsUpdating(false);
+      setIsSubmitting(false);
+    }
+  };
+
+  // Remove membership
+  const handleRemoveMembership = async (membershipId: number) => {
+    if (!confirm("Are you sure you want to remove this club membership?")) return;
+
+    try {
+      const response = await fetch(`${API_BASE}/memberships/${membershipId}`, {
+        method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      });
+
+      if (response.ok) {
+        setMemberships(memberships.filter((m) => m.id !== membershipId));
+        toast({ title: "Success", description: "Membership removed", type: "success" });
+        onRolePositionUpdate();
+      } else {
+        toast({ title: "Error", description: "Failed to remove membership", type: "error" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to connect to server", type: "error" });
     }
   };
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-card">
           <h2 className="font-bold text-foreground">User Details</h2>
           <button onClick={onClose} className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground">
@@ -952,102 +1068,173 @@ const UserDetailModal = ({
             </div>
           </div>
 
-          {/* Role & Position Section */}
+          {/* Club Memberships Section */}
           <div className="mb-5 p-4 bg-muted/30 rounded-xl border border-border">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Users size={14} />
-                Role & Position
+                Club Memberships
               </h3>
-              {!isEditing ? (
+              {availableClubs.length > 0 && !isAddingClub && (
                 <button
-                  onClick={() => setIsEditing(true)}
-                  className="text-xs text-primary hover:underline font-medium"
+                  onClick={() => setIsAddingClub(true)}
+                  className="text-xs text-primary hover:underline font-medium flex items-center gap-1"
                 >
-                  Edit
-                </button>
-              ) : (
-                <button
-                  onClick={() => { setIsEditing(false); setEditRole(user.role); setEditPosition(user.clubPosition || "None"); }}
-                  className="text-xs text-muted-foreground hover:underline font-medium"
-                >
-                  Cancel
+                  <Plus size={12} /> Add Club
                 </button>
               )}
             </div>
 
-            {!isEditing ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Club/Role</span>
-                  <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border", roleConfig[user.role]?.className || "")}>
-                    {user.role}
-                  </span>
-                </div>
-                {user.role !== "NormalStudent" && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Position</span>
-                    <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg", posCfg.className)}>
-                      {React.createElement(posCfg.icon, { size: 11 })}
-                      {posCfg.label}
-                    </span>
-                  </div>
-                )}
+            {isLoadingMemberships ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 size={20} className="animate-spin text-muted-foreground" />
               </div>
             ) : (
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground block mb-1.5">Club/Role</label>
-                  <select
-                    value={editRole}
-                    onChange={(e) => {
-                      const newRole = e.target.value;
-                      setEditRole(newRole);
-                      if (newRole === "NormalStudent") {
-                        setEditPosition("None");
-                      } else if (editPosition === "None") {
-                        setEditPosition("Member");
-                      }
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-primary transition-all"
-                  >
-                    {USER_ROLES.map((role) => (
-                      <option key={role.value} value={role.value}>{role.label}</option>
-                    ))}
-                  </select>
-                </div>
-                {isClubRole && (
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground block mb-1.5">Position</label>
-                    <select
-                      value={editPosition}
-                      onChange={(e) => setEditPosition(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-primary transition-all"
-                    >
-                      {CLUB_POSITIONS.filter(p => p.value !== "None").map((pos) => (
-                        <option key={pos.value} value={pos.value}>{pos.label}</option>
-                      ))}
-                    </select>
+              <>
+                {/* Existing memberships */}
+                {memberships.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-2">No club memberships</p>
+                ) : (
+                  <div className="space-y-2">
+                    {memberships.filter((m) => m.isActive).map((membership) => {
+                      const clubCfg = clubTypeConfig[membership.clubType];
+                      const posCfg = positionConfig[membership.position] || positionConfig.Member;
+                      const isEditing = editingMembershipId === membership.id;
+
+                      return (
+                        <div key={membership.id} className="flex items-center justify-between p-2.5 bg-card rounded-lg border border-border">
+                          <div className="flex items-center gap-2">
+                            <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg", clubCfg?.className || "")}>
+                              {clubCfg && React.createElement(clubCfg.icon, { size: 11 })}
+                              {clubCfg?.label || membership.clubType}
+                            </span>
+                            {isEditing ? (
+                              <select
+                                value={editPosition}
+                                onChange={(e) => setEditPosition(e.target.value)}
+                                className="text-xs px-2 py-1 rounded-lg border border-border bg-card outline-none focus:border-primary"
+                              >
+                                {CLUB_POSITIONS.filter((p) => p.value !== "None").map((pos) => (
+                                  <option 
+                                    key={pos.value} 
+                                    value={pos.value}
+                                    disabled={
+                                      pos.value !== "Member" && 
+                                      hasLeadershipPosition && 
+                                      !["President", "VicePresident", "Secretary", "Treasurer"].includes(membership.position)
+                                    }
+                                  >
+                                    {pos.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className={cn("inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg", posCfg.className)}>
+                                {React.createElement(posCfg.icon, { size: 10 })}
+                                {posCfg.label}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {isEditing ? (
+                              <>
+                                <button
+                                  onClick={() => handleUpdatePosition(membership.id)}
+                                  disabled={isSubmitting}
+                                  className="w-6 h-6 rounded-lg bg-green-500/10 text-green-500 flex items-center justify-center hover:bg-green-500 hover:text-white transition-colors"
+                                >
+                                  {isSubmitting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                                </button>
+                                <button
+                                  onClick={() => setEditingMembershipId(null)}
+                                  className="w-6 h-6 rounded-lg bg-muted text-muted-foreground flex items-center justify-center hover:text-foreground transition-colors"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    setEditingMembershipId(membership.id);
+                                    setEditPosition(membership.position);
+                                  }}
+                                  className="text-xs text-primary hover:underline px-1"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => handleRemoveMembership(membership.id)}
+                                  className="w-6 h-6 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
-                <button
-                  onClick={handleSaveRolePosition}
-                  disabled={isUpdating}
-                  className="w-full px-3 py-2 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isUpdating ? (
-                    <>
-                      <Loader2 size={14} className="animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <Check size={14} />
-                      Save Changes
-                    </>
-                  )}
-                </button>
-              </div>
+
+                {/* Add new club form */}
+                {isAddingClub && (
+                  <div className="mt-3 p-3 border border-dashed border-primary/50 rounded-lg bg-primary/5">
+                    <div className="space-y-2">
+                      <select
+                        value={newClubType}
+                        onChange={(e) => setNewClubType(e.target.value)}
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-card outline-none focus:border-primary"
+                      >
+                        <option value="">Select Club...</option>
+                        {availableClubs.map((club) => (
+                          <option key={club.value} value={club.value}>{club.label}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={newPosition}
+                        onChange={(e) => setNewPosition(e.target.value)}
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-card outline-none focus:border-primary"
+                      >
+                        {CLUB_POSITIONS.filter((p) => p.value !== "None").map((pos) => (
+                          <option 
+                            key={pos.value} 
+                            value={pos.value}
+                            disabled={pos.value !== "Member" && hasLeadershipPosition}
+                          >
+                            {pos.label} {pos.value !== "Member" && hasLeadershipPosition ? "(Already has leadership role)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={handleAddClub}
+                          disabled={isSubmitting || !newClubType}
+                          className="flex-1 px-3 py-2 rounded-lg gradient-primary text-white text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-1"
+                        >
+                          {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                          Add
+                        </button>
+                        <button
+                          onClick={() => { setIsAddingClub(false); setNewClubType(""); setNewPosition("Member"); }}
+                          className="px-3 py-2 rounded-lg bg-muted text-muted-foreground text-sm font-medium hover:text-foreground"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Hint about leadership restriction */}
+                {hasLeadershipPosition && (
+                  <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                    <AlertCircle size={12} />
+                    Leadership position in one club; can only be Member in others.
+                  </p>
+                )}
+              </>
             )}
           </div>
 
@@ -1437,7 +1624,7 @@ export const UserManagementPage = () => {
                     : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
                 )}
               >
-                {r}
+                {ROLE_LABELS[r] || r}
               </button>
             ))}
           </div>

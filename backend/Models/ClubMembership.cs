@@ -27,16 +27,19 @@ public static class Clubs
 /// </summary>
 public static class ClubPositions
 {
+    public const string None = "None"; // For legacy support / no position
     public const string Member = "Member";
     public const string Treasurer = "Treasurer";
     public const string Secretary = "Secretary";
     public const string VicePresident = "VicePresident";
     public const string President = "President";
     
-    public static readonly string[] AllPositions = { Member, Treasurer, Secretary, VicePresident, President };
+    public static readonly string[] AllPositions = { None, Member, Treasurer, Secretary, VicePresident, President };
+    public static readonly string[] ClubOnlyPositions = { Member, Treasurer, Secretary, VicePresident, President };
     public static readonly string[] LeadershipPositions = { Treasurer, Secretary, VicePresident, President };
     
     public static bool IsValidPosition(string position) => AllPositions.Contains(position);
+    public static bool IsValidClubPosition(string position) => ClubOnlyPositions.Contains(position);
     public static bool IsLeadershipPosition(string position) => LeadershipPositions.Contains(position);
     
     public static string GetDisplayName(string position) => position switch
