@@ -14,6 +14,7 @@ using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
 using UniVerse.Api.Services.EventManagement;
 using UniVerse.Api.Services.SupportTickets;
+using UniVerse.Api.Services.SportsCity;
 
 // Load .env file if present
 Env.Load();
@@ -124,6 +125,20 @@ builder.Services.AddHttpClient<IAiSupportTicketResponseService, AiSupportTicketR
 
 // ---- Controllers ----
 builder.Services.AddControllers();
+
+// Add SportsDbContext
+builder.Services.AddDbContext<SportsDbContext>(options =>
+    options.UseMySql(
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        new MySqlServerVersion(new Version(8, 0, 0))
+    )
+);
+
+// Add Sports Services
+builder.Services.AddScoped<ISportsService, SportsService>();
+builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<IPlayerService, PlayerService>();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
