@@ -1,5 +1,5 @@
 import { Link, useNavigate, Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -46,10 +46,10 @@ function EventsDashboard() {
   ];
 
   const quickActions = [
-    { label: 'Create Event', icon: Plus, href: '#', color: 'bg-purple-500' },
-    { label: 'Manage Schedule', icon: Calendar, href: '#', color: 'bg-blue-500' },
-    { label: 'View Registrations', icon: Ticket, href: '#', color: 'bg-green-500' },
-    { label: 'Team Settings', icon: Settings, href: '#', color: 'bg-gray-500' },
+    { label: 'Create Event', icon: Plus, href: '/events-manage/create', color: 'bg-purple-500' },
+    { label: 'Manage Schedule', icon: Calendar, href: '/events-manage/schedule', color: 'bg-blue-500' },
+    { label: 'View Registrations', icon: Ticket, href: '/events-manage/registrations', color: 'bg-green-500' },
+    { label: 'Team Settings', icon: Settings, href: '/events-manage/settings', color: 'bg-gray-500' },
   ];
 
   const upcomingEvents = [
@@ -261,7 +261,7 @@ function EventsDashboard() {
             </Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link to="#" className="flex items-center gap-2">
+            <Link to="/events-manage/settings" className="flex items-center gap-2">
               <Settings className="h-4 w-4" />
               Settings
             </Link>

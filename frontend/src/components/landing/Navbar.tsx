@@ -24,9 +24,9 @@ const Navbar = () => {
     const leadershipClubs = getLeadershipClubs();
     if (leadershipClubs.length === 0) return null;
     // Prioritize: Events > Sports > Media
-    if (leadershipClubs.some(c => c.clubType === "EventManagement")) return "/events-dashboard";
-    if (leadershipClubs.some(c => c.clubType === "SportsClub")) return "/sports-dashboard";
-    if (leadershipClubs.some(c => c.clubType === "MediaClub")) return "/media-dashboard";
+    if (leadershipClubs.some(c => c.clubType === "EventManagement")) return "/events-manage";
+    if (leadershipClubs.some(c => c.clubType === "SportsClub")) return "/sports-manage";
+    if (leadershipClubs.some(c => c.clubType === "MediaClub")) return "/media";
     return null;
   };
 

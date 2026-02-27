@@ -1,30 +1,30 @@
 import { Link, useNavigate, Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Camera, 
-  Video, 
-  Image, 
+  Trophy, 
   Users, 
   Calendar,
-  FileText,
+  MapPin,
   Settings,
   LogOut,
   Home,
   Bell,
   Plus,
   TrendingUp,
-  Eye
+  Medal,
+  Timer,
+  Target
 } from 'lucide-react';
 
-function MediaDashboard() {
+function SportsDashboard() {
   const { user, logout, isClubLeader, getLeadershipClubs, isAdmin } = useAuth();
   const navigate = useNavigate();
 
-  // Only allow access if user is a media club leader
-  if (!isClubLeader('MediaClub') && !isAdmin()) {
+  // Only allow access if user is a sports club leader
+  if (!isClubLeader('SportsClub') && !isAdmin()) {
     return <Navigate to="/profile" replace />;
   }
 
@@ -33,41 +33,48 @@ function MediaDashboard() {
     navigate('/');
   };
 
-  // Get the user's position in media club
-  const mediaClubMembership = getLeadershipClubs().find(c => c.clubType === 'MediaClub');
-  const position = mediaClubMembership?.positionDisplayName || 'Leader';
+  // Get the user's position in sports club
+  const sportsClubMembership = getLeadershipClubs().find(c => c.clubType === 'SportsClub');
+  const position = sportsClubMembership?.positionDisplayName || 'Leader';
 
   const stats = [
-    { label: 'Total Posts', value: '156', icon: FileText, trend: '+12%' },
-    { label: 'Gallery Items', value: '324', icon: Image, trend: '+8%' },
-    { label: 'Videos', value: '42', icon: Video, trend: '+15%' },
-    { label: 'Team Members', value: '18', icon: Users, trend: '+2' },
+    { label: 'Active Teams', value: '12', icon: Users, trend: '+2' },
+    { label: 'Upcoming Matches', value: '8', icon: Timer, trend: 'This week' },
+    { label: 'Total Athletes', value: '156', icon: Target, trend: '+15' },
+    { label: 'Championships Won', value: '24', icon: Trophy, trend: '+3' },
   ];
 
   const quickActions = [
-    { label: 'New Post', icon: Plus, href: '#', color: 'bg-blue-500' },
-    { label: 'Upload Media', icon: Camera, href: '#', color: 'bg-green-500' },
-    { label: 'Schedule', icon: Calendar, href: '#', color: 'bg-purple-500' },
-    { label: 'Settings', icon: Settings, href: '#', color: 'bg-gray-500' },
+    { label: 'Schedule Match', icon: Calendar, href: '/sports/matches/new', color: 'bg-orange-500' },
+    { label: 'Add Team', icon: Plus, href: '/sports/teams/new', color: 'bg-green-500' },
+    { label: 'View Results', icon: Medal, href: '/sports/results', color: 'bg-purple-500' },
+    { label: 'Manage Venues', icon: MapPin, href: '/sports/venues', color: 'bg-blue-500' },
   ];
 
-  const recentActivities = [
-    { action: 'New gallery album created', time: '2 hours ago', user: 'Sarah M.' },
-    { action: 'Video "Sports Day 2026" published', time: '5 hours ago', user: 'John D.' },
-    { action: 'Photography workshop scheduled', time: '1 day ago', user: 'Admin' },
-    { action: 'New team member added', time: '2 days ago', user: 'You' },
+  const upcomingMatches = [
+    { sport: 'Football', team1: 'Engineering', team2: 'Science', date: 'Feb 28, 2026', venue: 'Main Ground' },
+    { sport: 'Basketball', team1: 'Arts', team2: 'Commerce', date: 'Mar 1, 2026', venue: 'Indoor Court' },
+    { sport: 'Cricket', team1: 'IT', team2: 'Management', date: 'Mar 3, 2026', venue: 'Cricket Ground' },
+    { sport: 'Volleyball', team1: 'Law', team2: 'Medicine', date: 'Mar 5, 2026', venue: 'Sports Hall' },
   ];
+
+  const sportColors: Record<string, string> = {
+    Football: 'bg-green-100 text-green-800',
+    Basketball: 'bg-orange-100 text-orange-800',
+    Cricket: 'bg-blue-100 text-blue-800',
+    Volleyball: 'bg-purple-100 text-purple-800',
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-gradient-to-r from-blue-900 to-blue-800 shadow-lg sticky top-0 z-50">
+      <header className="bg-gradient-to-r from-orange-900 to-orange-800 shadow-lg sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
           <div className="flex items-center gap-3">
-            <Camera className="h-8 w-8 text-blue-300" />
+            <Trophy className="h-8 w-8 text-orange-300" />
             <div>
-              <h1 className="text-xl font-bold text-white">Media Dashboard</h1>
-              <p className="text-blue-200 text-sm">Media Club Management</p>
+              <h1 className="text-xl font-bold text-white">Sports Dashboard</h1>
+              <p className="text-orange-200 text-sm">Sports Club Management</p>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -76,11 +83,11 @@ function MediaDashboard() {
             </Button>
             <div className="text-right hidden sm:block">
               <div className="text-white font-medium">{user?.firstName} {user?.lastName}</div>
-              <Badge variant="secondary" className="bg-blue-700/50 text-blue-100">
+              <Badge variant="secondary" className="bg-orange-700/50 text-orange-100">
                 {position}
               </Badge>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-semibold text-sm">
+            <div className="w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center text-white font-semibold text-sm">
               {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
             </div>
           </div>
@@ -90,13 +97,13 @@ function MediaDashboard() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-8">
         {/* Welcome Banner */}
-        <Card className="mb-8 bg-gradient-to-r from-blue-500 to-blue-600 border-none shadow-lg">
+        <Card className="mb-8 bg-gradient-to-r from-orange-500 to-orange-600 border-none shadow-lg">
           <CardContent className="py-6">
             <h2 className="text-2xl font-bold text-white mb-2">
-              Welcome back, {position} {user?.firstName}! 📸
+              Welcome back, {position} {user?.firstName}! 🏆
             </h2>
-            <p className="text-blue-100">
-              Manage media content, oversee publications, and lead your creative team.
+            <p className="text-orange-100">
+              Manage sports teams, schedule matches, and lead your athletes to victory.
             </p>
           </CardContent>
         </Card>
@@ -111,8 +118,8 @@ function MediaDashboard() {
                     <p className="text-sm text-muted-foreground">{stat.label}</p>
                     <p className="text-2xl font-bold mt-1">{stat.value}</p>
                   </div>
-                  <div className="p-2 bg-blue-100 rounded-lg">
-                    <stat.icon className="h-5 w-5 text-blue-600" />
+                  <div className="p-2 bg-orange-100 rounded-lg">
+                    <stat.icon className="h-5 w-5 text-orange-600" />
                   </div>
                 </div>
                 <div className="mt-2 flex items-center text-sm text-green-600">
@@ -147,13 +154,13 @@ function MediaDashboard() {
             </CardContent>
           </Card>
 
-          {/* Recent Activity */}
+          {/* Upcoming Matches */}
           <Card className="lg:col-span-2 shadow-sm">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Recent Activity</CardTitle>
-                  <CardDescription>Latest updates from your team</CardDescription>
+                  <CardTitle>Upcoming Matches</CardTitle>
+                  <CardDescription>Scheduled games and tournaments</CardDescription>
                 </div>
                 <Button variant="outline" size="sm">
                   View All
@@ -162,19 +169,28 @@ function MediaDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {recentActivities.map((activity, index) => (
-                  <div key={index} className="flex items-start gap-3 pb-4 border-b last:border-0 last:pb-0">
-                    <div className="w-2 h-2 mt-2 rounded-full bg-blue-500" />
+                {upcomingMatches.map((match, index) => (
+                  <div key={index} className="flex items-center gap-4 p-4 bg-muted/30 rounded-lg">
+                    <Badge className={sportColors[match.sport] || 'bg-gray-100'}>
+                      {match.sport}
+                    </Badge>
                     <div className="flex-1">
-                      <p className="font-medium">{activity.action}</p>
-                      <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
-                        <span>{activity.user}</span>
-                        <span>•</span>
-                        <span>{activity.time}</span>
+                      <p className="font-medium">
+                        {match.team1} <span className="text-muted-foreground">vs</span> {match.team2}
+                      </p>
+                      <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          {match.date}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-3 w-3" />
+                          {match.venue}
+                        </span>
                       </div>
                     </div>
-                    <Button variant="ghost" size="sm">
-                      <Eye className="h-4 w-4" />
+                    <Button variant="outline" size="sm">
+                      Details
                     </Button>
                   </div>
                 ))}
@@ -197,6 +213,12 @@ function MediaDashboard() {
               My Profile
             </Link>
           </Button>
+          <Button variant="outline" asChild>
+            <Link to="/sports/settings" className="flex items-center gap-2">
+              <Settings className="h-4 w-4" />
+              Settings
+            </Link>
+          </Button>
           <Button 
             variant="destructive" 
             onClick={handleLogout}
@@ -211,4 +233,4 @@ function MediaDashboard() {
   );
 }
 
-export default MediaDashboard;
+export default SportsDashboard;

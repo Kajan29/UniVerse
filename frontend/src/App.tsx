@@ -8,9 +8,11 @@ import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
-import MediaDashboard from './pages/MediaDashboard';
-import SportsDashboard from './pages/SportsDashboard';
-import EventsDashboard from './pages/EventsDashboard';
+
+// Club dashboards (separate folders)
+import MediaDashboard from './pages/media';
+import SportsDashboard from './pages/sports';
+import EventsDashboard from './pages/events';
 
 // Landing pages
 import Index from './pages/Index';
@@ -120,9 +122,9 @@ function App() {
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 
           {/* Role-based dashboards for club leaders */}
-          <Route path="/media-dashboard" element={<ProtectedRoute><MediaDashboard /></ProtectedRoute>} />
-          <Route path="/sports-dashboard" element={<ProtectedRoute><SportsDashboard /></ProtectedRoute>} />
-          <Route path="/events-dashboard" element={<ProtectedRoute><EventsDashboard /></ProtectedRoute>} />
+          <Route path="/media/*" element={<ProtectedRoute><MediaDashboard /></ProtectedRoute>} />
+          <Route path="/sports-manage/*" element={<ProtectedRoute><SportsDashboard /></ProtectedRoute>} />
+          <Route path="/events-manage/*" element={<ProtectedRoute><EventsDashboard /></ProtectedRoute>} />
 
           {/* 404 page */}
           <Route path="*" element={<NotFound />} />

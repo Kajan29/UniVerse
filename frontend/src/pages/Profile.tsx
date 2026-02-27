@@ -65,9 +65,9 @@ function Profile() {
     if (isAdmin()) return "/admin/dashboard";
     const leadershipClubs = getLeadershipClubs();
     if (leadershipClubs.length === 0) return null;
-    if (leadershipClubs.some(c => c.clubType === "EventManagement")) return "/events-dashboard";
-    if (leadershipClubs.some(c => c.clubType === "SportsClub")) return "/sports-dashboard";
-    if (leadershipClubs.some(c => c.clubType === "MediaClub")) return "/media-dashboard";
+    if (leadershipClubs.some(c => c.clubType === "EventManagement")) return "/events-manage";
+    if (leadershipClubs.some(c => c.clubType === "SportsClub")) return "/sports-manage";
+    if (leadershipClubs.some(c => c.clubType === "MediaClub")) return "/media";
     return null;
   };
 
