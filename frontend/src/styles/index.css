@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,53 +9,59 @@
 @layer base {
   :root {
     /* Brand */
-    --primary: 214 73% 22%;
+    --primary: 25 100% 50%;
     --primary-light: 214 60% 32%;
-    --primary-foreground: 0 0% 98%;
+    --primary-foreground: 0 0% 100%;
+    --primary-dark: 25 100% 40%;
 
     --accent-red: 1 76% 55%;
     --accent-red-foreground: 0 0% 98%;
 
     /* Surfaces */
-    --background: 220 20% 97%;
-    --foreground: 220 30% 12%;
+    --background: 0 0% 100%;
+    --foreground: 240 29% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 30% 12%;
+    --card-foreground: 240 29% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 30% 12%;
+    --popover-foreground: 240 29% 14%;
 
     /* Semantic */
-    --secondary: 220 14% 93%;
-    --secondary-foreground: 220 30% 20%;
+    --secondary: 30 100% 97%;
+    --secondary-foreground: 240 29% 14%;
 
-    --muted: 220 14% 93%;
-    --muted-foreground: 220 10% 50%;
+    --muted: 30 100% 97%;
+    --muted-foreground: 220 9% 46%;
 
-    --accent: 214 60% 95%;
-    --accent-foreground: 214 73% 22%;
+    --accent: 38 92% 50%;
+    --accent-foreground: 240 29% 14%;
 
-    --destructive: 1 76% 55%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 220 14% 89%;
-    --input: 220 14% 89%;
-    --ring: 214 73% 22%;
+    --border: 30 20% 90%;
+    --input: 30 20% 90%;
+    --ring: 25 100% 50%;
 
     --radius: 0.75rem;
 
     /* Status colors */
-    --success: 142 69% 40%;
-    --success-foreground: 0 0% 98%;
+    --success: 160 84% 39%;
+    --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 10%;
     --info: 199 89% 48%;
     --info-foreground: 0 0% 98%;
 
+    /* Navy theme for landing */
+    --navy: 213 56% 11%;
+    --navy-foreground: 0 0% 100%;
+    --surface: 30 100% 97%;
+
     /* Shadows */
-    --shadow-card: 0 4px 24px hsl(214 73% 22% / 0.08);
-    --shadow-card-hover: 0 8px 40px hsl(214 73% 22% / 0.16);
+    --shadow-card: 0 4px 20px hsla(25, 100%, 50%, 0.08);
+    --shadow-card-hover: 0 8px 30px hsla(25, 100%, 50%, 0.15);
     --shadow-sidebar: 4px 0 24px hsl(214 73% 10% / 0.3);
 
     /* Gradients */
@@ -65,14 +73,14 @@
     --gradient-hero: linear-gradient(135deg, hsl(214 73% 14%) 0%, hsl(214 60% 26%) 100%);
 
     /* Sidebar specific */
-    --sidebar-background: 214 73% 14%;
-    --sidebar-foreground: 214 30% 75%;
-    --sidebar-primary: 1 76% 55%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 214 60% 26%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 214 50% 20%;
-    --sidebar-ring: 1 76% 55%;
+    --sidebar-background: 213 56% 11%;
+    --sidebar-foreground: 0 0% 96%;
+    --sidebar-primary: 25 100% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 213 40% 16%;
+    --sidebar-accent-foreground: 0 0% 96%;
+    --sidebar-border: 213 40% 20%;
+    --sidebar-ring: 25 100% 50%;
   }
 
   .dark {
@@ -369,4 +377,83 @@
   .welcome-title { font-size: 24px; }
   .info-grid { grid-template-columns: 1fr; }
   .quick-links-grid { grid-template-columns: 1fr; }
+}
+
+/* ===================================================================
+   LANDING PAGE ANIMATIONS & UTILITIES
+   =================================================================== */
+
+@layer base {
+  h1, h2, h3 {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+  .font-body {
+    font-family: 'Inter', sans-serif;
+  }
+}
+
+/* Announcement ticker */
+@keyframes ticker-scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-ticker {
+  animation: ticker-scroll 30s linear infinite;
+}
+
+/* Count up fade */
+@keyframes count-up {
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.animate-count-up {
+  animation: count-up 0.6s ease-out forwards;
+}
+
+/* Bounce arrow */
+@keyframes bounce-arrow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(8px); }
+}
+
+.animate-bounce-arrow {
+  animation: bounce-arrow 1.5s ease-in-out infinite;
+}
+
+/* Pulse glow for CTA */
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 hsla(25, 100%, 50%, 0.4); }
+  50% { box-shadow: 0 0 20px 4px hsla(25, 100%, 50%, 0.3); }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* Live pulse */
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.animate-live-pulse {
+  animation: live-pulse 1.5s ease-in-out infinite;
+}
+
+/* Smooth page transitions */
+.page-enter {
+  animation: fade-in 0.4s ease-out;
+}
+
+@keyframes fade-in-landing {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
 }

@@ -8,6 +8,15 @@ import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 
+// Landing pages
+import Index from './pages/Index';
+import Sports from './pages/Sports';
+import Gallery from './pages/Gallery';
+import Events from './pages/Events';
+import About from './pages/About';
+import Contact from './pages/Contact';
+import NotFound from './pages/NotFound';
+
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -79,29 +88,19 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-// Smart redirect — redirects to appropriate dashboard based on user type
-function SmartRedirect() {
-  const { isAuthenticated, isLoading, isAdmin } = useAuth();
-
-  if (isLoading) return null;
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-
-  // Redirect admins to admin dashboard, others to regular dashboard
-  if (isAdmin()) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-
-  return <Navigate to="/dashboard" replace />;
-}
-
 function App() {
   return (
     <AuthProvider>
       <Router>
         <Routes>
+          {/* Public landing pages */}
+          <Route path="/" element={<Index />} />
+          <Route path="/sports" element={<Sports />} />
+          <Route path="/gallery" element={<Gallery />} />
+          <Route path="/events" element={<Events />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+
           {/* Auth routes */}
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
@@ -116,9 +115,8 @@ function App() {
           {/* User dashboard */}
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
 
-          {/* Smart redirects for root and catch-all */}
-          <Route path="/" element={<SmartRedirect />} />
-          <Route path="*" element={<SmartRedirect />} />
+          {/* 404 page */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Router>
     </AuthProvider>
