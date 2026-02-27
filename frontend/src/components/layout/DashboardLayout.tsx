@@ -2,12 +2,19 @@ import { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
+// Club dashboard paths mapping
+const clubDashboardPaths: Record<string, { path: string; label: string; icon: string }> = {
+  MediaClub: { path: '/media', label: 'Media Club', icon: '📷' },
+  SportsClub: { path: '/sports-manage', label: 'Sports Club', icon: '⚽' },
+  EventManagement: { path: '/events-manage', label: 'Events Club', icon: '🎉' },
+};
+
 interface DashboardLayoutProps {
   children: ReactNode;
 }
 
 function DashboardLayout({ children }: DashboardLayoutProps) {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, getClubMemberships } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -25,20 +32,28 @@ function DashboardLayout({ children }: DashboardLayoutProps) {
       ];
     }
 
-    // User - show items based on role
+    // User - show items based on role and club memberships
     const baseItems = [
       { path: '/dashboard', label: 'Dashboard', icon: '📊' },
       { path: '/profile', label: 'Profile', icon: '👤' },
     ];
 
-    // Add role-specific items
-    if (user?.role === 'MediaClub') {
-      baseItems.push({ path: '/media-club', label: 'Media Club', icon: '📷' });
-    } else if (user?.role === 'SportsClub') {
-      baseItems.push({ path: '/sports-club', label: 'Sports Club', icon: '⚽' });
-    } else if (user?.role === 'EventManagement') {
-      baseItems.push({ path: '/events', label: 'Events', icon: '🎉' });
-    }
+    // Add club dashboard links based on user's club memberships
+    const clubMemberships = getClubMemberships();
+    clubMemberships.forEach(membership => {
+      const clubInfo = clubDashboardPaths[membership.clubType];
+      if (clubInfo) {
+        // Add badge for leadership positions
+        const label = membership.isLeadership 
+          ? `${clubInfo.label} (${membership.positionDisplayName})`
+          : clubInfo.label;
+        baseItems.push({ 
+          path: clubInfo.path, 
+          label, 
+          icon: clubInfo.icon 
+        });
+      }
+    });
 
     baseItems.push({ path: '/settings', label: 'Settings', icon: '⚙️' });
     return baseItems;

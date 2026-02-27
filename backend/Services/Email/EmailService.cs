@@ -14,6 +14,88 @@ public class EmailService : IEmailService
         _logger = logger;
     }
 
+    private string GetEmailWrapper(string headerGradient, string headerIcon, string headerTitle, string headerSubtitle, string content)
+    {
+        return $@"
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+    <meta http-equiv='X-UA-Compatible' content='IE=edge'>
+    <title>{headerTitle}</title>
+    <!--[if mso]>
+    <noscript>
+        <xml>
+            <o:OfficeDocumentSettings>
+                <o:PixelsPerInch>96</o:PixelsPerInch>
+            </o:OfficeDocumentSettings>
+        </xml>
+    </noscript>
+    <![endif]-->
+</head>
+<body style='margin:0;padding:0;background-color:#f0f4f8;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;'>
+    <table cellpadding='0' cellspacing='0' border='0' width='100%' style='min-width:320px;background-color:#f0f4f8;'>
+        <tr>
+            <td align='center' style='padding:40px 20px;'>
+                <!-- Main Container -->
+                <table cellpadding='0' cellspacing='0' border='0' width='100%' style='max-width:560px;background-color:#ffffff;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,0.1);overflow:hidden;'>
+                    <!-- Header with gradient -->
+                    <tr>
+                        <td style='background:{headerGradient};padding:40px 40px 35px;text-align:center;'>
+                            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                                <tr>
+                                    <td align='center'>
+                                        <div style='width:80px;height:80px;background:rgba(255,255,255,0.2);border-radius:50%;line-height:80px;font-size:40px;margin-bottom:20px;'>{headerIcon}</div>
+                                        <h1 style='color:#ffffff;margin:0;font-size:26px;font-weight:700;letter-spacing:-0.5px;'>{headerTitle}</h1>
+                                        {(string.IsNullOrEmpty(headerSubtitle) ? "" : $"<p style='color:rgba(255,255,255,0.85);margin:10px 0 0;font-size:14px;font-weight:500;'>{headerSubtitle}</p>")}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <!-- Content -->
+                    <tr>
+                        <td style='padding:40px 40px 30px;'>
+                            {content}
+                        </td>
+                    </tr>
+                    <!-- Footer -->
+                    <tr>
+                        <td style='background:linear-gradient(180deg,#f8fafc 0%,#f1f5f9 100%);padding:28px 40px;border-top:1px solid #e2e8f0;'>
+                            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                                <tr>
+                                    <td align='center'>
+                                        <table cellpadding='0' cellspacing='0' border='0'>
+                                            <tr>
+                                                <td style='padding-right:8px;'>
+                                                    <div style='width:32px;height:32px;background:linear-gradient(135deg,#6366f1 0%,#8b5cf6 100%);border-radius:8px;line-height:32px;text-align:center;font-size:16px;'>🎓</div>
+                                                </td>
+                                                <td>
+                                                    <span style='color:#4f46e5;font-size:18px;font-weight:700;letter-spacing:-0.5px;'>UniVerse</span>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        <p style='color:#94a3b8;font-size:12px;margin:12px 0 0;line-height:1.5;'>
+                                            University Management System<br>
+                                            © {DateTime.UtcNow.Year} UniVerse. All rights reserved.
+                                        </p>
+                                        <p style='color:#cbd5e1;font-size:11px;margin:12px 0 0;'>
+                                            This is an automated message. Please do not reply directly.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>";
+    }
+
     private async Task SendEmailAsync(string to, string subject, string htmlBody)
     {
         var smtpHost = Environment.GetEnvironmentVariable("SMTP_HOST") ?? _config["Smtp:Host"] ?? "smtp.gmail.com";
@@ -57,49 +139,170 @@ public class EmailService : IEmailService
 
     public async Task SendOTPEmailAsync(string email, string otpCode, string firstName)
     {
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>Welcome to UniVerse, {firstName}!</h2>
-            <p>Your verification code is:</p>
-            <h1 style='color:#4a90d9;letter-spacing:5px;'>{otpCode}</h1>
-            <p>This code will expire in 10 minutes.</p>
-            <p style='color:#888;font-size:12px;'>If you didn't request this code, please ignore this email.</p>
-        </div>";
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#4f46e5;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 28px;'>
+                Welcome to UniVerse! Please use the verification code below to complete your email verification:
+            </p>
+            <!-- OTP Code Display -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%' style='margin-bottom:28px;'>
+                <tr>
+                    <td align='center'>
+                        <div style='background:linear-gradient(135deg,#f8fafc 0%,#f1f5f9 100%);border:2px dashed #c7d2fe;border-radius:16px;padding:28px 20px;'>
+                            <p style='color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:2px;margin:0 0 14px;font-weight:600;'>Verification Code</p>
+                            <div style='background:#ffffff;border-radius:12px;padding:16px 28px;display:inline-block;border:1px solid #e2e8f0;box-shadow:0 2px 8px rgba(99,102,241,0.1);'>
+                                <span style='font-family:Monaco,Consolas,monospace;font-size:36px;font-weight:800;letter-spacing:10px;color:#4f46e5;'>{otpCode}</span>
+                            </div>
+                            <p style='color:#ef4444;font-size:13px;margin:18px 0 0;font-weight:500;'>
+                                ⏱ Expires in 10 minutes
+                            </p>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+            <!-- Security Notice -->
+            <div style='background:#fef3c7;border-radius:12px;padding:16px 20px;border-left:4px solid #f59e0b;'>
+                <p style='color:#92400e;font-size:13px;margin:0;line-height:1.5;'>
+                    <strong>🔒 Security Tip:</strong> Never share this code with anyone. UniVerse will never ask for your verification code.
+                </p>
+            </div>
+            <p style='color:#94a3b8;font-size:13px;margin:24px 0 0;line-height:1.5;'>
+                If you didn't request this code, you can safely ignore this email.
+            </p>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%)",
+            "✉️",
+            "Verify Your Email",
+            "UniVerse Security Verification",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Verify Your Email (OTP)", body);
     }
 
     public async Task SendApprovalNotificationAsync(string email, string firstName, bool approved, string? notes = null)
     {
         var subject = approved ? "Account Approved!" : "Account Application Update";
-        var body = approved
-            ? $@"
-            <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-                <h2 style='color:#4a90d9;'>Congratulations, {firstName}!</h2>
-                <p>Your UniVerse account has been approved. You can now log in to access the system.</p>
-            </div>"
-            : $@"
-            <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-                <h2 style='color:#4a90d9;'>Account Application Update</h2>
-                <p>Dear {firstName},</p>
-                <p>Unfortunately, your account application was not approved at this time.</p>
-                {(notes != null ? $"<p>Reason: {notes}</p>" : "")}
-                <p>If you have any questions, please contact support.</p>
-            </div>";
-        await SendEmailAsync(email, subject, body);
+        
+        if (approved)
+        {
+            var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
+            var content = $@"
+                <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Dear <strong style='color:#059669;'>{firstName}</strong>,</p>
+                <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                    Great news! Your UniVerse account has been reviewed and approved. You now have full access to the platform.
+                </p>
+                <!-- Success Box -->
+                <div style='background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%);border-radius:16px;padding:24px;margin-bottom:28px;border:1px solid #a7f3d0;'>
+                    <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                        <tr>
+                            <td width='50' valign='top'>
+                                <div style='width:44px;height:44px;background:#059669;border-radius:50%;line-height:44px;text-align:center;font-size:22px;'>✓</div>
+                            </td>
+                            <td style='padding-left:16px;'>
+                                <p style='color:#065f46;font-size:16px;font-weight:600;margin:0 0 6px;'>Account Activated</p>
+                                <p style='color:#047857;font-size:14px;margin:0;'>Your account is ready to use</p>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <!-- CTA Button -->
+                <table cellpadding='0' cellspacing='0' border='0' width='100%' style='margin-bottom:24px;'>
+                    <tr>
+                        <td align='center'>
+                            <a href='{baseUrl}/login' style='display:inline-block;background:linear-gradient(135deg,#059669 0%,#10b981 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:16px 48px;border-radius:12px;box-shadow:0 4px 14px rgba(5,150,105,0.4);'>
+                                🚀 Login to UniVerse
+                            </a>
+                        </td>
+                    </tr>
+                </table>
+                <p style='color:#94a3b8;font-size:13px;margin:0;line-height:1.5;text-align:center;'>
+                    Start exploring all the features available to you.
+                </p>";
+
+            var body = GetEmailWrapper(
+                "linear-gradient(135deg,#059669 0%,#10b981 50%,#34d399 100%)",
+                "🎉",
+                "Congratulations!",
+                "Your account has been approved",
+                content
+            );
+            await SendEmailAsync(email, subject, body);
+        }
+        else
+        {
+            var content = $@"
+                <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Dear <strong>{firstName}</strong>,</p>
+                <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                    Thank you for your interest in UniVerse. After careful review, we regret to inform you that we are unable to approve your account at this time.
+                </p>
+                {(notes != null ? $@"
+                <!-- Reason Box -->
+                <div style='background:#fef2f2;border-radius:12px;padding:20px;margin-bottom:24px;border-left:4px solid #ef4444;'>
+                    <p style='color:#991b1b;font-size:14px;font-weight:600;margin:0 0 8px;'>📋 Reason for Decision:</p>
+                    <p style='color:#dc2626;font-size:14px;margin:0;line-height:1.5;'>{notes}</p>
+                </div>" : "")}
+                <!-- Help Box -->
+                <div style='background:#f8fafc;border-radius:12px;padding:20px;border:1px solid #e2e8f0;'>
+                    <p style='color:#475569;font-size:14px;margin:0;line-height:1.5;'>
+                        <strong>Need Help?</strong><br>
+                        If you believe this decision was made in error or have questions, please contact your administrator or support team.
+                    </p>
+                </div>";
+
+            var body = GetEmailWrapper(
+                "linear-gradient(135deg,#f97316 0%,#fb923c 50%,#fdba74 100%)",
+                "📋",
+                "Application Update",
+                "Account review completed",
+                content
+            );
+            await SendEmailAsync(email, subject, body);
+        }
     }
 
     public async Task SendVerificationEmailAsync(string email, string token)
     {
         var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
         var link = $"{baseUrl}/verify-email?token={token}&email={email}";
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>UniVerse – Verify Your Email</h2>
-            <p>Click the button below to verify your email address:</p>
-            <a href='{link}' style='display:inline-block;padding:12px 24px;background:#4a90d9;color:#fff;text-decoration:none;border-radius:6px;'>Verify Email</a>
-            <p>Or copy and paste this link: <span style='color:#666;word-break:break-all;'>{link}</span></p>
-            <p style='color:#888;margin-top:20px;font-size:12px;'>This link expires in 24 hours. If you didn't request this, please ignore this email.</p>
-        </div>";
+        
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Welcome to <strong style='color:#0ea5e9;'>UniVerse</strong>!</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 28px;'>
+                You're just one step away from accessing your account. Click the button below to verify your email address:
+            </p>
+            <!-- CTA Button -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%' style='margin-bottom:28px;'>
+                <tr>
+                    <td align='center'>
+                        <a href='{link}' style='display:inline-block;background:linear-gradient(135deg,#0ea5e9 0%,#38bdf8 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:18px 52px;border-radius:12px;box-shadow:0 4px 14px rgba(14,165,233,0.4);'>
+                            ✓ Verify Email Address
+                        </a>
+                    </td>
+                </tr>
+            </table>
+            <!-- Alternative Link -->
+            <div style='background:#f8fafc;border-radius:12px;padding:20px;margin-bottom:24px;'>
+                <p style='color:#64748b;font-size:13px;margin:0 0 10px;font-weight:600;'>Button not working? Copy and paste this link:</p>
+                <p style='color:#0ea5e9;font-size:12px;margin:0;word-break:break-all;background:#ffffff;padding:12px;border-radius:8px;border:1px solid #e2e8f0;'>{link}</p>
+            </div>
+            <!-- Expiry Notice -->
+            <div style='background:#fef3c7;border-radius:12px;padding:16px 20px;border-left:4px solid #f59e0b;'>
+                <p style='color:#92400e;font-size:13px;margin:0;line-height:1.5;'>
+                    <strong>⏱ Time Sensitive:</strong> This verification link expires in 24 hours.
+                </p>
+            </div>
+            <p style='color:#94a3b8;font-size:13px;margin:24px 0 0;line-height:1.5;'>
+                If you didn't create an account with UniVerse, please ignore this email.
+            </p>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#0ea5e9 0%,#38bdf8 50%,#7dd3fc 100%)",
+            "📧",
+            "Verify Your Email",
+            "One more step to activate your account",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Verify Your Email", body);
     }
 
@@ -107,73 +310,219 @@ public class EmailService : IEmailService
     {
         var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
         var link = $"{baseUrl}/reset-password?token={resetToken}&email={email}";
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>UniVerse – Password Reset</h2>
-            <p>Hello, {firstName}!</p>
-            <p>We received a request to reset your password. Click the button below:</p>
-            <a href='{link}' style='display:inline-block;padding:12px 24px;background:#4a90d9;color:#fff;text-decoration:none;border-radius:6px;'>Reset Password</a>
-            <p>Or copy and paste this link: <span style='color:#666;word-break:break-all;'>{link}</span></p>
-            <p style='color:#888;margin-top:20px;font-size:12px;'>This link expires in 1 hour. If you didn't request this, please ignore this email.</p>
-        </div>";
+        
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#dc2626;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 28px;'>
+                We received a request to reset your password. Click the button below to create a new password:
+            </p>
+            <!-- CTA Button -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%' style='margin-bottom:28px;'>
+                <tr>
+                    <td align='center'>
+                        <a href='{link}' style='display:inline-block;background:linear-gradient(135deg,#dc2626 0%,#ef4444 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:18px 52px;border-radius:12px;box-shadow:0 4px 14px rgba(220,38,38,0.4);'>
+                            🔐 Reset My Password
+                        </a>
+                    </td>
+                </tr>
+            </table>
+            <!-- Alternative Link -->
+            <div style='background:#f8fafc;border-radius:12px;padding:20px;margin-bottom:24px;'>
+                <p style='color:#64748b;font-size:13px;margin:0 0 10px;font-weight:600;'>Can't click the button? Copy this link:</p>
+                <p style='color:#dc2626;font-size:12px;margin:0;word-break:break-all;background:#ffffff;padding:12px;border-radius:8px;border:1px solid #e2e8f0;'>{link}</p>
+            </div>
+            <!-- Security Warning -->
+            <div style='background:#fef2f2;border-radius:12px;padding:16px 20px;border-left:4px solid #ef4444;'>
+                <p style='color:#991b1b;font-size:13px;margin:0;line-height:1.5;'>
+                    <strong>⚠️ Security Alert:</strong> This link expires in 1 hour. If you didn't request this reset, your account may be compromised. Please secure your account immediately.
+                </p>
+            </div>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#dc2626 0%,#ef4444 50%,#f87171 100%)",
+            "🔑",
+            "Password Reset",
+            "Secure your account",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Password Reset", body);
     }
 
     public async Task SendPasswordResetOTPAsync(string email, string otpCode, string firstName)
     {
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>UniVerse – Password Reset Code</h2>
-            <p>Hello, {firstName}!</p>
-            <p>Your password reset code is:</p>
-            <h1 style='color:#4a90d9;letter-spacing:5px;'>{otpCode}</h1>
-            <p>This code will expire in 10 minutes.</p>
-            <p style='color:#888;font-size:12px;'>If you didn't request a password reset, please ignore this email.</p>
-        </div>";
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#dc2626;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 28px;'>
+                We received a request to reset your password. Use the code below to proceed:
+            </p>
+            <!-- OTP Code Display -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%' style='margin-bottom:28px;'>
+                <tr>
+                    <td align='center'>
+                        <div style='background:linear-gradient(135deg,#fef2f2 0%,#fee2e2 100%);border:2px dashed #fca5a5;border-radius:16px;padding:28px 20px;'>
+                            <p style='color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:2px;margin:0 0 14px;font-weight:600;'>Password Reset Code</p>
+                            <div style='background:#ffffff;border-radius:12px;padding:16px 28px;display:inline-block;border:1px solid #fecaca;box-shadow:0 2px 8px rgba(220,38,38,0.1);'>
+                                <span style='font-family:Monaco,Consolas,monospace;font-size:36px;font-weight:800;letter-spacing:10px;color:#dc2626;'>{otpCode}</span>
+                            </div>
+                            <p style='color:#ef4444;font-size:13px;margin:18px 0 0;font-weight:500;'>
+                                ⏱ Expires in 10 minutes
+                            </p>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+            <!-- Security Warning -->
+            <div style='background:#fef3c7;border-radius:12px;padding:16px 20px;border-left:4px solid #f59e0b;'>
+                <p style='color:#92400e;font-size:13px;margin:0;line-height:1.5;'>
+                    <strong>🔒 Security Notice:</strong> Never share this code. UniVerse staff will never ask for your reset code.
+                </p>
+            </div>
+            <p style='color:#94a3b8;font-size:13px;margin:24px 0 0;line-height:1.5;'>
+                If you didn't request this, please ignore this email. Your password will remain unchanged.
+            </p>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#dc2626 0%,#ef4444 50%,#f87171 100%)",
+            "🔐",
+            "Password Reset Code",
+            "Enter this code to reset your password",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Password Reset Code", body);
     }
 
     public async Task SendWelcomeEmailAsync(string email, string firstName)
     {
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>Welcome to UniVerse, {firstName}!</h2>
-            <p>Your account has been created successfully. You can now log in to the UniVerse portal.</p>
-            <p>Thank you for joining us!</p>
-        </div>";
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
+        
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#059669;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                Welcome aboard! Your UniVerse account has been successfully created. We're excited to have you join our community.
+            </p>
+            <!-- Features Box -->
+            <div style='background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border-radius:16px;padding:24px;margin-bottom:28px;border:1px solid #bbf7d0;'>
+                <p style='color:#166534;font-size:15px;font-weight:600;margin:0 0 16px;'>🎯 What you can do now:</p>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                    <tr>
+                        <td style='padding:8px 0;'>
+                            <span style='color:#059669;font-size:14px;'>✓</span>
+                            <span style='color:#047857;font-size:14px;margin-left:10px;'>Access your personalized dashboard</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:8px 0;'>
+                            <span style='color:#059669;font-size:14px;'>✓</span>
+                            <span style='color:#047857;font-size:14px;margin-left:10px;'>Connect with your university community</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:8px 0;'>
+                            <span style='color:#059669;font-size:14px;'>✓</span>
+                            <span style='color:#047857;font-size:14px;margin-left:10px;'>Explore clubs, events, and activities</span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <!-- CTA Button -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%' style='margin-bottom:24px;'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/login' style='display:inline-block;background:linear-gradient(135deg,#059669 0%,#10b981 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:18px 52px;border-radius:12px;box-shadow:0 4px 14px rgba(5,150,105,0.4);'>
+                            🚀 Get Started
+                        </a>
+                    </td>
+                </tr>
+            </table>
+            <p style='color:#94a3b8;font-size:13px;margin:0;line-height:1.5;text-align:center;'>
+                Thank you for joining UniVerse!
+            </p>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#059669 0%,#10b981 50%,#34d399 100%)",
+            "🎓",
+            "Welcome to UniVerse!",
+            "Your journey begins here",
+            content
+        );
         await SendEmailAsync(email, "Welcome to UniVerse!", body);
     }
 
-    public async Task SendNotificationEmailAsync(string email, string subject, string body)
+    public async Task SendNotificationEmailAsync(string email, string subject, string notificationBody)
     {
-        var wrapped = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>UniVerse Notification</h2>
-            <div>{body}</div>
-        </div>";
-        await SendEmailAsync(email, subject, wrapped);
+        var content = $@"
+            <div style='color:#475569;font-size:15px;line-height:1.7;'>
+                {notificationBody}
+            </div>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%)",
+            "🔔",
+            "Notification",
+            "UniVerse System Alert",
+            content
+        );
+        await SendEmailAsync(email, subject, body);
     }
 
     public async Task SendStudentCredentialsAsync(string email, string firstName, string studentId, string password)
     {
         var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#fff;padding:30px;border-radius:10px;'>
-            <h2 style='color:#4a90d9;text-align:center;'>🎓 UniVerse – Your Student Account</h2>
-            <p>Hello <strong>{firstName}</strong>,</p>
-            <p>Your student account has been created successfully. Below are your login credentials:</p>
-            <div style='background:#f8f9fa;padding:20px;border-radius:8px;margin:20px 0;border-left:4px solid #4a90d9;'>
-                <p style='margin:10px 0;'><strong>Student ID:</strong> <span style='font-size:18px;'>{studentId}</span></p>
-                <p style='margin:10px 0;'><strong>Email:</strong> {email}</p>
-                <p style='margin:10px 0;'><strong>Temporary Password:</strong> <span style='color:#e74c3c;font-size:18px;font-family:monospace;'>{password}</span></p>
-            </div>
-            <div style='background:#fff3cd;padding:15px;border-radius:8px;border-left:4px solid #ffc107;'>
-                <p style='margin:0;color:#856404;'>⚠️ <strong>Important:</strong> You must change your password on first login.</p>
-            </div>
-            <p style='text-align:center;margin:30px 0;'>
-                <a href='{baseUrl}/login' style='display:inline-block;padding:15px 40px;background:#4a90d9;color:#fff;text-decoration:none;border-radius:5px;font-weight:bold;'>🔐 Login Now</a>
+        
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#0ea5e9;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                Your student account has been created successfully! Below are your login credentials:
             </p>
-        </div>";
+            <!-- Credentials Card -->
+            <div style='background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 100%);border-radius:16px;padding:28px;margin-bottom:24px;border:1px solid #bae6fd;'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                    <tr>
+                        <td style='padding:12px 0;border-bottom:1px solid #bae6fd;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Student ID</p>
+                            <p style='color:#0369a1;font-size:20px;font-weight:700;margin:0;font-family:Monaco,Consolas,monospace;'>{studentId}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:12px 0;border-bottom:1px solid #bae6fd;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Email</p>
+                            <p style='color:#0369a1;font-size:16px;font-weight:600;margin:0;'>{email}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:12px 0;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Temporary Password</p>
+                            <div style='background:#ffffff;border-radius:8px;padding:12px 16px;border:2px dashed #0ea5e9;'>
+                                <span style='color:#dc2626;font-size:18px;font-weight:700;font-family:Monaco,Consolas,monospace;letter-spacing:1px;'>{password}</span>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <!-- Warning Box -->
+            <div style='background:#fef3c7;border-radius:12px;padding:18px 20px;margin-bottom:28px;border-left:4px solid #f59e0b;'>
+                <p style='color:#92400e;font-size:14px;margin:0;line-height:1.5;'>
+                    <strong>⚠️ Important:</strong> You must change your password upon first login. Keep your credentials secure and don't share them with anyone.
+                </p>
+            </div>
+            <!-- CTA Button -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/login' style='display:inline-block;background:linear-gradient(135deg,#0ea5e9 0%,#38bdf8 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:18px 52px;border-radius:12px;box-shadow:0 4px 14px rgba(14,165,233,0.4);'>
+                            🔐 Login Now
+                        </a>
+                    </td>
+                </tr>
+            </table>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#0ea5e9 0%,#38bdf8 50%,#7dd3fc 100%)",
+            "🎓",
+            "Student Account Created",
+            "Your credentials are ready",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Your Student Account Credentials", body);
     }
 
@@ -181,182 +530,222 @@ public class EmailService : IEmailService
     {
         var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
         var roleTitle = isSuperAdmin ? "Super Admin" : "Admin";
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#fff;padding:30px;border-radius:10px;'>
-            <div style='text-align:center;margin-bottom:30px;background:linear-gradient(135deg,#4a90d9 0%,#764ba2 100%);padding:30px;border-radius:10px;'>
-                <h1 style='color:white;margin:0;'>{(isSuperAdmin ? "🌟" : "👤")} {roleTitle} Access</h1>
-            </div>
-            <h2>Welcome, {firstName}!</h2>
-            <p>Your <strong>{roleTitle}</strong> account has been created for the UniVerse portal.</p>
-            <div style='background:#f0f4ff;padding:25px;border-radius:8px;margin:20px 0;border-left:4px solid #4a90d9;'>
-                <p style='margin:10px 0;'><strong>Role:</strong> <span style='color:#4a90d9;font-size:18px;font-weight:bold;'>{roleTitle}</span></p>
-                <p style='margin:10px 0;'><strong>Email:</strong> {email}</p>
-                <p style='margin:10px 0;'><strong>Password:</strong> <span style='color:#e74c3c;font-size:18px;font-family:monospace;'>{password}</span></p>
-            </div>
-            <div style='background:#fff3cd;padding:15px;border-radius:8px;border-left:4px solid #ff6b6b;'>
-                <p style='margin:0;color:#856404;'>🔒 <strong>Security Notice:</strong> Please change your password immediately after first login.</p>
-            </div>
-            <p style='text-align:center;margin:30px 0;'>
-                <a href='{baseUrl}/login' style='background:linear-gradient(135deg,#4a90d9 0%,#764ba2 100%);color:white;padding:15px 40px;text-decoration:none;border-radius:5px;display:inline-block;font-weight:bold;'>🔐 Login Now</a>
+        var roleIcon = isSuperAdmin ? "👑" : "🛡️";
+        var gradient = isSuperAdmin 
+            ? "linear-gradient(135deg,#7c3aed 0%,#a855f7 50%,#c084fc 100%)" 
+            : "linear-gradient(135deg,#4f46e5 0%,#6366f1 50%,#818cf8 100%)";
+        
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#7c3aed;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                You have been granted <strong>{roleTitle}</strong> access to the UniVerse management portal.
             </p>
-            <p style='color:#999;font-size:14px;text-align:center;'>This is a privileged account. All actions are logged and monitored.</p>
-        </div>";
+            <!-- Role Badge -->
+            <div style='text-align:center;margin-bottom:24px;'>
+                <span style='display:inline-block;background:linear-gradient(135deg,{(isSuperAdmin ? "#7c3aed 0%,#a855f7 100%" : "#4f46e5 0%,#6366f1 100%")});color:#ffffff;font-size:14px;font-weight:600;padding:10px 24px;border-radius:24px;'>
+                    {roleIcon} {roleTitle} Access Granted
+                </span>
+            </div>
+            <!-- Credentials Card -->
+            <div style='background:{(isSuperAdmin ? "linear-gradient(135deg,#faf5ff 0%,#f3e8ff 100%)" : "linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%)")};border-radius:16px;padding:28px;margin-bottom:24px;border:1px solid {(isSuperAdmin ? "#e9d5ff" : "#c7d2fe")};'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                    <tr>
+                        <td style='padding:12px 0;border-bottom:1px solid {(isSuperAdmin ? "#e9d5ff" : "#c7d2fe")};'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Role</p>
+                            <p style='color:{(isSuperAdmin ? "#7c3aed" : "#4f46e5")};font-size:18px;font-weight:700;margin:0;'>{roleIcon} {roleTitle}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:12px 0;border-bottom:1px solid {(isSuperAdmin ? "#e9d5ff" : "#c7d2fe")};'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Email</p>
+                            <p style='color:{(isSuperAdmin ? "#7c3aed" : "#4f46e5")};font-size:16px;font-weight:600;margin:0;'>{email}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:12px 0;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Temporary Password</p>
+                            <div style='background:#ffffff;border-radius:8px;padding:12px 16px;border:2px dashed {(isSuperAdmin ? "#a855f7" : "#6366f1")};'>
+                                <span style='color:#dc2626;font-size:18px;font-weight:700;font-family:Monaco,Consolas,monospace;letter-spacing:1px;'>{password}</span>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <!-- Security Warning -->
+            <div style='background:#fef2f2;border-radius:12px;padding:18px 20px;margin-bottom:28px;border-left:4px solid #ef4444;'>
+                <p style='color:#991b1b;font-size:14px;margin:0;line-height:1.5;'>
+                    <strong>🔒 Security Notice:</strong> Change your password immediately after first login. This is a privileged account - all actions are logged and monitored.
+                </p>
+            </div>
+            <!-- CTA Button -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/login' style='display:inline-block;background:{gradient};color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:18px 52px;border-radius:12px;box-shadow:0 4px 14px rgba(124,58,237,0.4);'>
+                            🔐 Access Admin Portal
+                        </a>
+                    </td>
+                </tr>
+            </table>";
+
+        var body = GetEmailWrapper(
+            gradient,
+            roleIcon,
+            $"{roleTitle} Account",
+            "Privileged access granted",
+            content
+        );
         await SendEmailAsync(email, $"UniVerse – Your {roleTitle} Account Credentials", body);
     }
 
     public async Task SendCredentialsEmailAsync(string email, string firstName, string username, string password, string userType)
     {
         var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
-        var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>UniVerse – Your Account Credentials</h2>
-            <p>Hello <strong>{firstName}</strong>,</p>
-            <p>An account has been created for you as <strong>{userType}</strong> on the UniVerse portal.</p>
-            <table style='border-collapse:collapse;margin:16px 0;'>
-                <tr><td style='padding:8px 16px;font-weight:bold;'>Username:</td><td style='padding:8px 16px;'>{username}</td></tr>
-                <tr><td style='padding:8px 16px;font-weight:bold;'>Email:</td><td style='padding:8px 16px;'>{email}</td></tr>
-                <tr><td style='padding:8px 16px;font-weight:bold;'>Password:</td><td style='padding:8px 16px;font-family:monospace;background:#f4f4f4;border-radius:4px;'>{password}</td></tr>
-            </table>
-            <p style='color:#e74c3c;font-weight:bold;'>⚠ You must change your password on first login.</p>
-            <a href='{baseUrl}/login' style='display:inline-block;padding:12px 24px;background:#4a90d9;color:#fff;text-decoration:none;border-radius:6px;margin-top:10px;'>Login Now</a>
-        </div>";
+        
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#2563eb;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                Your <strong>{userType}</strong> account has been created on the UniVerse portal. Here are your login credentials:
+            </p>
+            <!-- Credentials Card -->
+            <div style='background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);border-radius:16px;padding:28px;margin-bottom:24px;border:1px solid #bfdbfe;'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                    <tr>
+                        <td style='padding:12px 0;border-bottom:1px solid #bfdbfe;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Account Type</p>
+                            <p style='color:#2563eb;font-size:18px;font-weight:700;margin:0;'>{userType}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:12px 0;border-bottom:1px solid #bfdbfe;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Username</p>
+                            <p style='color:#2563eb;font-size:16px;font-weight:600;margin:0;font-family:Monaco,Consolas,monospace;'>{username}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:12px 0;border-bottom:1px solid #bfdbfe;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Email</p>
+                            <p style='color:#2563eb;font-size:16px;font-weight:600;margin:0;'>{email}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:12px 0;'>
+                            <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Temporary Password</p>
+                            <div style='background:#ffffff;border-radius:8px;padding:12px 16px;border:2px dashed #3b82f6;'>
+                                <span style='color:#dc2626;font-size:18px;font-weight:700;font-family:Monaco,Consolas,monospace;letter-spacing:1px;'>{password}</span>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <!-- Warning Box -->
+            <div style='background:#fef3c7;border-radius:12px;padding:18px 20px;margin-bottom:28px;border-left:4px solid #f59e0b;'>
+                <p style='color:#92400e;font-size:14px;margin:0;line-height:1.5;'>
+                    <strong>⚠️ Important:</strong> You must change your password on first login. Keep your credentials secure.
+                </p>
+            </div>
+            <!-- CTA Button -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/login' style='display:inline-block;background:linear-gradient(135deg,#2563eb 0%,#3b82f6 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:18px 52px;border-radius:12px;box-shadow:0 4px 14px rgba(37,99,235,0.4);'>
+                            🔐 Login Now
+                        </a>
+                    </td>
+                </tr>
+            </table>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#2563eb 0%,#3b82f6 50%,#60a5fa 100%)",
+            "👤",
+            "Account Created",
+            $"Your {userType} credentials",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Your Account Has Been Created", body);
     }
 
     public async Task SendPasswordChangedNotificationAsync(string email, string firstName)
     {
-        var body = $@"
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset='UTF-8'>
-    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-</head>
-<body style='margin:0;padding:0;background-color:#f4f7fa;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,sans-serif;'>
-    <table cellpadding='0' cellspacing='0' border='0' width='100%' style='min-width:320px;background-color:#f4f7fa;'>
-        <tr>
-            <td align='center' style='padding:40px 20px;'>
-                <table cellpadding='0' cellspacing='0' border='0' width='100%' style='max-width:500px;background-color:#ffffff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);overflow:hidden;'>
-                    <!-- Header -->
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#059669;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                Your password has been changed successfully. You can now use your new password to log in to UniVerse.
+            </p>
+            <!-- Success Box -->
+            <div style='background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border-radius:16px;padding:24px;margin-bottom:24px;border:1px solid #bbf7d0;'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%'>
                     <tr>
-                        <td style='background:linear-gradient(135deg,#22c55e 0%,#16a34a 100%);padding:32px 40px;text-align:center;'>
-                            <div style='width:64px;height:64px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;'>
-                                <span style='font-size:32px;'>✓</span>
-                            </div>
-                            <h1 style='color:#ffffff;margin:0;font-size:24px;font-weight:700;'>Password Changed</h1>
-                        </td>
-                    </tr>
-                    <!-- Content -->
-                    <tr>
-                        <td style='padding:40px;'>
-                            <p style='color:#1f2937;font-size:16px;margin:0 0 20px;'>Hello <strong>{firstName}</strong>,</p>
-                            <p style='color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 24px;'>
-                                Your password has been changed successfully. You can now use your new password to log in to UniVerse.
-                            </p>
-                            <div style='background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:20px;margin-bottom:24px;'>
-                                <p style='color:#166534;font-size:14px;margin:0;'>
-                                    <strong>🔒 Security Notice:</strong><br>
-                                    If you did not make this change, please contact your administrator immediately and change your password.
-                                </p>
-                            </div>
-                            <p style='color:#9ca3af;font-size:12px;margin:0;'>
-                                Changed at: {DateTime.UtcNow:MMMM dd, yyyy 'at' HH:mm} UTC
-                            </p>
-                        </td>
-                    </tr>
-                    <!-- Footer -->
-                    <tr>
-                        <td style='background:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;'>
-                            <p style='color:#9ca3af;font-size:12px;margin:0;text-align:center;'>
-                                © {DateTime.UtcNow.Year} UniVerse. All rights reserved.<br>
-                                This is an automated message. Please do not reply.
-                            </p>
+                        <td align='center'>
+                            <div style='width:60px;height:60px;background:#059669;border-radius:50%;line-height:60px;text-align:center;font-size:28px;margin-bottom:16px;'>✓</div>
+                            <p style='color:#166534;font-size:18px;font-weight:700;margin:0;'>Password Updated Successfully</p>
                         </td>
                     </tr>
                 </table>
-            </td>
-        </tr>
-    </table>
-</body>
-</html>";
+            </div>
+            <!-- Security Warning -->
+            <div style='background:#fef2f2;border-radius:12px;padding:18px 20px;margin-bottom:24px;border-left:4px solid #ef4444;'>
+                <p style='color:#991b1b;font-size:14px;margin:0;line-height:1.5;'>
+                    <strong>🔒 Security Alert:</strong> If you did not make this change, please contact your administrator immediately and secure your account.
+                </p>
+            </div>
+            <!-- Time Stamp -->
+            <div style='background:#f8fafc;border-radius:12px;padding:16px 20px;text-align:center;'>
+                <p style='color:#64748b;font-size:13px;margin:0;'>
+                    <strong>Changed at:</strong> {DateTime.UtcNow:MMMM dd, yyyy} at {DateTime.UtcNow:HH:mm} UTC
+                </p>
+            </div>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#059669 0%,#10b981 50%,#34d399 100%)",
+            "✓",
+            "Password Changed",
+            "Your password was updated successfully",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Password Changed Successfully", body);
     }
 
     public async Task SendPasswordChangeOTPAsync(string email, string otpCode, string firstName)
     {
-        var body = $@"
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset='UTF-8'>
-    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-</head>
-<body style='margin:0;padding:0;background-color:#f4f7fa;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,sans-serif;'>
-    <table cellpadding='0' cellspacing='0' border='0' width='100%' style='min-width:320px;background-color:#f4f7fa;'>
-        <tr>
-            <td align='center' style='padding:40px 20px;'>
-                <table cellpadding='0' cellspacing='0' border='0' width='100%' style='max-width:500px;background-color:#ffffff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);overflow:hidden;'>
-                    <!-- Header with gradient -->
-                    <tr>
-                        <td style='background:linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a78bfa 100%);padding:32px 40px;text-align:center;'>
-                            <div style='width:64px;height:64px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;'>
-                                <span style='font-size:32px;'>🔐</span>
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#6366f1;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 28px;'>
+                You have requested to change your password. Use the verification code below to complete the process:
+            </p>
+            <!-- OTP Code Display -->
+            <table cellpadding='0' cellspacing='0' border='0' width='100%' style='margin-bottom:28px;'>
+                <tr>
+                    <td align='center'>
+                        <div style='background:linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%);border:2px dashed #a5b4fc;border-radius:16px;padding:28px 20px;'>
+                            <p style='color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:2px;margin:0 0 14px;font-weight:600;'>Verification Code</p>
+                            <div style='background:#ffffff;border-radius:12px;padding:16px 28px;display:inline-block;border:1px solid #c7d2fe;box-shadow:0 2px 8px rgba(99,102,241,0.1);'>
+                                <span style='font-family:Monaco,Consolas,monospace;font-size:36px;font-weight:800;letter-spacing:10px;color:#6366f1;'>{otpCode}</span>
                             </div>
-                            <h1 style='color:#ffffff;margin:0;font-size:24px;font-weight:700;'>Password Change Request</h1>
-                            <p style='color:rgba(255,255,255,0.8);margin:8px 0 0;font-size:14px;'>UniVerse Security Verification</p>
-                        </td>
-                    </tr>
-                    <!-- Content -->
-                    <tr>
-                        <td style='padding:40px;'>
-                            <p style='color:#1f2937;font-size:16px;margin:0 0 20px;'>Hello <strong>{firstName}</strong>,</p>
-                            <p style='color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 24px;'>
-                                You have requested to change your password. Use the verification code below to complete the process:
+                            <p style='color:#ef4444;font-size:13px;margin:18px 0 0;font-weight:500;'>
+                                ⏱ Expires in 10 minutes
                             </p>
-                            <!-- OTP Code Box -->
-                            <div style='background:linear-gradient(135deg,#f8fafc 0%,#f1f5f9 100%);border:2px dashed #cbd5e1;border-radius:16px;padding:24px;text-align:center;margin-bottom:24px;'>
-                                <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px;font-weight:600;'>Your Verification Code</p>
-                                <div style='display:inline-block;'>
-                                    <span style='font-family:monospace;font-size:36px;font-weight:700;letter-spacing:8px;color:#6366f1;background:#fff;padding:12px 24px;border-radius:12px;border:1px solid #e2e8f0;'>{otpCode}</span>
-                                </div>
-                                <p style='color:#94a3b8;font-size:13px;margin:16px 0 0;'>
-                                    ⏱ This code expires in <strong style='color:#ef4444;'>10 minutes</strong>
-                                </p>
-                            </div>
-                            <!-- Warning Box -->
-                            <div style='background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;padding:16px;margin-bottom:24px;'>
-                                <p style='color:#92400e;font-size:14px;margin:0;'>
-                                    <strong>⚠️ Security Warning:</strong><br>
-                                    Never share this code with anyone. UniVerse staff will never ask for your verification code.
-                                </p>
-                            </div>
-                            <p style='color:#6b7280;font-size:14px;margin:0;'>
-                                If you didn't request this code, you can safely ignore this email. Your password will remain unchanged.
-                            </p>
-                        </td>
-                    </tr>
-                    <!-- Footer -->
-                    <tr>
-                        <td style='background:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;'>
-                            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
-                                <tr>
-                                    <td style='text-align:center;'>
-                                        <p style='color:#6366f1;font-size:18px;font-weight:700;margin:0 0 8px;'>UniVerse</p>
-                                        <p style='color:#9ca3af;font-size:12px;margin:0;'>
-                                            University Management System<br>
-                                            © {DateTime.UtcNow.Year} All rights reserved.
-                                        </p>
-                                    </td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
-    </table>
-</body>
-</html>";
+                        </div>
+                    </td>
+                </tr>
+            </table>
+            <!-- Security Warning -->
+            <div style='background:#fef3c7;border-radius:12px;padding:16px 20px;border-left:4px solid #f59e0b;'>
+                <p style='color:#92400e;font-size:13px;margin:0;line-height:1.5;'>
+                    <strong>⚠️ Security Warning:</strong> Never share this code with anyone. UniVerse staff will never ask for your verification code.
+                </p>
+            </div>
+            <p style='color:#94a3b8;font-size:13px;margin:24px 0 0;line-height:1.5;'>
+                If you didn't request this code, you can safely ignore this email. Your password will remain unchanged.
+            </p>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%)",
+            "🔐",
+            "Password Change Request",
+            "UniVerse Security Verification",
+            content
+        );
         await SendEmailAsync(email, "UniVerse – Password Change Verification Code", body);
     }
 }

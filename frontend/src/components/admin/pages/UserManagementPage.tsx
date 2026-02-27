@@ -48,9 +48,14 @@ const CLUB_TYPES = [
   { value: "EventManagement", label: "Event Management", icon: Users, color: "bg-orange-500/10 text-orange-600" },
 ];
 
-// User roles matching backend (simplified)
+// User roles matching backend - only these two values are valid
 const USER_ROLES = [
   { value: "NormalStudent", label: "Normal Student", icon: GraduationCap, color: "bg-blue-500/10 text-blue-600" },
+  { value: "ClubMember", label: "Club Member", icon: Users, color: "bg-purple-500/10 text-purple-600" },
+];
+
+// Available clubs for club members
+const AVAILABLE_CLUBS = [
   { value: "MediaClub", label: "Media Club", icon: FileText, color: "bg-purple-500/10 text-purple-600" },
   { value: "SportsClub", label: "Sports Club", icon: Briefcase, color: "bg-green-500/10 text-green-600" },
   { value: "EventManagement", label: "Event Management", icon: Users, color: "bg-orange-500/10 text-orange-600" },
@@ -120,6 +125,7 @@ interface CreateUserForm {
   lastName: string;
   role: string;
   clubPosition: string;
+  selectedClubs: string[]; // For ClubMember role - which clubs to join
   department: string;
   phoneNumber: string;
   address: string;
@@ -168,6 +174,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
     lastName: "",
     role: "NormalStudent",
     clubPosition: "None",
+    selectedClubs: [],
     department: "",
     phoneNumber: "",
     address: "",
@@ -189,6 +196,11 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
     if (!form.lastName) newErrors.lastName = "Last name is required";
     if (!form.role) newErrors.role = "Role is required";
     
+    // Validate clubs selection for ClubMember role
+    if (form.role === "ClubMember" && form.selectedClubs.length === 0) {
+      newErrors.role = "Please select at least one club";
+    }
+    
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -199,13 +211,33 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
 
     setIsLoading(true);
     try {
+      // Build the request body based on role
+      const requestBody: Record<string, unknown> = {
+        email: form.email,
+        username: form.username,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        role: form.role,
+        department: form.department,
+        phoneNumber: form.phoneNumber,
+        address: form.address,
+      };
+
+      // Add club memberships if role is ClubMember
+      if (form.role === "ClubMember" && form.selectedClubs.length > 0) {
+        requestBody.clubMemberships = form.selectedClubs.map(club => ({
+          clubType: club,
+          position: form.clubPosition || "Member"
+        }));
+      }
+
       const response = await fetch("/api/admin/users", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify(requestBody),
       });
 
       const data = await response.json();
@@ -381,6 +413,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
       lastName: "",
       role: "NormalStudent",
       clubPosition: "None",
+      selectedClubs: [],
       department: "",
       phoneNumber: "",
       address: "",
@@ -515,17 +548,22 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                     setForm({ 
                       ...form, 
                       role: newRole,
-                      clubPosition: newRole === "NormalStudent" ? "None" : (form.clubPosition === "None" ? "Member" : form.clubPosition)
+                      clubPosition: newRole === "NormalStudent" ? "None" : (form.clubPosition === "None" ? "Member" : form.clubPosition),
+                      selectedClubs: newRole === "NormalStudent" ? [] : form.selectedClubs
                     });
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all"
+                  className={cn(
+                    "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all",
+                    errors.role ? "border-red-500" : "border-border"
+                  )}
                 >
                   {USER_ROLES.map((role) => (
                     <option key={role.value} value={role.value}>{role.label}</option>
                   ))}
                 </select>
+                {errors.role && <p className="text-xs text-red-500 mt-1">{errors.role}</p>}
               </div>
-              {form.role !== "NormalStudent" && (
+              {form.role === "ClubMember" && (
                 <div>
                   <label className="text-sm font-medium text-foreground block mb-1.5">Club Position *</label>
                   <select
@@ -553,17 +591,52 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
               )}
             </div>
 
-            {form.role !== "NormalStudent" && (
-              <div>
-                <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
-                <input
-                  type="text"
-                  placeholder="Computer Science"
-                  value={form.department}
-                  onChange={(e) => setForm({ ...form, department: e.target.value })}
-                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
-                />
-              </div>
+            {form.role === "ClubMember" && (
+              <>
+                {/* Club Selection */}
+                <div>
+                  <label className="text-sm font-medium text-foreground block mb-2">Select Clubs *</label>
+                  <div className="grid grid-cols-1 gap-2">
+                    {AVAILABLE_CLUBS.map((club) => (
+                      <label
+                        key={club.value}
+                        className={cn(
+                          "flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all",
+                          form.selectedClubs.includes(club.value)
+                            ? "border-primary bg-primary/5"
+                            : "border-border bg-muted/30 hover:border-primary/50"
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.selectedClubs.includes(club.value)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setForm({ ...form, selectedClubs: [...form.selectedClubs, club.value] });
+                            } else {
+                              setForm({ ...form, selectedClubs: form.selectedClubs.filter(c => c !== club.value) });
+                            }
+                          }}
+                          className="w-4 h-4 text-primary border-border rounded focus:ring-primary/20"
+                        />
+                        <club.icon className="w-4 h-4 text-muted-foreground" />
+                        <span className="text-sm font-medium text-foreground">{club.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                {/* Department for ClubMember */}
+                <div>
+                  <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
+                  <input
+                    type="text"
+                    placeholder="Computer Science"
+                    value={form.department}
+                    onChange={(e) => setForm({ ...form, department: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                  />
+                </div>
+              </>
             )}
 
             <div className="grid grid-cols-2 gap-4">

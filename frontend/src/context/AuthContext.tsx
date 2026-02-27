@@ -14,6 +14,9 @@ interface AuthContextType {
   hasLeadershipRole: () => boolean;
   getLeadershipClubs: () => ClubMembershipInfo[];
   isClubLeader: (clubType: string) => boolean;
+  isClubMember: (clubType: string) => boolean;
+  hasAnyClubMembership: () => boolean;
+  getClubMemberships: () => ClubMembershipInfo[];
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -94,6 +97,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return user.clubMemberships.some(m => m.clubType === clubType && m.isLeadership);
   };
 
+  const isClubMember = (clubType: string): boolean => {
+    if (!user || !user.clubMemberships) return false;
+    return user.clubMemberships.some(m => m.clubType === clubType);
+  };
+
+  const hasAnyClubMembership = (): boolean => {
+    if (!user || !user.clubMemberships) return false;
+    return user.clubMemberships.length > 0;
+  };
+
+  const getClubMemberships = (): ClubMembershipInfo[] => {
+    if (!user || !user.clubMemberships) return [];
+    return user.clubMemberships;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -108,6 +126,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasLeadershipRole,
         getLeadershipClubs,
         isClubLeader,
+        isClubMember,
+        hasAnyClubMembership,
+        getClubMemberships,
       }}
     >
       {children}

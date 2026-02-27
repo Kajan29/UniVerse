@@ -3,20 +3,23 @@ import { Link, useNavigate, Navigate } from 'react-router-dom';
 
 const roleDescriptions: Record<string, string> = {
   NormalStudent: "Here's your student portal overview.",
-  MediaClub: 'Media Club Dashboard - Manage media content and events.',
-  SportsClub: 'Sports Club Dashboard - Manage sports activities.',
-  EventManagement: 'Event Management Dashboard - Organize and manage events.',
+  ClubMember: 'You are a member of one or more clubs. Access your club dashboards below.',
 };
 
 const roleColors: Record<string, string> = {
   NormalStudent: 'bg-green-100 text-green-700',
-  MediaClub: 'bg-blue-100 text-blue-700',
-  SportsClub: 'bg-orange-100 text-orange-700',
-  EventManagement: 'bg-purple-100 text-purple-700',
+  ClubMember: 'bg-purple-100 text-purple-700',
+};
+
+// Club dashboard paths mapping
+const clubDashboardPaths: Record<string, { path: string; label: string; icon: string; color: string; gradient: string }> = {
+  MediaClub: { path: '/media', label: 'Media Club', icon: '📷', color: 'text-blue-600', gradient: 'from-blue-500 to-cyan-500' },
+  SportsClub: { path: '/sports-manage', label: 'Sports Club', icon: '⚽', color: 'text-green-600', gradient: 'from-green-500 to-emerald-500' },
+  EventManagement: { path: '/events-manage', label: 'Events Management', icon: '🎉', color: 'text-purple-600', gradient: 'from-purple-500 to-pink-500' },
 };
 
 function Dashboard() {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, getClubMemberships, hasAnyClubMembership } = useAuth();
   const navigate = useNavigate();
 
   // Redirect admin users to admin dashboard
@@ -34,6 +37,9 @@ function Dashboard() {
     { path: '/settings', icon: '⚙️', label: 'Settings', desc: 'Manage account settings' },
   ];
 
+  // Get the user's club memberships
+  const clubMemberships = getClubMemberships();
+
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Header */}
@@ -46,7 +52,9 @@ function Dashboard() {
           <div className="flex items-center gap-4">
             <div className="text-right hidden sm:block">
               <div className="text-white font-medium">{user?.firstName} {user?.lastName}</div>
-              <div className="text-white/60 text-sm">{user?.role}</div>
+              <div className="text-white/60 text-sm">
+                {hasAnyClubMembership() ? `${clubMemberships.length} Club${clubMemberships.length > 1 ? 's' : ''}` : user?.role}
+              </div>
             </div>
             <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold text-sm">
               {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
@@ -73,6 +81,59 @@ function Dashboard() {
           </p>
         </div>
 
+        {/* Club Memberships Section - Only show if user has club memberships */}
+        {hasAnyClubMembership() && (
+          <div className="mb-8">
+            <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+              🏛️ Your Club Dashboards
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {clubMemberships.map((membership) => {
+                const clubInfo = clubDashboardPaths[membership.clubType];
+                if (!clubInfo) return null;
+                return (
+                  <Link
+                    key={membership.clubType}
+                    to={clubInfo.path}
+                    className="bg-white rounded-2xl p-6 shadow-sm border-2 border-transparent hover:border-indigo-500 hover:-translate-y-1 hover:shadow-xl hover:shadow-indigo-500/10 transition-all duration-300 group overflow-hidden relative"
+                  >
+                    {/* Background gradient accent */}
+                    <div className={`absolute top-0 left-0 w-full h-1 bg-gradient-to-r ${clubInfo.gradient}`} />
+                    
+                    <div className="flex items-start gap-4">
+                      <div className={`w-14 h-14 rounded-xl bg-gradient-to-r ${clubInfo.gradient} flex items-center justify-center text-2xl shadow-lg`}>
+                        {clubInfo.icon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-slate-900 text-lg group-hover:text-indigo-600 transition-colors">
+                          {clubInfo.label}
+                        </h3>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                            membership.isLeadership 
+                              ? 'bg-amber-100 text-amber-700 border border-amber-200' 
+                              : 'bg-indigo-100 text-indigo-700 border border-indigo-200'
+                          }`}>
+                            {membership.isLeadership ? '👑' : '👤'} {membership.positionDisplayName}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-gray-300 group-hover:text-indigo-500 transition-colors text-2xl font-light">→</span>
+                    </div>
+                    
+                    {/* Access label */}
+                    <div className="mt-4 pt-4 border-t border-gray-100">
+                      <span className="text-sm text-gray-500">
+                        {membership.isLeadership ? 'Full dashboard access' : 'Member access'}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* User Info Card */}
         <div className="bg-white rounded-2xl p-6 shadow-sm mb-8">
           <h2 className="text-lg font-semibold text-slate-900 mb-4">Your Information</h2>
@@ -88,12 +149,14 @@ function Dashboard() {
             <div className="bg-gray-50 rounded-xl p-4">
               <div className="text-sm text-gray-500 mb-1">Role</div>
               <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${roleColors[user?.role || ''] || 'bg-gray-100 text-gray-700'}`}>
-                {user?.role}
+                {user?.role === 'ClubMember' ? 'Club Member' : user?.role}
               </span>
             </div>
             <div className="bg-gray-50 rounded-xl p-4">
-              <div className="text-sm text-gray-500 mb-1">User Type</div>
-              <div className="font-medium text-slate-900">{user?.userType}</div>
+              <div className="text-sm text-gray-500 mb-1">Club Memberships</div>
+              <div className="font-medium text-slate-900">
+                {clubMemberships.length > 0 ? `${clubMemberships.length} club${clubMemberships.length > 1 ? 's' : ''}` : 'None'}
+              </div>
             </div>
           </div>
         </div>

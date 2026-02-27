@@ -78,6 +78,41 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Club route wrapper — redirects users who are not members of the specified club
+function ClubRoute({ children, clubType }: { children: React.ReactNode; clubType: string }) {
+  const { isAuthenticated, isLoading, user, isClubMember, isAdmin } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="auth-page">
+        <div style={{ textAlign: 'center', color: '#fff' }}>
+          <span className="spinner" style={{ width: 32, height: 32 }} />
+          <p style={{ marginTop: 12, opacity: 0.6 }}>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  // Force first-login users to change password before accessing any page
+  if (user?.isFirstLogin && window.location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  // Admins can access all club dashboards
+  if (isAdmin()) {
+    return <>{children}</>;
+  }
+
+  // Check if user is a member of this club
+  if (!isClubMember(clubType)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 // Public route wrapper (redirect to home if already logged in - they can still browse)
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -121,10 +156,10 @@ function App() {
           {/* Profile page */}
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 
-          {/* Role-based dashboards for club leaders */}
-          <Route path="/media/*" element={<ProtectedRoute><MediaDashboard /></ProtectedRoute>} />
-          <Route path="/sports-manage/*" element={<ProtectedRoute><SportsDashboard /></ProtectedRoute>} />
-          <Route path="/events-manage/*" element={<ProtectedRoute><EventsDashboard /></ProtectedRoute>} />
+          {/* Role-based dashboards for club members */}
+          <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
+          <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub"><SportsDashboard /></ClubRoute>} />
+          <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement"><EventsDashboard /></ClubRoute>} />
 
           {/* 404 page */}
           <Route path="*" element={<NotFound />} />
