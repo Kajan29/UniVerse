@@ -6,3 +6,4 @@ export * from './finance';
 export * from './clubManagement';
 export * from './eventManagement';
 export * from './supportTicket';
+export * from './SportsCity';

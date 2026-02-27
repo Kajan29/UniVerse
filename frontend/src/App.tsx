@@ -28,6 +28,16 @@ import Contact from './pages/Contact';
 import SupportTickets from './pages/SupportTickets';
 import NotFound from './pages/NotFound';
 
+import Students from './pages/Students';
+import Faculty from './pages/Faculty';
+import Courses from './pages/Courses';
+import Departments from './pages/Departments';
+import Attendance from './pages/Attendance';
+import Grades from './pages/Grades';
+import Library from './pages/Library';
+import Fees from './pages/Fees';
+import AdminDashboard from './pages/SportsCity/Dashboard/AdminDashboard';
+
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -151,6 +161,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+
 function App() {
   return (
     <AuthProvider>
@@ -193,6 +204,17 @@ function App() {
 
           {/* 404 page */}
           <Route path="*" element={<NotFound />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/students" element={<Students />} />
+          <Route path="/faculty" element={<Faculty />} />
+          <Route path="/courses" element={<Courses />} />
+          <Route path="/departments" element={<Departments />} />
+          <Route path="/attendance" element={<Attendance />} />
+          <Route path="/grades" element={<Grades />} />
+          <Route path="/library" element={<Library />} />
+          <Route path="/fees" element={<Fees />} />
+          <Route path="/sports/admin" element={<AdminDashboard />} />
         </Routes>
       </Router>
     </AuthProvider>
