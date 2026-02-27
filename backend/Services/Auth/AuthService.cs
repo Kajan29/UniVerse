@@ -1,5 +1,6 @@
 using UniVerse.Api.DTOs.Auth;
 using UniVerse.Api.Helpers;
+using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services.Email;
@@ -41,17 +42,31 @@ public class AuthService : IAuthService
         string userType = "";
         string role = "";
         string? username = null;
+        List<ClubMembershipResponse> clubMemberships = new();
 
         var identifier = dto.Identifier.Trim();
 
-        // Auto-detect: try User table first, then Admin table
-        var user = await _userRepo.GetByEmailOrUsernameAsync(identifier);
+        // Auto-detect: try User table first (with club memberships), then Admin table
+        var user = await _userRepo.GetByEmailOrUsernameWithMembershipsAsync(identifier);
         if (user != null)
         {
             baseUser = user;
             userType = "User";
             role = user.Role;
             username = user.Username;
+            
+            // Map club memberships
+            clubMemberships = user.ClubMemberships
+                .Where(m => m.IsActive)
+                .Select(m => new ClubMembershipResponse
+                {
+                    ClubType = m.ClubType,
+                    ClubDisplayName = Clubs.GetDisplayName(m.ClubType),
+                    Position = m.Position,
+                    PositionDisplayName = ClubPositions.GetDisplayName(m.Position),
+                    IsLeadership = ClubPositions.IsLeadershipPosition(m.Position)
+                })
+                .ToList();
         }
         else
         {
@@ -150,7 +165,8 @@ public class AuthService : IAuthService
             FirstName = baseUser.FirstName,
             LastName = baseUser.LastName,
             IsFirstLogin = baseUser.MustChangePassword,
-            Role = role
+            Role = role,
+            ClubMemberships = clubMemberships
         });
     }
 

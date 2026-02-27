@@ -28,6 +28,13 @@ public class UserRepository
             .FirstOrDefaultAsync(u => u.Email == identifier || u.Username == identifier);
     }
 
+    public async Task<User?> GetByEmailOrUsernameWithMembershipsAsync(string identifier)
+    {
+        return await _context.Users
+            .Include(u => u.ClubMemberships)
+            .FirstOrDefaultAsync(u => u.Email == identifier || u.Username == identifier);
+    }
+
     public async Task<List<User>> GetAllAsync()
         => await _context.Users.OrderByDescending(u => u.CreatedAt).ToListAsync();
 

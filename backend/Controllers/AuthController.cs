@@ -48,7 +48,8 @@ public class AuthController : ControllerBase
                 firstName = result.Data.FirstName,
                 lastName = result.Data.LastName,
                 isFirstLogin = result.Data.IsFirstLogin,
-                role = result.Data.Role
+                role = result.Data.Role,
+                clubMemberships = result.Data.ClubMemberships
             }
         });
     }

@@ -18,7 +18,24 @@ public class AuthResponseDto
     public bool IsFirstLogin { get; set; }
     
     /// <summary>
-    /// Role: For Admin (admin/superadmin), For User (NormalStudent/MediaClub/SportsClub/EventManagement)
+    /// Role: For Admin (admin/superadmin), For User (NormalStudent/ClubMember)
     /// </summary>
     public string Role { get; set; } = string.Empty;
+    
+    /// <summary>
+    /// Club memberships for the user (empty for Admin users)
+    /// </summary>
+    public List<ClubMembershipResponse> ClubMemberships { get; set; } = new();
+}
+
+/// <summary>
+/// Club membership info returned with authentication
+/// </summary>
+public class ClubMembershipResponse
+{
+    public string ClubType { get; set; } = string.Empty;
+    public string ClubDisplayName { get; set; } = string.Empty;
+    public string Position { get; set; } = string.Empty;
+    public string PositionDisplayName { get; set; } = string.Empty;
+    public bool IsLeadership { get; set; }
 }

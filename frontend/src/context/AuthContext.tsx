@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { User } from '../types';
+import { User, ClubMembershipInfo } from '../types';
 import { authService } from '../services/authService';
 
 interface AuthContextType {
@@ -11,6 +11,9 @@ interface AuthContextType {
   updateUser: (user: User) => void;
   hasRole: (role: string) => boolean;
   isAdmin: () => boolean;
+  hasLeadershipRole: () => boolean;
+  getLeadershipClubs: () => ClubMembershipInfo[];
+  isClubLeader: (clubType: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -45,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userType: response.userType as 'User' | 'Admin',
       role: response.role,
       isFirstLogin: response.isFirstLogin,
+      clubMemberships: response.clubMemberships || [],
     };
     localStorage.setItem('accessToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
@@ -75,6 +79,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return user?.userType === 'Admin' || user?.role === 'admin' || user?.role === 'superadmin';
   };
 
+  const hasLeadershipRole = (): boolean => {
+    if (!user || !user.clubMemberships) return false;
+    return user.clubMemberships.some(m => m.isLeadership);
+  };
+
+  const getLeadershipClubs = (): ClubMembershipInfo[] => {
+    if (!user || !user.clubMemberships) return [];
+    return user.clubMemberships.filter(m => m.isLeadership);
+  };
+
+  const isClubLeader = (clubType: string): boolean => {
+    if (!user || !user.clubMemberships) return false;
+    return user.clubMemberships.some(m => m.clubType === clubType && m.isLeadership);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -86,6 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateUser,
         hasRole,
         isAdmin,
+        hasLeadershipRole,
+        getLeadershipClubs,
+        isClubLeader,
       }}
     >
       {children}

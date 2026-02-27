@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, GraduationCap } from "lucide-react";
+import { Menu, X, GraduationCap, User, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
 
 const navLinks = [
   { label: "Home", path: "/" },
@@ -15,6 +16,22 @@ const navLinks = [
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const { isAuthenticated, user, hasLeadershipRole, getLeadershipClubs, isAdmin } = useAuth();
+
+  // Get the primary dashboard link based on leadership roles
+  const getDashboardLink = () => {
+    if (isAdmin()) return "/admin/dashboard";
+    const leadershipClubs = getLeadershipClubs();
+    if (leadershipClubs.length === 0) return null;
+    // Prioritize: Events > Sports > Media
+    if (leadershipClubs.some(c => c.clubType === "EventManagement")) return "/events-dashboard";
+    if (leadershipClubs.some(c => c.clubType === "SportsClub")) return "/sports-dashboard";
+    if (leadershipClubs.some(c => c.clubType === "MediaClub")) return "/media-dashboard";
+    return null;
+  };
+
+  const dashboardLink = getDashboardLink();
+  const showDashboardButton = isAuthenticated && (hasLeadershipRole() || isAdmin());
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-navy">
@@ -45,11 +62,30 @@ const Navbar = () => {
           ))}
         </div>
 
-        {/* Login Button */}
-        <div className="hidden lg:flex items-center shrink-0">
-          <Button variant="navSolid" size="sm" asChild>
-            <Link to="/login">Login</Link>
-          </Button>
+        {/* Auth Buttons */}
+        <div className="hidden lg:flex items-center gap-2 shrink-0">
+          {isAuthenticated ? (
+            <>
+              {showDashboardButton && dashboardLink && (
+                <Button variant="outline" size="sm" asChild className="border-primary/50 text-primary hover:bg-primary/10">
+                  <Link to={dashboardLink} className="flex items-center gap-2">
+                    <LayoutDashboard className="h-4 w-4" />
+                    Dashboard
+                  </Link>
+                </Button>
+              )}
+              <Button variant="navSolid" size="sm" asChild>
+                <Link to="/profile" className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  {user?.firstName || "Profile"}
+                </Link>
+              </Button>
+            </>
+          ) : (
+            <Button variant="navSolid" size="sm" asChild>
+              <Link to="/login">Login</Link>
+            </Button>
+          )}
         </div>
 
         {/* Mobile Toggle */}
@@ -77,10 +113,29 @@ const Navbar = () => {
                 {link.label}
               </Link>
             ))}
-            <div className="mt-4 pt-4 border-t border-navy-foreground/10">
-              <Button variant="navSolid" size="sm" className="w-full" asChild>
-                <Link to="/login">Login</Link>
-              </Button>
+            <div className="mt-4 pt-4 border-t border-navy-foreground/10 space-y-2">
+              {isAuthenticated ? (
+                <>
+                  {showDashboardButton && dashboardLink && (
+                    <Button variant="outline" size="sm" className="w-full border-primary/50 text-primary" asChild>
+                      <Link to={dashboardLink} onClick={() => setMobileOpen(false)} className="flex items-center gap-2 justify-center">
+                        <LayoutDashboard className="h-4 w-4" />
+                        Dashboard
+                      </Link>
+                    </Button>
+                  )}
+                  <Button variant="navSolid" size="sm" className="w-full" asChild>
+                    <Link to="/profile" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 justify-center">
+                      <User className="h-4 w-4" />
+                      {user?.firstName || "Profile"}
+                    </Link>
+                  </Button>
+                </>
+              ) : (
+                <Button variant="navSolid" size="sm" className="w-full" asChild>
+                  <Link to="/login">Login</Link>
+                </Button>
+              )}
             </div>
           </div>
         </div>

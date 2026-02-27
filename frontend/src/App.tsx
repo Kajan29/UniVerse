@@ -7,6 +7,10 @@ import ForgotPassword from './pages/ForgotPassword';
 import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
+import Profile from './pages/Profile';
+import MediaDashboard from './pages/MediaDashboard';
+import SportsDashboard from './pages/SportsDashboard';
+import EventsDashboard from './pages/EventsDashboard';
 
 // Landing pages
 import Index from './pages/Index';
@@ -72,17 +76,14 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-// Public route wrapper (redirect to appropriate dashboard if already logged in)
+// Public route wrapper (redirect to home if already logged in - they can still browse)
 function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading, isAdmin } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) return null;
+  // For login/forgot-password, redirect authenticated users to home
   if (isAuthenticated) {
-    // Redirect admins to admin dashboard, others to regular dashboard
-    if (isAdmin()) {
-      return <Navigate to="/admin/dashboard" replace />;
-    }
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
@@ -114,6 +115,14 @@ function App() {
 
           {/* User dashboard */}
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+
+          {/* Profile page */}
+          <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+
+          {/* Role-based dashboards for club leaders */}
+          <Route path="/media-dashboard" element={<ProtectedRoute><MediaDashboard /></ProtectedRoute>} />
+          <Route path="/sports-dashboard" element={<ProtectedRoute><SportsDashboard /></ProtectedRoute>} />
+          <Route path="/events-dashboard" element={<ProtectedRoute><EventsDashboard /></ProtectedRoute>} />
 
           {/* 404 page */}
           <Route path="*" element={<NotFound />} />

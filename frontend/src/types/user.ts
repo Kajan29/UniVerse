@@ -1,3 +1,11 @@
+export interface ClubMembershipInfo {
+  clubType: string;
+  clubDisplayName: string;
+  position: string;
+  positionDisplayName: string;
+  isLeadership: boolean;
+}
+
 export interface User {
   id: number;
   email: string;
@@ -5,11 +13,12 @@ export interface User {
   firstName: string;
   lastName: string;
   userType: 'User' | 'Admin';
-  role: string; // NormalStudent, MediaClub, SportsClub, EventManagement, admin, superadmin
+  role: string; // NormalStudent, ClubMember, admin, superadmin
   isFirstLogin: boolean;
   department?: string;
   createdAt?: string;
   lastLoginAt?: string;
+  clubMemberships?: ClubMembershipInfo[];
 }
 
 export interface Student extends User {
@@ -42,6 +51,7 @@ export interface AuthResponse {
   lastName: string;
   isFirstLogin: boolean;
   role: string;
+  clubMemberships?: ClubMembershipInfo[];
 }
 
 export interface Club {
