@@ -13,6 +13,7 @@ import Attendance from './pages/Attendance';
 import Grades from './pages/Grades';
 import Library from './pages/Library';
 import Fees from './pages/Fees';
+import AdminDashboard from './pages/SportsCity/Dashboard/AdminDashboard';
 
 function App() {
   return (
@@ -29,6 +30,7 @@ function App() {
           <Route path="/grades" element={<Grades />} />
           <Route path="/library" element={<Library />} />
           <Route path="/fees" element={<Fees />} />
+          <Route path="/sports/admin" element={<AdminDashboard />} />
         </Routes>
       </Router>
     </AuthProvider>
