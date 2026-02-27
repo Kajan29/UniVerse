@@ -51,6 +51,7 @@ public class UserManagementService : IUserManagementService
             FirstName = dto.FirstName,
             LastName = dto.LastName,
             Role = dto.Role,
+            ClubPosition = dto.Role == UserRoles.NormalStudent ? ClubPositions.None : (string.IsNullOrEmpty(dto.ClubPosition) || dto.ClubPosition == "None" ? ClubPositions.Member : dto.ClubPosition),
             Department = dto.Department,
             PhoneNumber = dto.PhoneNumber,
             Address = dto.Address,
@@ -207,6 +208,7 @@ public class UserManagementService : IUserManagementService
             LastName = user.LastName,
             UserType = "User",
             Role = user.Role,
+            ClubPosition = user.ClubPosition,
             Department = user.Department,
             IsActive = user.IsActive,
             CreatedAt = user.CreatedAt

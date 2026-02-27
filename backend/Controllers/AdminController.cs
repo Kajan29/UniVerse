@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.Admin;
+using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories;
 using UniVerse.Api.Repositories.Auth;
@@ -65,10 +66,13 @@ public class AdminController : ControllerBase
         var totalAdmins = await _context.Admins.CountAsync();
         var superAdminCount = await _context.Admins.CountAsync(a => a.Role == "superadmin");
 
-        var normalStudents = await _context.Users.CountAsync(u => u.Role == UserRoles.NormalStudent);
-        var mediaClub = await _context.Users.CountAsync(u => u.Role == UserRoles.MediaClub);
-        var sportsClub = await _context.Users.CountAsync(u => u.Role == UserRoles.SportsClub);
-        var eventMgmt = await _context.Users.CountAsync(u => u.Role == UserRoles.EventManagement);
+        // Count users with no club memberships as normal students
+        var normalStudents = await _context.Users.CountAsync(u => !u.ClubMemberships.Any(m => m.IsActive));
+        
+        // Count club memberships (a user can be in multiple clubs)
+        var mediaClub = await _context.ClubMemberships.CountAsync(m => m.ClubType == Clubs.MediaClub && m.IsActive);
+        var sportsClub = await _context.ClubMemberships.CountAsync(m => m.ClubType == Clubs.SportsClub && m.IsActive);
+        var eventMgmt = await _context.ClubMemberships.CountAsync(m => m.ClubType == Clubs.EventManagement && m.IsActive);
 
         var today = DateTime.UtcNow.Date;
         var loginStats = await _loginLogRepo.GetLoginStatsAsync(today, DateTime.UtcNow);
@@ -131,11 +135,12 @@ public class AdminController : ControllerBase
     public async Task<IActionResult> GetAllUsers(
         [FromQuery] string? search,
         [FromQuery] string? role = null,
+        [FromQuery] string? clubType = null,
         [FromQuery] bool? isActive = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
-        var query = _context.Users.AsQueryable();
+        var query = _context.Users.Include(u => u.ClubMemberships).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -149,6 +154,10 @@ public class AdminController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(role))
             query = query.Where(u => u.Role == role);
+
+        // Filter by club membership
+        if (!string.IsNullOrWhiteSpace(clubType))
+            query = query.Where(u => u.ClubMemberships.Any(m => m.ClubType == clubType && m.IsActive));
 
         if (isActive.HasValue)
             query = query.Where(u => u.IsActive == isActive.Value);
@@ -167,6 +176,14 @@ public class AdminController : ControllerBase
                 LastName = u.LastName,
                 UserType = "User",
                 Role = u.Role,
+                ClubMemberships = u.ClubMemberships.Where(m => m.IsActive).Select(m => new ClubMembershipDto
+                {
+                    Id = m.Id,
+                    ClubType = m.ClubType,
+                    Position = m.Position,
+                    IsActive = m.IsActive,
+                    JoinedAt = m.JoinedAt
+                }).ToList(),
                 Department = u.Department,
                 StudentId = u.StudentId,
                 PhoneNumber = u.PhoneNumber,
@@ -213,6 +230,7 @@ public class AdminController : ControllerBase
                 phoneNumber = user.PhoneNumber,
                 address = user.Address,
                 role = user.Role,
+                clubPosition = user.ClubPosition,
                 department = user.Department,
                 isActive = user.IsActive,
                 isFirstLogin = user.IsFirstLogin,
@@ -337,13 +355,80 @@ public class AdminController : ControllerBase
             return NotFound(new { message = "User not found" });
 
         user.Role = dto.Role;
+        // Reset position if changing to normal student
+        if (dto.Role == UserRoles.NormalStudent)
+        {
+            user.ClubPosition = ClubPositions.None;
+        }
+        // Set default member position if changing to a club and position is None
+        else if (user.ClubPosition == ClubPositions.None)
+        {
+            user.ClubPosition = ClubPositions.Member;
+        }
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepo.UpdateAsync(user);
 
         return Ok(new
         {
             message = $"User role updated to '{dto.Role}' successfully",
-            user = new { id = user.Id, email = user.Email, role = user.Role }
+            user = new { id = user.Id, email = user.Email, role = user.Role, clubPosition = user.ClubPosition }
+        });
+    }
+
+    [HttpPut("users/{id}/club-position")]
+    public async Task<IActionResult> UpdateUserClubPosition(int id, [FromBody] UpdateUserClubPositionDto dto)
+    {
+        if (!ClubPositions.IsValidPosition(dto.ClubPosition))
+            return BadRequest(new { message = $"Invalid position. Must be one of: {string.Join(", ", ClubPositions.AllPositions)}" });
+
+        var user = await _userRepo.GetByIdAsync(id);
+        if (user == null)
+            return NotFound(new { message = "User not found" });
+
+        // Only allow position change for club members
+        if (user.Role == UserRoles.NormalStudent && dto.ClubPosition != ClubPositions.None)
+            return BadRequest(new { message = "Cannot assign club position to a normal student. Change their role to a club first." });
+
+        user.ClubPosition = dto.ClubPosition;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepo.UpdateAsync(user);
+
+        return Ok(new
+        {
+            message = $"User position updated to '{ClubPositions.GetDisplayName(dto.ClubPosition)}' successfully",
+            user = new { id = user.Id, email = user.Email, role = user.Role, clubPosition = user.ClubPosition }
+        });
+    }
+
+    [HttpPut("users/{id}/role-and-position")]
+    public async Task<IActionResult> UpdateUserRoleAndPosition(int id, [FromBody] UpdateUserRoleAndPositionDto dto)
+    {
+        if (!UserRoles.IsValidRole(dto.Role))
+            return BadRequest(new { message = $"Invalid role. Must be one of: {string.Join(", ", UserRoles.AllRoles)}" });
+
+        if (!ClubPositions.IsValidPosition(dto.ClubPosition))
+            return BadRequest(new { message = $"Invalid position. Must be one of: {string.Join(", ", ClubPositions.AllPositions)}" });
+
+        var user = await _userRepo.GetByIdAsync(id);
+        if (user == null)
+            return NotFound(new { message = "User not found" });
+
+        // Validate position for role
+        if (dto.Role == UserRoles.NormalStudent && dto.ClubPosition != ClubPositions.None)
+            return BadRequest(new { message = "Normal students cannot have a club position." });
+
+        if (dto.Role != UserRoles.NormalStudent && dto.ClubPosition == ClubPositions.None)
+            dto.ClubPosition = ClubPositions.Member; // Default to member for club roles
+
+        user.Role = dto.Role;
+        user.ClubPosition = dto.ClubPosition;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepo.UpdateAsync(user);
+
+        return Ok(new
+        {
+            message = $"User updated to '{dto.Role}' - '{ClubPositions.GetDisplayName(dto.ClubPosition)}' successfully",
+            user = new { id = user.Id, email = user.Email, role = user.Role, clubPosition = user.ClubPosition }
         });
     }
 
@@ -746,6 +831,337 @@ public class AdminController : ControllerBase
     {
         var logs = await _activityLogRepo.GetRecentAsync(count);
         return Ok(logs);
+    }
+
+    // ============ CLUB MEMBERSHIP MANAGEMENT ============
+
+    /// <summary>
+    /// Get user with all their club memberships
+    /// </summary>
+    [HttpGet("users/{userId}/memberships")]
+    public async Task<IActionResult> GetUserMemberships(int userId)
+    {
+        var user = await _context.Users
+            .Include(u => u.ClubMemberships)
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user == null)
+            return NotFound(new { message = "User not found" });
+
+        return Ok(new UserWithMembershipsDto
+        {
+            Id = user.Id,
+            Email = user.Email,
+            Username = user.Username,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            Department = user.Department,
+            StudentId = user.StudentId,
+            PhoneNumber = user.PhoneNumber,
+            IsActive = user.IsActive,
+            AccountLocked = user.AccountLocked,
+            LastLoginAt = user.LastLoginAt,
+            CreatedAt = user.CreatedAt,
+            ClubMemberships = user.ClubMemberships
+                .Where(m => m.IsActive)
+                .Select(m => new ClubMembershipDto
+                {
+                    Id = m.Id,
+                    UserId = m.UserId,
+                    ClubType = m.ClubType,
+                    ClubDisplayName = Models.Clubs.GetDisplayName(m.ClubType),
+                    Position = m.Position,
+                    PositionDisplayName = Models.ClubPositions.GetDisplayName(m.Position),
+                    JoinedAt = m.JoinedAt,
+                    PositionUpdatedAt = m.PositionUpdatedAt,
+                    IsActive = m.IsActive
+                }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Add user to a club
+    /// </summary>
+    [HttpPost("users/{userId}/memberships")]
+    public async Task<IActionResult> AddUserToClub(int userId, [FromBody] AddClubMembershipDto dto)
+    {
+        if (!Models.Clubs.IsValidClub(dto.ClubType))
+            return BadRequest(new { message = $"Invalid club type. Must be one of: {string.Join(", ", Models.Clubs.AllClubs)}" });
+
+        if (!Models.ClubPositions.IsValidPosition(dto.Position))
+            return BadRequest(new { message = $"Invalid position. Must be one of: {string.Join(", ", Models.ClubPositions.AllPositions)}" });
+
+        var user = await _context.Users
+            .Include(u => u.ClubMemberships)
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user == null)
+            return NotFound(new { message = "User not found" });
+
+        // Check if user already has membership in this club
+        var existingMembership = user.ClubMemberships.FirstOrDefault(m => m.ClubType == dto.ClubType && m.IsActive);
+        if (existingMembership != null)
+            return BadRequest(new { message = $"User is already a member of {Models.Clubs.GetDisplayName(dto.ClubType)}" });
+
+        // If position is leadership, check if user has leadership in another club
+        if (Models.ClubPositions.IsLeadershipPosition(dto.Position))
+        {
+            var hasLeadershipElsewhere = user.ClubMemberships
+                .Any(m => m.IsActive && m.ClubType != dto.ClubType && Models.ClubPositions.IsLeadershipPosition(m.Position));
+            
+            if (hasLeadershipElsewhere)
+                return BadRequest(new { message = "User already has a leadership position in another club. They can only be added as a Member." });
+
+            // Check if this position is already taken in this club
+            var positionTaken = await _context.ClubMemberships
+                .AnyAsync(m => m.ClubType == dto.ClubType && m.Position == dto.Position && m.IsActive);
+            
+            if (positionTaken)
+                return BadRequest(new { message = $"The {Models.ClubPositions.GetDisplayName(dto.Position)} position in {Models.Clubs.GetDisplayName(dto.ClubType)} is already taken." });
+        }
+
+        var membership = new Models.ClubMembership
+        {
+            UserId = userId,
+            ClubType = dto.ClubType,
+            Position = dto.Position,
+            JoinedAt = DateTime.UtcNow,
+            IsActive = true
+        };
+
+        _context.ClubMemberships.Add(membership);
+        
+        // Update user role if they're becoming a club member
+        if (user.Role == UserRoles.NormalStudent)
+        {
+            user.Role = UserRoles.ClubMember;
+        }
+        
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = $"User added to {Models.Clubs.GetDisplayName(dto.ClubType)} as {Models.ClubPositions.GetDisplayName(dto.Position)}",
+            membership = new ClubMembershipDto
+            {
+                Id = membership.Id,
+                UserId = membership.UserId,
+                ClubType = membership.ClubType,
+                ClubDisplayName = Models.Clubs.GetDisplayName(membership.ClubType),
+                Position = membership.Position,
+                PositionDisplayName = Models.ClubPositions.GetDisplayName(membership.Position),
+                JoinedAt = membership.JoinedAt,
+                IsActive = membership.IsActive
+            }
+        });
+    }
+
+    /// <summary>
+    /// Update a user's position in a club
+    /// </summary>
+    [HttpPut("memberships/{membershipId}")]
+    public async Task<IActionResult> UpdateMembershipPosition(int membershipId, [FromBody] UpdateClubMembershipDto dto)
+    {
+        if (!Models.ClubPositions.IsValidPosition(dto.Position))
+            return BadRequest(new { message = $"Invalid position. Must be one of: {string.Join(", ", Models.ClubPositions.AllPositions)}" });
+
+        var membership = await _context.ClubMemberships
+            .Include(m => m.User)
+            .ThenInclude(u => u!.ClubMemberships)
+            .FirstOrDefaultAsync(m => m.Id == membershipId);
+
+        if (membership == null)
+            return NotFound(new { message = "Membership not found" });
+
+        // If changing to a leadership position
+        if (Models.ClubPositions.IsLeadershipPosition(dto.Position))
+        {
+            // Check if user has leadership in another club
+            var hasLeadershipElsewhere = membership.User!.ClubMemberships
+                .Any(m => m.IsActive && m.Id != membershipId && Models.ClubPositions.IsLeadershipPosition(m.Position));
+            
+            if (hasLeadershipElsewhere)
+                return BadRequest(new { message = "User already has a leadership position in another club. They can only be a Member in this club." });
+
+            // Check if this position is already taken in this club
+            var positionTaken = await _context.ClubMemberships
+                .AnyAsync(m => m.Id != membershipId && m.ClubType == membership.ClubType && m.Position == dto.Position && m.IsActive);
+            
+            if (positionTaken)
+                return BadRequest(new { message = $"The {Models.ClubPositions.GetDisplayName(dto.Position)} position in {Models.Clubs.GetDisplayName(membership.ClubType)} is already taken." });
+        }
+
+        membership.Position = dto.Position;
+        membership.PositionUpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = $"Position updated to {Models.ClubPositions.GetDisplayName(dto.Position)}",
+            membership = new ClubMembershipDto
+            {
+                Id = membership.Id,
+                UserId = membership.UserId,
+                ClubType = membership.ClubType,
+                ClubDisplayName = Models.Clubs.GetDisplayName(membership.ClubType),
+                Position = membership.Position,
+                PositionDisplayName = Models.ClubPositions.GetDisplayName(membership.Position),
+                JoinedAt = membership.JoinedAt,
+                PositionUpdatedAt = membership.PositionUpdatedAt,
+                IsActive = membership.IsActive
+            }
+        });
+    }
+
+    /// <summary>
+    /// Remove a user from a club
+    /// </summary>
+    [HttpDelete("memberships/{membershipId}")]
+    public async Task<IActionResult> RemoveMembership(int membershipId)
+    {
+        var membership = await _context.ClubMemberships
+            .Include(m => m.User)
+            .ThenInclude(u => u!.ClubMemberships)
+            .FirstOrDefaultAsync(m => m.Id == membershipId);
+
+        if (membership == null)
+            return NotFound(new { message = "Membership not found" });
+
+        _context.ClubMemberships.Remove(membership);
+
+        // If user has no more active memberships, change their role back to NormalStudent
+        var remainingMemberships = membership.User!.ClubMemberships.Count(m => m.IsActive && m.Id != membershipId);
+        if (remainingMemberships == 0)
+        {
+            membership.User.Role = UserRoles.NormalStudent;
+        }
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = $"User removed from {Models.Clubs.GetDisplayName(membership.ClubType)}" });
+    }
+
+    /// <summary>
+    /// Set all memberships for a user (replaces existing)
+    /// </summary>
+    [HttpPut("users/{userId}/memberships")]
+    public async Task<IActionResult> SetUserMemberships(int userId, [FromBody] SetUserMembershipsDto dto)
+    {
+        var user = await _context.Users
+            .Include(u => u.ClubMemberships)
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user == null)
+            return NotFound(new { message = "User not found" });
+
+        // Validate all club types and positions
+        foreach (var m in dto.Memberships)
+        {
+            if (!Models.Clubs.IsValidClub(m.ClubType))
+                return BadRequest(new { message = $"Invalid club type: {m.ClubType}" });
+            if (!Models.ClubPositions.IsValidPosition(m.Position))
+                return BadRequest(new { message = $"Invalid position: {m.Position}" });
+        }
+
+        // Check for duplicate clubs in request
+        var clubTypes = dto.Memberships.Select(m => m.ClubType).ToList();
+        if (clubTypes.Count != clubTypes.Distinct().Count())
+            return BadRequest(new { message = "Cannot have multiple memberships in the same club" });
+
+        // Check that only one leadership position across all clubs
+        var leadershipCount = dto.Memberships.Count(m => Models.ClubPositions.IsLeadershipPosition(m.Position));
+        if (leadershipCount > 1)
+            return BadRequest(new { message = "A user can only have one leadership position across all clubs" });
+
+        // Check if leadership positions are already taken by others
+        foreach (var m in dto.Memberships.Where(m => Models.ClubPositions.IsLeadershipPosition(m.Position)))
+        {
+            var positionTaken = await _context.ClubMemberships
+                .AnyAsync(cm => cm.UserId != userId && cm.ClubType == m.ClubType && cm.Position == m.Position && cm.IsActive);
+            
+            if (positionTaken)
+                return BadRequest(new { message = $"The {Models.ClubPositions.GetDisplayName(m.Position)} position in {Models.Clubs.GetDisplayName(m.ClubType)} is already taken by another user." });
+        }
+
+        // Remove existing memberships
+        _context.ClubMemberships.RemoveRange(user.ClubMemberships);
+
+        // Add new memberships
+        foreach (var m in dto.Memberships)
+        {
+            _context.ClubMemberships.Add(new Models.ClubMembership
+            {
+                UserId = userId,
+                ClubType = m.ClubType,
+                Position = m.Position,
+                JoinedAt = DateTime.UtcNow,
+                IsActive = true
+            });
+        }
+
+        // Update user role
+        user.Role = dto.Memberships.Count > 0 ? UserRoles.ClubMember : UserRoles.NormalStudent;
+
+        await _context.SaveChangesAsync();
+
+        // Reload memberships
+        await _context.Entry(user).Collection(u => u.ClubMemberships).LoadAsync();
+
+        return Ok(new
+        {
+            message = "User memberships updated successfully",
+            memberships = user.ClubMemberships.Select(m => new ClubMembershipDto
+            {
+                Id = m.Id,
+                UserId = m.UserId,
+                ClubType = m.ClubType,
+                ClubDisplayName = Models.Clubs.GetDisplayName(m.ClubType),
+                Position = m.Position,
+                PositionDisplayName = Models.ClubPositions.GetDisplayName(m.Position),
+                JoinedAt = m.JoinedAt,
+                IsActive = m.IsActive
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get all members of a specific club
+    /// </summary>
+    [HttpGet("clubs/{clubType}/members")]
+    public async Task<IActionResult> GetClubMembers(string clubType)
+    {
+        if (!Models.Clubs.IsValidClub(clubType))
+            return BadRequest(new { message = $"Invalid club type. Must be one of: {string.Join(", ", Models.Clubs.AllClubs)}" });
+
+        var members = await _context.ClubMemberships
+            .Include(m => m.User)
+            .Where(m => m.ClubType == clubType && m.IsActive)
+            .OrderByDescending(m => m.Position == "President" ? 5 :
+                                    m.Position == "VicePresident" ? 4 :
+                                    m.Position == "Secretary" ? 3 :
+                                    m.Position == "Treasurer" ? 2 : 1)
+            .Select(m => new
+            {
+                membershipId = m.Id,
+                userId = m.UserId,
+                firstName = m.User!.FirstName,
+                lastName = m.User.LastName,
+                email = m.User.Email,
+                studentId = m.User.StudentId,
+                department = m.User.Department,
+                position = m.Position,
+                positionDisplayName = Models.ClubPositions.GetDisplayName(m.Position),
+                joinedAt = m.JoinedAt
+            })
+            .ToListAsync();
+
+        return Ok(new
+        {
+            clubType,
+            clubDisplayName = Models.Clubs.GetDisplayName(clubType),
+            memberCount = members.Count,
+            members
+        });
     }
 
     // ============ HELPERS ============

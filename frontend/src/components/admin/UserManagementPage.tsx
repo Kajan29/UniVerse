@@ -1,9 +1,9 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   UserPlus, Search, Eye, Trash2,
   ChevronLeft, ChevronRight, X, CheckCircle2, XCircle, Clock,
   GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
-  Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen
+  Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen, Crown, Award, Shield
 } from "lucide-react";
 import { cn } from "../../utils/cn";
 import { useToast } from "../../hooks";
@@ -20,6 +20,7 @@ interface UserData {
   lastName: string;
   userType: string;
   role: string;
+  clubPosition: string;
   department?: string;
   studentId?: string;
   phoneNumber?: string;
@@ -37,6 +38,25 @@ const USER_ROLES = [
   { value: "SportsClub", label: "Sports Club", icon: Briefcase, color: "bg-green-500/10 text-green-600" },
   { value: "EventManagement", label: "Event Management", icon: Users, color: "bg-orange-500/10 text-orange-600" },
 ];
+
+// Club positions
+const CLUB_POSITIONS = [
+  { value: "None", label: "None", icon: Users },
+  { value: "Member", label: "Member", icon: Users },
+  { value: "Treasurer", label: "Treasurer", icon: Award },
+  { value: "Secretary", label: "Secretary", icon: FileText },
+  { value: "VicePresident", label: "Vice President", icon: Shield },
+  { value: "President", label: "President", icon: Crown },
+];
+
+const positionConfig: Record<string, { icon: React.ElementType; className: string; label: string }> = {
+  None: { icon: Users, className: "bg-gray-500/10 text-gray-500 border border-gray-500/20", label: "None" },
+  Member: { icon: Users, className: "bg-slate-500/10 text-slate-500 border border-slate-500/20", label: "Member" },
+  Treasurer: { icon: Award, className: "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20", label: "Treasurer" },
+  Secretary: { icon: FileText, className: "bg-cyan-500/10 text-cyan-500 border border-cyan-500/20", label: "Secretary" },
+  VicePresident: { icon: Shield, className: "bg-indigo-500/10 text-indigo-500 border border-indigo-500/20", label: "Vice President" },
+  President: { icon: Crown, className: "bg-amber-500/10 text-amber-500 border border-amber-500/20", label: "President" },
+};
 
 // User roles for filters - matching backend
 const ROLES = ["All", "NormalStudent", "MediaClub", "SportsClub", "EventManagement"];
@@ -67,6 +87,7 @@ interface CreateUserForm {
   firstName: string;
   lastName: string;
   role: string;
+  clubPosition: string;
   department: string;
   phoneNumber: string;
   address: string;
@@ -114,6 +135,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
     firstName: "",
     lastName: "",
     role: "NormalStudent",
+    clubPosition: "None",
     department: "",
     phoneNumber: "",
     address: "",
@@ -326,6 +348,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
       firstName: "",
       lastName: "",
       role: "NormalStudent",
+      clubPosition: "None",
       department: "",
       phoneNumber: "",
       address: "",
@@ -455,7 +478,14 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                 <label className="text-sm font-medium text-foreground block mb-1.5">Role *</label>
                 <select
                   value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  onChange={(e) => {
+                    const newRole = e.target.value;
+                    setForm({ 
+                      ...form, 
+                      role: newRole,
+                      clubPosition: newRole === "NormalStudent" ? "None" : (form.clubPosition === "None" ? "Member" : form.clubPosition)
+                    });
+                  }}
                   className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all"
                 >
                   {USER_ROLES.map((role) => (
@@ -463,6 +493,35 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                   ))}
                 </select>
               </div>
+              {form.role !== "NormalStudent" && (
+                <div>
+                  <label className="text-sm font-medium text-foreground block mb-1.5">Club Position *</label>
+                  <select
+                    value={form.clubPosition}
+                    onChange={(e) => setForm({ ...form, clubPosition: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all"
+                  >
+                    {CLUB_POSITIONS.filter(p => p.value !== "None").map((pos) => (
+                      <option key={pos.value} value={pos.value}>{pos.label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {form.role === "NormalStudent" && (
+                <div>
+                  <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
+                  <input
+                    type="text"
+                    placeholder="Computer Science"
+                    value={form.department}
+                    onChange={(e) => setForm({ ...form, department: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                  />
+                </div>
+              )}
+            </div>
+
+            {form.role !== "NormalStudent" && (
               <div>
                 <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
                 <input
@@ -473,7 +532,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                   className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
                 />
               </div>
-            </div>
+            )}
 
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -788,6 +847,259 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
             )}
           </div>
         )}
+      </div>
+    </div>
+  );
+};
+
+// =====================================
+// USER DETAIL MODAL WITH ROLE/POSITION EDITING
+// =====================================
+interface UserDetailModalProps {
+  user: UserData;
+  onClose: () => void;
+  onStatusToggle: (userId: number, isActive: boolean) => void;
+  onUnlock: (userId: number) => void;
+  onDelete: (userId: number) => void;
+  onRolePositionUpdate: () => void;
+  getUserStatus: (user: UserData) => string;
+  getInitials: (user: UserData) => string;
+  formatDate: (dateStr?: string) => string;
+}
+
+const UserDetailModal = ({
+  user,
+  onClose,
+  onStatusToggle,
+  onUnlock,
+  onDelete,
+  onRolePositionUpdate,
+  getUserStatus,
+  getInitials,
+  formatDate,
+}: UserDetailModalProps) => {
+  const { toast } = useToast();
+  const [isEditing, setIsEditing] = useState(false);
+  const [editRole, setEditRole] = useState(user.role);
+  const [editPosition, setEditPosition] = useState(user.clubPosition || "None");
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const isClubRole = editRole !== "NormalStudent";
+  const userStatus = getUserStatus(user);
+  const posCfg = positionConfig[user.clubPosition] || positionConfig.None;
+
+  // Handle role/position save
+  const handleSaveRolePosition = async () => {
+    setIsUpdating(true);
+    try {
+      const response = await fetch(`${API_BASE}/users/${user.id}/role-and-position`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+        body: JSON.stringify({
+          role: editRole,
+          clubPosition: editRole === "NormalStudent" ? "None" : editPosition,
+        }),
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Success",
+          description: "User role and position updated successfully",
+          type: "success",
+        });
+        setIsEditing(false);
+        onRolePositionUpdate();
+      } else {
+        const data = await response.json();
+        toast({
+          title: "Error",
+          description: data.message || "Failed to update role/position",
+          type: "error",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error",
+      });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-card">
+          <h2 className="font-bold text-foreground">User Details</h2>
+          <button onClick={onClose} className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="p-5">
+          {/* User Avatar and Name */}
+          <div className="flex items-center gap-4 mb-5">
+            <div className="w-14 h-14 rounded-2xl gradient-primary flex items-center justify-center text-white text-lg font-bold">
+              {getInitials(user)}
+            </div>
+            <div>
+              <p className="font-bold text-foreground text-lg">{user.firstName} {user.lastName}</p>
+              <p className="text-sm text-muted-foreground">{user.email}</p>
+            </div>
+          </div>
+
+          {/* Role & Position Section */}
+          <div className="mb-5 p-4 bg-muted/30 rounded-xl border border-border">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Users size={14} />
+                Role & Position
+              </h3>
+              {!isEditing ? (
+                <button
+                  onClick={() => setIsEditing(true)}
+                  className="text-xs text-primary hover:underline font-medium"
+                >
+                  Edit
+                </button>
+              ) : (
+                <button
+                  onClick={() => { setIsEditing(false); setEditRole(user.role); setEditPosition(user.clubPosition || "None"); }}
+                  className="text-xs text-muted-foreground hover:underline font-medium"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+
+            {!isEditing ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Club/Role</span>
+                  <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border", roleConfig[user.role]?.className || "")}>
+                    {user.role}
+                  </span>
+                </div>
+                {user.role !== "NormalStudent" && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Position</span>
+                    <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg", posCfg.className)}>
+                      {React.createElement(posCfg.icon, { size: 11 })}
+                      {posCfg.label}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground block mb-1.5">Club/Role</label>
+                  <select
+                    value={editRole}
+                    onChange={(e) => {
+                      const newRole = e.target.value;
+                      setEditRole(newRole);
+                      if (newRole === "NormalStudent") {
+                        setEditPosition("None");
+                      } else if (editPosition === "None") {
+                        setEditPosition("Member");
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-primary transition-all"
+                  >
+                    {USER_ROLES.map((role) => (
+                      <option key={role.value} value={role.value}>{role.label}</option>
+                    ))}
+                  </select>
+                </div>
+                {isClubRole && (
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground block mb-1.5">Position</label>
+                    <select
+                      value={editPosition}
+                      onChange={(e) => setEditPosition(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-primary transition-all"
+                    >
+                      {CLUB_POSITIONS.filter(p => p.value !== "None").map((pos) => (
+                        <option key={pos.value} value={pos.value}>{pos.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <button
+                  onClick={handleSaveRolePosition}
+                  disabled={isUpdating}
+                  className="w-full px-3 py-2 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isUpdating ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Check size={14} />
+                      Save Changes
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Other User Details */}
+          <div className="space-y-3">
+            {[
+              { label: "Username", value: user.username },
+              { label: "Department", value: user.department || "N/A" },
+              { label: "Student ID", value: user.studentId || "N/A" },
+              { label: "Phone", value: user.phoneNumber || "N/A" },
+              { label: "Status", value: userStatus },
+              { label: "Last Login", value: formatDate(user.lastLoginAt) },
+              { label: "Joined", value: formatDate(user.createdAt) },
+              { label: "User ID", value: `#${user.id}` },
+            ].map(({ label, value }) => (
+              <div key={label} className="flex items-center justify-between py-2 border-b border-border last:border-0">
+                <span className="text-sm text-muted-foreground">{label}</span>
+                <span className="text-sm font-semibold text-foreground">{value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex gap-2 p-5 pt-0">
+          {user.accountLocked ? (
+            <button
+              onClick={() => onUnlock(user.id)}
+              className="flex-1 px-3 py-2 rounded-xl bg-yellow-500/10 text-yellow-600 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-yellow-500 hover:text-white transition-all"
+            >
+              <LockOpen size={13} /> Unlock
+            </button>
+          ) : (
+            <button
+              onClick={() => onStatusToggle(user.id, user.isActive)}
+              className={cn(
+                "flex-1 px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-1.5 transition-all",
+                user.isActive
+                  ? "bg-orange-500/10 text-orange-500 hover:bg-orange-500 hover:text-white"
+                  : "bg-green-500/10 text-green-500 hover:bg-green-500 hover:text-white"
+              )}
+            >
+              {user.isActive ? <><Lock size={13} /> Deactivate</> : <><CheckCircle2 size={13} /> Activate</>}
+            </button>
+          )}
+          <button
+            onClick={() => onDelete(user.id)}
+            className="flex-1 px-3 py-2 rounded-xl bg-red-500/10 text-red-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-red-500 hover:text-white transition-all"
+          >
+            <Trash2 size={13} /> Delete
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -1153,7 +1465,7 @@ export const UserManagementPage = () => {
           <table className="w-full">
             <thead>
               <tr className="bg-muted/30">
-                {["#", "User", "Role", "Status", "Joined", "Actions"].map(h => (
+                {["#", "User", "Role / Position", "Status", "Joined", "Actions"].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider first:pl-5">{h}</th>
                 ))}
               </tr>
@@ -1185,9 +1497,12 @@ export const UserManagementPage = () => {
                   const userStatus = getUserStatus(user);
                   const statusCfg = statusConfig[userStatus] || statusConfig.Active;
                   const StatusIcon = statusCfg.icon;
-                  const roleCfg = roleConfig[user.role] || roleConfig.Student;
+                  const roleCfg = roleConfig[user.role] || roleConfig.NormalStudent;
                   const RoleIcon = roleCfg.icon;
+                  const posCfg = positionConfig[user.clubPosition] || positionConfig.None;
+                  const PosIcon = posCfg.icon;
                   const isActionLoading = actionLoading === user.id;
+                  const isClubMember = user.role !== "NormalStudent";
                   return (
                     <tr key={user.id} className="hover:bg-muted/20 transition-colors">
                       <td className="pl-5 pr-2 py-3.5 text-xs text-muted-foreground font-mono">
@@ -1205,9 +1520,16 @@ export const UserManagementPage = () => {
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
-                        <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border", roleCfg.className)}>
-                          <RoleIcon size={11} />{user.role}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border w-fit", roleCfg.className)}>
+                            <RoleIcon size={11} />{user.role}
+                          </span>
+                          {isClubMember && user.clubPosition && user.clubPosition !== "None" && (
+                            <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg w-fit", posCfg.className)}>
+                              <PosIcon size={11} />{posCfg.label}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3.5">
                         <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg", statusCfg.className)}>
@@ -1304,73 +1626,28 @@ export const UserManagementPage = () => {
 
       {/* User Detail Modal */}
       {selectedUser && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl shadow-lg border border-border w-full max-w-md">
-            <div className="flex items-center justify-between p-5 border-b border-border">
-              <h2 className="font-bold text-foreground">User Details</h2>
-              <button onClick={() => setSelectedUser(null)} className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground">
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-5">
-              <div className="flex items-center gap-4 mb-5">
-                <div className="w-14 h-14 rounded-2xl gradient-primary flex items-center justify-center text-white text-lg font-bold">
-                  {getInitials(selectedUser)}
-                </div>
-                <div>
-                  <p className="font-bold text-foreground text-lg">{selectedUser.firstName} {selectedUser.lastName}</p>
-                  <p className="text-sm text-muted-foreground">{selectedUser.email}</p>
-                </div>
-              </div>
-              <div className="space-y-3">
-                {[
-                  { label: "Username", value: selectedUser.username },
-                  { label: "Role", value: selectedUser.role },
-                  { label: "Department", value: selectedUser.department || "N/A" },
-                  { label: "Student ID", value: selectedUser.studentId || "N/A" },
-                  { label: "Phone", value: selectedUser.phoneNumber || "N/A" },
-                  { label: "Status", value: getUserStatus(selectedUser) },
-                  { label: "Last Login", value: formatDate(selectedUser.lastLoginAt) },
-                  { label: "Joined", value: formatDate(selectedUser.createdAt) },
-                  { label: "User ID", value: `#${selectedUser.id}` },
-                ].map(({ label, value }) => (
-                  <div key={label} className="flex items-center justify-between py-2 border-b border-border last:border-0">
-                    <span className="text-sm text-muted-foreground">{label}</span>
-                    <span className="text-sm font-semibold text-foreground">{value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="flex gap-2 p-5 pt-0">
-              {selectedUser.accountLocked ? (
-                <button
-                  onClick={() => { handleUnlockUser(selectedUser.id); setSelectedUser(null); }}
-                  className="flex-1 px-3 py-2 rounded-xl bg-yellow-500/10 text-yellow-600 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-yellow-500 hover:text-white transition-all"
-                >
-                  <LockOpen size={13} /> Unlock
-                </button>
-              ) : (
-                <button
-                  onClick={() => { handleToggleStatus(selectedUser.id, selectedUser.isActive); setSelectedUser(null); }}
-                  className={cn(
-                    "flex-1 px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-1.5 transition-all",
-                    selectedUser.isActive
-                      ? "bg-orange-500/10 text-orange-500 hover:bg-orange-500 hover:text-white"
-                      : "bg-green-500/10 text-green-500 hover:bg-green-500 hover:text-white"
-                  )}
-                >
-                  {selectedUser.isActive ? <><Lock size={13} /> Deactivate</> : <><CheckCircle2 size={13} /> Activate</>}
-                </button>
-              )}
-              <button
-                onClick={() => handleDeleteUser(selectedUser.id)}
-                className="flex-1 px-3 py-2 rounded-xl bg-red-500/10 text-red-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-red-500 hover:text-white transition-all"
-              >
-                <Trash2 size={13} /> Delete
-              </button>
-            </div>
-          </div>
-        </div>
+        <UserDetailModal 
+          user={selectedUser}
+          onClose={() => setSelectedUser(null)}
+          onStatusToggle={(userId, isActive) => {
+            handleToggleStatus(userId, isActive);
+            setSelectedUser(null);
+          }}
+          onUnlock={(userId) => {
+            handleUnlockUser(userId);
+            setSelectedUser(null);
+          }}
+          onDelete={(userId) => {
+            handleDeleteUser(userId);
+          }}
+          onRolePositionUpdate={() => {
+            fetchUsers();
+            setSelectedUser(null);
+          }}
+          getUserStatus={getUserStatus}
+          getInitials={getInitials}
+          formatDate={formatDate}
+        />
       )}
     </div>
   );

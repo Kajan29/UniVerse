@@ -16,6 +16,7 @@ public class AppDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<EmailOTP> EmailOTPs { get; set; }
     public DbSet<LoginLog> LoginLogs { get; set; }
+    public DbSet<ClubMembership> ClubMemberships { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -39,6 +40,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.PhoneNumber).HasMaxLength(20);
             entity.Property(e => e.Address).HasMaxLength(500);
             entity.Property(e => e.Role).HasMaxLength(30).HasDefaultValue("NormalStudent");
+            entity.Property(e => e.ClubPosition).HasMaxLength(50).HasDefaultValue("None");
             entity.Property(e => e.Department).HasMaxLength(100);
             entity.Property(e => e.Gender).HasMaxLength(20);
             entity.Property(e => e.StudentId).HasMaxLength(50);
@@ -107,6 +109,23 @@ public class AppDbContext : DbContext
             entity.Property(e => e.EntityType).IsRequired().HasMaxLength(50);
             entity.Property(e => e.PerformedByUserType).HasMaxLength(20);
             entity.Property(e => e.Details).HasMaxLength(2000);
+        });
+
+        // ClubMembership configuration
+        modelBuilder.Entity<ClubMembership>(entity =>
+        {
+            entity.ToTable("ClubMemberships");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.UserId, e.ClubType }).IsUnique(); // One membership per club per user
+            entity.Property(e => e.ClubType).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Position).IsRequired().HasMaxLength(30).HasDefaultValue("Member");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            
+            // Relationship with User
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.ClubMemberships)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

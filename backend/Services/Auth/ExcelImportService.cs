@@ -142,6 +142,10 @@ public class ExcelImportService : IExcelImportService
                     : $"STU{DateTime.UtcNow:yyyyMMdd}{new Random().Next(1000, 9999)}";
 
                 // Create student user
+                var role = !string.IsNullOrWhiteSpace(student.Role) && UserRoles.IsValidRole(student.Role) 
+                    ? student.Role 
+                    : UserRoles.NormalStudent;
+                    
                 var user = new User
                 {
                     StudentId = studentId,
@@ -152,9 +156,8 @@ public class ExcelImportService : IExcelImportService
                     LastName = student.LastName,
                     PhoneNumber = student.PhoneNumber,
                     Department = student.Department,
-                    Role = !string.IsNullOrWhiteSpace(student.Role) && UserRoles.IsValidRole(student.Role) 
-                        ? student.Role 
-                        : UserRoles.NormalStudent,
+                    Role = role,
+                    ClubPosition = role == UserRoles.NormalStudent ? ClubPositions.None : ClubPositions.Member,
                     EmailVerified = true, // Auto-verified for admin-created accounts
                     EmailVerifiedAt = DateTime.UtcNow,
                     ApprovalStatus = "approved",

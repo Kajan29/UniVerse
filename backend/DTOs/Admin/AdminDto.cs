@@ -17,12 +17,57 @@ public class AdminCreateUserDto
     [Required]
     public string LastName { get; set; } = string.Empty;
 
-    [Required]
-    public string Role { get; set; } = string.Empty; // NormalStudent, MediaClub, SportsClub, EventManagement
+    /// <summary>
+    /// User type: NormalStudent or ClubMember
+    /// </summary>
+    public string Role { get; set; } = "NormalStudent";
+
+    /// <summary>
+    /// Initial club memberships (optional)
+    /// </summary>
+    public List<ClubMembershipDto>? ClubMemberships { get; set; }
 
     public string? Department { get; set; }
     public string? PhoneNumber { get; set; }
     public string? Address { get; set; }
+}
+
+/// <summary>
+/// DTO for club membership
+/// </summary>
+public class ClubMembershipDto
+{
+    public int? Id { get; set; }
+    
+    [Required]
+    public string ClubType { get; set; } = string.Empty; // MediaClub, SportsClub, EventManagement
+    
+    [Required]
+    public string Position { get; set; } = "Member"; // Member, Treasurer, Secretary, VicePresident, President
+    
+    public bool IsActive { get; set; } = true;
+    public DateTime? JoinedAt { get; set; }
+}
+
+/// <summary>
+/// DTO for adding/updating a single club membership
+/// </summary>
+public class AddClubMembershipDto
+{
+    [Required]
+    public string ClubType { get; set; } = string.Empty;
+    
+    [Required]
+    public string Position { get; set; } = "Member";
+}
+
+/// <summary>
+/// DTO for updating club membership position
+/// </summary>
+public class UpdateClubMembershipDto
+{
+    [Required]
+    public string Position { get; set; } = string.Empty;
 }
 
 public class UserListDto
@@ -34,6 +79,7 @@ public class UserListDto
     public string LastName { get; set; } = string.Empty;
     public string UserType { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
+    public List<ClubMembershipDto> ClubMemberships { get; set; } = new();
     public string? Department { get; set; }
     public string? StudentId { get; set; }
     public string? PhoneNumber { get; set; }
@@ -74,7 +120,7 @@ public class UpdateUserStatusDto
 public class UpdateUserRoleDto
 {
     [Required]
-    public string Role { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty; // NormalStudent or ClubMember
 }
 
 public class ResetUserPasswordDto
