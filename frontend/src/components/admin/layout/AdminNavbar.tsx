@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Bell, Search, Sun, Moon, ChevronDown, User, Settings, LogOut } from "lucide-react";
-import { cn } from "../../utils/cn";
-import { mockNotifications } from "../../data/adminMockData";
-import { useAuth } from "../../context/AuthContext";
+import { cn } from "../../../utils/cn";
+import { mockNotifications } from "../../../data/adminMockData";
+import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 
 interface NavbarProps {

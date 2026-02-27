@@ -12,8 +12,8 @@ import {
   ChevronRight,
   GraduationCap,
 } from "lucide-react";
-import { cn } from "../../utils/cn";
-import { useAuth } from "../../context/AuthContext";
+import { cn } from "../../../utils/cn";
+import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 
 interface SidebarProps {

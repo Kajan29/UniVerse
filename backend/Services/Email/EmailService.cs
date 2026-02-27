@@ -226,13 +226,137 @@ public class EmailService : IEmailService
     public async Task SendPasswordChangedNotificationAsync(string email, string firstName)
     {
         var body = $@"
-        <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
-            <h2 style='color:#4a90d9;'>UniVerse – Password Changed</h2>
-            <p>Hello, {firstName}!</p>
-            <p>This is to confirm that your password has been changed successfully.</p>
-            <p>If you did not make this change, please contact your administrator immediately.</p>
-            <p style='color:#888;font-size:12px;'>Time: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC</p>
-        </div>";
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+</head>
+<body style='margin:0;padding:0;background-color:#f4f7fa;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,sans-serif;'>
+    <table cellpadding='0' cellspacing='0' border='0' width='100%' style='min-width:320px;background-color:#f4f7fa;'>
+        <tr>
+            <td align='center' style='padding:40px 20px;'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%' style='max-width:500px;background-color:#ffffff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);overflow:hidden;'>
+                    <!-- Header -->
+                    <tr>
+                        <td style='background:linear-gradient(135deg,#22c55e 0%,#16a34a 100%);padding:32px 40px;text-align:center;'>
+                            <div style='width:64px;height:64px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;'>
+                                <span style='font-size:32px;'>✓</span>
+                            </div>
+                            <h1 style='color:#ffffff;margin:0;font-size:24px;font-weight:700;'>Password Changed</h1>
+                        </td>
+                    </tr>
+                    <!-- Content -->
+                    <tr>
+                        <td style='padding:40px;'>
+                            <p style='color:#1f2937;font-size:16px;margin:0 0 20px;'>Hello <strong>{firstName}</strong>,</p>
+                            <p style='color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                                Your password has been changed successfully. You can now use your new password to log in to UniVerse.
+                            </p>
+                            <div style='background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:20px;margin-bottom:24px;'>
+                                <p style='color:#166534;font-size:14px;margin:0;'>
+                                    <strong>🔒 Security Notice:</strong><br>
+                                    If you did not make this change, please contact your administrator immediately and change your password.
+                                </p>
+                            </div>
+                            <p style='color:#9ca3af;font-size:12px;margin:0;'>
+                                Changed at: {DateTime.UtcNow:MMMM dd, yyyy 'at' HH:mm} UTC
+                            </p>
+                        </td>
+                    </tr>
+                    <!-- Footer -->
+                    <tr>
+                        <td style='background:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;'>
+                            <p style='color:#9ca3af;font-size:12px;margin:0;text-align:center;'>
+                                © {DateTime.UtcNow.Year} UniVerse. All rights reserved.<br>
+                                This is an automated message. Please do not reply.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>";
         await SendEmailAsync(email, "UniVerse – Password Changed Successfully", body);
+    }
+
+    public async Task SendPasswordChangeOTPAsync(string email, string otpCode, string firstName)
+    {
+        var body = $@"
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+</head>
+<body style='margin:0;padding:0;background-color:#f4f7fa;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,sans-serif;'>
+    <table cellpadding='0' cellspacing='0' border='0' width='100%' style='min-width:320px;background-color:#f4f7fa;'>
+        <tr>
+            <td align='center' style='padding:40px 20px;'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%' style='max-width:500px;background-color:#ffffff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);overflow:hidden;'>
+                    <!-- Header with gradient -->
+                    <tr>
+                        <td style='background:linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a78bfa 100%);padding:32px 40px;text-align:center;'>
+                            <div style='width:64px;height:64px;background:rgba(255,255,255,0.2);border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;'>
+                                <span style='font-size:32px;'>🔐</span>
+                            </div>
+                            <h1 style='color:#ffffff;margin:0;font-size:24px;font-weight:700;'>Password Change Request</h1>
+                            <p style='color:rgba(255,255,255,0.8);margin:8px 0 0;font-size:14px;'>UniVerse Security Verification</p>
+                        </td>
+                    </tr>
+                    <!-- Content -->
+                    <tr>
+                        <td style='padding:40px;'>
+                            <p style='color:#1f2937;font-size:16px;margin:0 0 20px;'>Hello <strong>{firstName}</strong>,</p>
+                            <p style='color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                                You have requested to change your password. Use the verification code below to complete the process:
+                            </p>
+                            <!-- OTP Code Box -->
+                            <div style='background:linear-gradient(135deg,#f8fafc 0%,#f1f5f9 100%);border:2px dashed #cbd5e1;border-radius:16px;padding:24px;text-align:center;margin-bottom:24px;'>
+                                <p style='color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px;font-weight:600;'>Your Verification Code</p>
+                                <div style='display:inline-block;'>
+                                    <span style='font-family:monospace;font-size:36px;font-weight:700;letter-spacing:8px;color:#6366f1;background:#fff;padding:12px 24px;border-radius:12px;border:1px solid #e2e8f0;'>{otpCode}</span>
+                                </div>
+                                <p style='color:#94a3b8;font-size:13px;margin:16px 0 0;'>
+                                    ⏱ This code expires in <strong style='color:#ef4444;'>10 minutes</strong>
+                                </p>
+                            </div>
+                            <!-- Warning Box -->
+                            <div style='background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;padding:16px;margin-bottom:24px;'>
+                                <p style='color:#92400e;font-size:14px;margin:0;'>
+                                    <strong>⚠️ Security Warning:</strong><br>
+                                    Never share this code with anyone. UniVerse staff will never ask for your verification code.
+                                </p>
+                            </div>
+                            <p style='color:#6b7280;font-size:14px;margin:0;'>
+                                If you didn't request this code, you can safely ignore this email. Your password will remain unchanged.
+                            </p>
+                        </td>
+                    </tr>
+                    <!-- Footer -->
+                    <tr>
+                        <td style='background:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;'>
+                            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                                <tr>
+                                    <td style='text-align:center;'>
+                                        <p style='color:#6366f1;font-size:18px;font-weight:700;margin:0 0 8px;'>UniVerse</p>
+                                        <p style='color:#9ca3af;font-size:12px;margin:0;'>
+                                            University Management System<br>
+                                            © {DateTime.UtcNow.Year} All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>";
+        await SendEmailAsync(email, "UniVerse – Password Change Verification Code", body);
     }
 }

@@ -5,8 +5,8 @@ import {
   GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
   Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen, Crown, Award, Shield, Plus
 } from "lucide-react";
-import { cn } from "../../utils/cn";
-import { useToast } from "../../hooks";
+import { cn } from "../../../utils/cn";
+import { useToast } from "../../../hooks";
 
 // API base URL
 const API_BASE = "/api/admin";

@@ -4,7 +4,7 @@ import {
   TrendingUp, TrendingDown, Activity, Bell, Clock, Loader2, RefreshCw,
   type LucideIcon
 } from "lucide-react";
-import { cn } from "../../utils/cn";
+import { cn } from "../../../utils/cn";
 import { ChartsSection } from "./ChartsSection";
 import { QuickActions } from "./QuickActions";
 

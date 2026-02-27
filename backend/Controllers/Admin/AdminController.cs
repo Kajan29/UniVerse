@@ -11,8 +11,9 @@ using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
 using System.Security.Claims;
+using AdminModel = UniVerse.Api.Models.Authentication.Admin;
 
-namespace UniVerse.Api.Controllers;
+namespace UniVerse.Api.Controllers.Admin;
 
 [ApiController]
 [Route("api/admin")]
@@ -741,7 +742,7 @@ public class AdminController : ControllerBase
 
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
 
-        var admin = new Admin
+        var admin = new AdminModel
         {
             Email = dto.Email,
             PasswordHash = passwordHash,

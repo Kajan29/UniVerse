@@ -5,6 +5,7 @@ public interface IEmailService
     Task SendVerificationEmailAsync(string email, string token);
     Task SendPasswordResetEmailAsync(string email, string firstName, string resetToken);
     Task SendPasswordResetOTPAsync(string email, string otpCode, string firstName);
+    Task SendPasswordChangeOTPAsync(string email, string otpCode, string firstName);
     Task SendWelcomeEmailAsync(string email, string firstName);
     Task SendNotificationEmailAsync(string email, string subject, string body);
     Task SendCredentialsEmailAsync(string email, string firstName, string username, string password, string userType);

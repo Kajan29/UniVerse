@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { AdminSidebar } from "../components/admin/AdminSidebar";
-import { AdminNavbar } from "../components/admin/AdminNavbar";
-import { DashboardOverview } from "../components/admin/DashboardOverview";
-import { UserManagementPage } from "../components/admin/UserManagementPage";
-import { SportsManagementPage } from "../components/admin/SportsManagementPage";
-import { MediaClubPage } from "../components/admin/MediaClubPage";
-import { EventManagementPage } from "../components/admin/EventManagementPage";
-import { BookingsPage } from "../components/admin/BookingsPage";
-import { AdminProfilePage } from "../components/admin/AdminProfilePage";
+import { 
+  AdminSidebar, 
+  AdminNavbar, 
+  DashboardOverview, 
+  UserManagementPage, 
+  SportsManagementPage, 
+  MediaClubPage, 
+  EventManagementPage, 
+  BookingsPage, 
+  AdminProfilePage 
+} from "../components/admin";
 import { Menu } from "lucide-react";
 import { cn } from "../utils/cn";
 

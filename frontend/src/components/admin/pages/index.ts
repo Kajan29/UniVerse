@@ -1,0 +1,6 @@
+export { UserManagementPage } from './UserManagementPage';
+export { SportsManagementPage } from './SportsManagementPage';
+export { MediaClubPage } from './MediaClubPage';
+export { EventManagementPage } from './EventManagementPage';
+export { BookingsPage } from './BookingsPage';
+export { AdminProfilePage } from './AdminProfilePage';

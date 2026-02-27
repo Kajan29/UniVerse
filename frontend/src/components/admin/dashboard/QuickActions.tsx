@@ -1,6 +1,6 @@
 import { UserPlus, Trophy, Megaphone, Sparkles, BarChart3, type LucideIcon } from "lucide-react";
-import { cn } from "../../utils/cn";
-import { mockQuickActions } from "../../data/adminMockData";
+import { cn } from "../../../utils/cn";
+import { mockQuickActions } from "../../../data/adminMockData";
 
 const iconMap: Record<string, LucideIcon> = {
   UserPlus,

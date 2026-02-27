@@ -1,11 +1,15 @@
-export { AdminSidebar } from './AdminSidebar';
-export { AdminNavbar } from './AdminNavbar';
-export { DashboardOverview } from './DashboardOverview';
-export { ChartsSection } from './ChartsSection';
-export { QuickActions } from './QuickActions';
-export { UserManagementPage } from './UserManagementPage';
-export { SportsManagementPage } from './SportsManagementPage';
-export { MediaClubPage } from './MediaClubPage';
-export { EventManagementPage } from './EventManagementPage';
-export { BookingsPage } from './BookingsPage';
-export { AdminProfilePage } from './AdminProfilePage';
+// Layout components
+export { AdminSidebar, AdminNavbar } from './layout';
+
+// Dashboard components
+export { DashboardOverview, ChartsSection, QuickActions } from './dashboard';
+
+// Page components
+export { 
+  UserManagementPage, 
+  SportsManagementPage, 
+  MediaClubPage, 
+  EventManagementPage, 
+  BookingsPage, 
+  AdminProfilePage 
+} from './pages';
