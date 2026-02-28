@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import api from "../../../services/api";
 import { Player, Team } from "../../../types";
+import "../../../styles/SportsCity/PastYearHistory.css";
 
 const PastYearHistory: React.FC = () => {
   const [players, setPlayers] = useState<Player[]>([]);
@@ -19,7 +20,7 @@ const PastYearHistory: React.FC = () => {
   };
 
   return (
-    <div>
+    <div className="history-container">
       <h2>Past Year History ({new Date().getFullYear() - 1})</h2>
 
       <h3>Teams</h3>

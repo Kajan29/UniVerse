@@ -16,7 +16,11 @@ namespace UniVerse.Api.Controllers.SportsCity
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll() => Ok(await _service.GetAllPlayersAsync());
+        public async Task<IActionResult> GetAll([FromQuery] int? year = null)
+        {
+            var players = await _service.GetAllPlayersAsync(year);
+            return Ok(players);
+        }
 
         [HttpGet("last-year")]
         public async Task<IActionResult> GetLastYearPlayers()

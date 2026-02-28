@@ -4,7 +4,7 @@ namespace UniVerse.Api.Services.SportsCity
 {
     public interface IPlayerService
     {
-        Task<List<PlayerDTO>> GetAllPlayersAsync();
+        Task<List<PlayerDTO>> GetAllPlayersAsync(int? year = null);
         Task<PlayerDTO?> GetPlayerByIdAsync(int id);
         Task<PlayerDTO> CreatePlayerAsync(PlayerDTO dto);
         Task<PlayerDTO?> UpdatePlayerAsync(int id, PlayerDTO dto);
