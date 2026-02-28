@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { GraduationCap, ArrowRight, ArrowLeft, Eye, EyeOff, Mail, Lock, AlertCircle, Loader2 } from 'lucide-react';
+import { GraduationCap, ArrowRight, ArrowLeft, Eye, EyeOff, Mail, Lock, AlertCircle, Loader2, Home } from 'lucide-react';
 
 function Login() {
   const [step, setStep] = useState<1 | 2>(1);
@@ -66,24 +66,24 @@ function Login() {
   return (
     <div className="min-h-screen flex">
       {/* Left Panel - Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center p-12" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)' }}>
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center p-12 bg-navy">
         {/* Decorative circles */}
         <div className="absolute inset-0 opacity-20">
           <div className="absolute top-20 left-20 w-64 h-64 rounded-full border border-white/30" />
           <div className="absolute bottom-32 right-16 w-96 h-96 rounded-full border border-white/20" />
           <div className="absolute top-1/2 left-1/3 w-48 h-48 rounded-full border border-white/15" />
-          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, transparent 70%)' }} />
-          <div className="absolute -top-10 -right-10 w-60 h-60 rounded-full" style={{ background: 'radial-gradient(circle, rgba(139, 92, 246, 0.15) 0%, transparent 70%)' }} />
+          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255, 102, 25, 0.2) 0%, transparent 70%)' }} />
+          <div className="absolute -top-10 -right-10 w-60 h-60 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255, 140, 60, 0.15) 0%, transparent 70%)' }} />
         </div>
 
         <div className="relative z-10 max-w-lg">
           {/* Logo */}
           <div className="flex items-center gap-4 mb-10">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary">
               <GraduationCap className="w-9 h-9 text-white" />
             </div>
             <div>
-              <h1 className="text-4xl font-extrabold tracking-tight" style={{ background: 'linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</h1>
+              <h1 className="text-4xl font-extrabold tracking-tight text-white"><span className="text-primary">U</span>NIVERSE</h1>
               <p className="text-white/50 text-sm font-medium tracking-widest uppercase">Management System</p>
             </div>
           </div>
@@ -91,7 +91,7 @@ function Login() {
           {/* Tagline */}
           <h2 className="text-4xl font-semibold text-white leading-tight mb-6">
             Empowering Education,<br />
-            <span style={{ color: '#a78bfa' }}>One Click</span> at a Time.
+            <span className="text-primary">One Click</span> at a Time.
           </h2>
 
           <p className="text-white/60 text-lg leading-relaxed mb-10">
@@ -115,14 +115,24 @@ function Login() {
       </div>
 
       {/* Right Panel - Login Form */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 bg-slate-50 dark:bg-slate-900">
+      <div className="flex-1 flex flex-col p-6 sm:p-12 bg-slate-50 dark:bg-slate-900">
+        {/* Back to Home Button */}
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-primary transition-colors mb-6 w-fit"
+        >
+          <Home className="w-4 h-4" />
+          Back to Home
+        </Link>
+
+        <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
           <div className="lg:hidden flex items-center gap-3 mb-10 justify-center">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-primary">
               <GraduationCap className="w-7 h-7 text-white" />
             </div>
-            <span className="text-2xl font-extrabold" style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</span>
+            <span className="text-2xl font-extrabold text-navy"><span className="text-primary">U</span>NIVERSE</span>
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10">
@@ -144,8 +154,8 @@ function Login() {
 
             {/* Step Indicator */}
             <div className="flex gap-2 mb-8">
-              <div className={`h-1 flex-1 rounded-full transition-all duration-300 ${step >= 1 ? 'bg-indigo-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
-              <div className={`h-1 flex-1 rounded-full transition-all duration-300 ${step >= 2 ? 'bg-indigo-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
+              <div className={`h-1 flex-1 rounded-full transition-all duration-300 ${step >= 1 ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'}`} />
+              <div className={`h-1 flex-1 rounded-full transition-all duration-300 ${step >= 2 ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'}`} />
             </div>
 
             {/* Error Message */}
@@ -170,7 +180,7 @@ function Login() {
                       placeholder="you@university.edu"
                       value={identifier}
                       onChange={(e) => { setIdentifier(e.target.value); setError(''); }}
-                      className="w-full h-12 pl-12 pr-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                      className="w-full h-12 pl-12 pr-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                       autoFocus
                       autoComplete="username"
                     />
@@ -179,8 +189,7 @@ function Login() {
 
                 <button
                   type="submit"
-                  className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90"
-                  style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                  className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 bg-primary hover:bg-primary-dark"
                 >
                   Continue
                   <ArrowRight className="w-4 h-4" />
@@ -200,7 +209,7 @@ function Login() {
                       placeholder="Enter your password"
                       value={password}
                       onChange={(e) => { setPassword(e.target.value); setError(''); }}
-                      className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                      className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                       autoFocus
                       autoComplete="current-password"
                     />
@@ -222,14 +231,14 @@ function Login() {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 text-indigo-500 focus:ring-indigo-500/20"
+                      className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary/20 accent-primary"
                     />
                     <span className="text-sm text-slate-600 dark:text-slate-400">Remember me</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => navigate('/forgot-password')}
-                    className="text-sm text-indigo-500 hover:text-indigo-600 font-medium transition-colors"
+                    className="text-sm text-primary hover:text-primary-dark font-medium transition-colors"
                   >
                     Forgot password?
                   </button>
@@ -238,8 +247,7 @@ function Login() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                  style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                  className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed bg-primary hover:bg-primary-dark"
                 >
                   {loading ? (
                     <>
@@ -267,6 +275,7 @@ function Login() {
           <p className="text-center text-xs text-slate-400 mt-8">
             © {new Date().getFullYear()} UniVerse. All rights reserved.
           </p>
+        </div>
         </div>
       </div>
     </div>
