@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<EmailOTP> EmailOTPs { get; set; }
     public DbSet<LoginLog> LoginLogs { get; set; }
     public DbSet<ClubMembership> ClubMemberships { get; set; }
+    public DbSet<Club> Clubs { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -126,6 +127,24 @@ public class AppDbContext : DbContext
                 .WithMany(u => u.ClubMemberships)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+            
+            // Relationship with Club (optional for backward compatibility)
+            entity.HasOne(e => e.Club)
+                .WithMany(c => c.Memberships)
+                .HasForeignKey(e => e.ClubId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+        
+        // Club configuration
+        modelBuilder.Entity<Club>(entity =>
+        {
+            entity.ToTable("Clubs");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ClubType).IsUnique();
+            entity.Property(e => e.ClubType).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
         });
     }
 }

@@ -3,3 +3,4 @@ export * from './user';
 export * from './academic';
 export * from './library';
 export * from './finance';
+export * from './clubManagement';

@@ -66,31 +66,79 @@ namespace UniVerse.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<int?>("ClubId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ClubType")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("tinyint(1)");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Position")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("Member");
+
+                    b.Property<DateTime?>("PositionUpdatedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClubId");
+
                     b.HasIndex("UserId", "ClubType")
                         .IsUnique();
 
                     b.ToTable("ClubMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.Club", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("ClubType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClubType")
+                        .IsUnique();
+
+                    b.ToTable("Clubs", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.Admin", b =>
@@ -478,13 +526,25 @@ namespace UniVerse.Api.Migrations
 
             modelBuilder.Entity("UniVerse.Api.Models.ClubMembership", b =>
                 {
+                    b.HasOne("UniVerse.Api.Models.Club", "Club")
+                        .WithMany("Memberships")
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("UniVerse.Api.Models.Authentication.User", "User")
                         .WithMany("ClubMemberships")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Club");
+
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.Club", b =>
+                {
+                    b.Navigation("Memberships");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.User", b =>

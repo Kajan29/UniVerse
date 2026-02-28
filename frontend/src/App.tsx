@@ -9,9 +9,9 @@ import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
 
 // Club dashboards (separate folders)
-import MediaDashboard from './pages/media';
-import SportsDashboard from './pages/sports';
-import EventsDashboard from './pages/events';
+import MediaDashboard from './pages/media-club';
+import SportsDashboard from './pages/sports-club';
+import EventsDashboard from './pages/events-club';
 
 // Landing pages
 import Index from './pages/Index';

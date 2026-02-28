@@ -34,15 +34,6 @@ public class AddClubMembershipDto
 }
 
 /// <summary>
-/// DTO for updating a club membership position
-/// </summary>
-public class UpdateClubMembershipDto
-{
-    [Required]
-    public string Position { get; set; } = string.Empty;
-}
-
-/// <summary>
 /// DTO for user with their club memberships
 /// </summary>
 public class UserWithMembershipsDto

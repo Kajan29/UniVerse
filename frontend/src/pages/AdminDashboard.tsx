@@ -8,7 +8,8 @@ import {
   MediaClubPage, 
   EventManagementPage, 
   BookingsPage, 
-  AdminProfilePage 
+  AdminProfilePage,
+  ClubManagementPage 
 } from "../components/admin";
 import { Menu } from "lucide-react";
 import { cn } from "../utils/cn";
@@ -16,6 +17,7 @@ import { cn } from "../utils/cn";
 const pageComponents: Record<string, React.ComponentType> = {
   dashboard: DashboardOverview,
   users: UserManagementPage,
+  "club-management": ClubManagementPage,
   sports: SportsManagementPage,
   media: MediaClubPage,
   events: EventManagementPage,
@@ -26,6 +28,7 @@ const pageComponents: Record<string, React.ComponentType> = {
 const pageTitles: Record<string, string> = {
   dashboard: "Dashboard",
   users: "User Management",
+  "club-management": "Club Management",
   sports: "Sports Management",
   media: "Media Club",
   events: "Event Management",

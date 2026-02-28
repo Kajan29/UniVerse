@@ -62,7 +62,13 @@ public class ClubMembership
     public int UserId { get; set; }
     
     /// <summary>
+    /// The club id (foreign key to Clubs table)
+    /// </summary>
+    public int? ClubId { get; set; }
+    
+    /// <summary>
     /// The club type: MediaClub, SportsClub, EventManagement
+    /// Legacy field - kept for backward compatibility
     /// </summary>
     public string ClubType { get; set; } = string.Empty;
     
@@ -86,6 +92,12 @@ public class ClubMembership
     /// </summary>
     public bool IsActive { get; set; } = true;
     
-    // Navigation property
+    // Navigation properties
     public virtual Authentication.User? User { get; set; }
+    public virtual Club? Club { get; set; }
+    
+    /// <summary>
+    /// Check if this membership holds a high/leadership position
+    /// </summary>
+    public bool IsHighPosition => ClubPositions.IsLeadershipPosition(Position);
 }

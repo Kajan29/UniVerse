@@ -90,6 +90,7 @@ builder.Services.AddScoped<IEmailValidationService, EmailValidationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
+builder.Services.AddScoped<IClubManagementService, ClubManagementService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 
 // ---- Controllers ----

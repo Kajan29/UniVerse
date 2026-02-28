@@ -11,5 +11,6 @@ export {
   MediaClubPage, 
   EventManagementPage, 
   BookingsPage, 
-  AdminProfilePage 
+  AdminProfilePage,
+  ClubManagementPage 
 } from './pages';

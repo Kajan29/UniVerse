@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  Building2,
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
@@ -26,6 +27,7 @@ interface SidebarProps {
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "users", label: "User Management", icon: Users, badge: 5 },
+  { id: "club-management", label: "Club Management", icon: Building2 },
   { id: "sports", label: "Sports Management", icon: Trophy },
   { id: "media", label: "Media Club", icon: Camera },
   { id: "events", label: "Event Management", icon: CalendarDays, badge: 3 },
