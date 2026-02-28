@@ -1,3 +1,4 @@
+using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.Admin;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
@@ -15,19 +16,22 @@ public class UserManagementService : IUserManagementService
     private readonly ActivityLogRepository _activityLogRepo;
     private readonly IEmailService _emailService;
     private readonly ILogger<UserManagementService> _logger;
+    private readonly AppDbContext _context;
 
     public UserManagementService(
         UserRepository userRepo,
         AdminRepository adminRepo,
         ActivityLogRepository activityLogRepo,
         IEmailService emailService,
-        ILogger<UserManagementService> logger)
+        ILogger<UserManagementService> logger,
+        AppDbContext context)
     {
         _userRepo = userRepo;
         _adminRepo = adminRepo;
         _activityLogRepo = activityLogRepo;
         _emailService = emailService;
         _logger = logger;
+        _context = context;
     }
 
     public async Task<ServiceResult<UserListDto>> CreateUserAsync(AdminCreateUserDto dto, int adminId)
@@ -61,6 +65,27 @@ public class UserManagementService : IUserManagementService
         };
 
         await _userRepo.CreateAsync(user);
+
+        // Create club memberships if provided
+        if (dto.ClubMemberships != null && dto.ClubMemberships.Any())
+        {
+            foreach (var membership in dto.ClubMemberships)
+            {
+                if (!Clubs.IsValidClub(membership.ClubType))
+                    continue;
+                
+                var clubMembership = new ClubMembership
+                {
+                    UserId = user.Id,
+                    ClubType = membership.ClubType,
+                    Position = ClubPositions.IsValidPosition(membership.Position) ? membership.Position : ClubPositions.Member,
+                    JoinedAt = DateTime.UtcNow,
+                    IsActive = true
+                };
+                _context.ClubMemberships.Add(clubMembership);
+            }
+            await _context.SaveChangesAsync();
+        }
 
         // Send credentials via email
         await _emailService.SendCredentialsEmailAsync(user.Email, user.FirstName, user.Username, rawPassword, dto.Role);

@@ -285,7 +285,7 @@ public class AdminController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] string? role = null,
         [FromQuery] string? clubType = null,
-        [FromQuery] bool? isActive = null,
+        [FromQuery] string? status = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
@@ -308,15 +308,30 @@ public class AdminController : ControllerBase
         // Handle role filter - support both new roles and legacy club names
         if (!string.IsNullOrWhiteSpace(role))
         {
+            var roleLower = role.ToLower();
+            
             // If role is a club name, filter by club membership instead
-            if (Clubs.IsValidClub(role))
+            if (roleLower == "mediaclub" || roleLower == "sportsclub" || roleLower == "eventmanagement")
             {
-                query = query.Where(u => u.ClubMemberships.Any(m => m.ClubType == role && m.IsActive));
+                // Convert role to proper case for comparison
+                var normalizedRole = role switch
+                {
+                    var r when r.Equals("MediaClub", StringComparison.OrdinalIgnoreCase) => Clubs.MediaClub,
+                    var r when r.Equals("SportsClub", StringComparison.OrdinalIgnoreCase) => Clubs.SportsClub,
+                    var r when r.Equals("EventManagement", StringComparison.OrdinalIgnoreCase) => Clubs.EventManagement,
+                    _ => role
+                };
+                query = query.Where(u => u.ClubMemberships.Any(m => m.ClubType == normalizedRole && m.IsActive));
             }
-            else if (role == UserRoles.NormalStudent)
+            else if (role.Equals(UserRoles.NormalStudent, StringComparison.OrdinalIgnoreCase))
             {
                 // Normal students have no active club memberships
                 query = query.Where(u => !u.ClubMemberships.Any(m => m.IsActive));
+            }
+            else if (role.Equals(UserRoles.ClubMember, StringComparison.OrdinalIgnoreCase))
+            {
+                // Club members have at least one active club membership
+                query = query.Where(u => u.ClubMemberships.Any(m => m.IsActive));
             }
             else
             {
@@ -326,10 +341,33 @@ public class AdminController : ControllerBase
 
         // Filter by club membership (explicit clubType parameter)
         if (!string.IsNullOrWhiteSpace(clubType))
-            query = query.Where(u => u.ClubMemberships.Any(m => m.ClubType == clubType && m.IsActive));
+        {
+            var normalizedClubType = clubType switch
+            {
+                var c when c.Equals("MediaClub", StringComparison.OrdinalIgnoreCase) => Clubs.MediaClub,
+                var c when c.Equals("SportsClub", StringComparison.OrdinalIgnoreCase) => Clubs.SportsClub,
+                var c when c.Equals("EventManagement", StringComparison.OrdinalIgnoreCase) => Clubs.EventManagement,
+                _ => clubType
+            };
+            query = query.Where(u => u.ClubMemberships.Any(m => m.ClubType == normalizedClubType && m.IsActive));
+        }
 
-        if (isActive.HasValue)
-            query = query.Where(u => u.IsActive == isActive.Value);
+        // Filter by status (Active, Blocked, Pending)
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (status.Equals("Active", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(u => u.IsActive && !u.AccountLocked);
+            }
+            else if (status.Equals("Blocked", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(u => u.AccountLocked);
+            }
+            else if (status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(u => !u.IsActive && !u.AccountLocked);
+            }
+        }
 
         var totalCount = await query.CountAsync();
         

@@ -36,9 +36,7 @@ function Login() {
     setLoading(true);
     try {
       const user = await login(identifier.trim(), password);
-      if (user.isFirstLogin) {
-        navigate('/change-password');
-      } else if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
+      if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
         navigate('/admin/dashboard');
       } else {
         switch (user.role) {

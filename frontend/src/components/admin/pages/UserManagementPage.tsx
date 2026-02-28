@@ -48,7 +48,7 @@ const CLUB_TYPES = [
   { value: "EventManagement", label: "Event Management", icon: Users, color: "bg-orange-500/10 text-orange-600" },
 ];
 
-// User roles matching backend - only these two values are valid
+// User roles matching backend - kept for display/filter purposes
 const USER_ROLES = [
   { value: "NormalStudent", label: "Normal Student", icon: GraduationCap, color: "bg-blue-500/10 text-blue-600" },
   { value: "ClubMember", label: "Club Member", icon: Users, color: "bg-purple-500/10 text-purple-600" },
@@ -123,9 +123,6 @@ interface CreateUserForm {
   username: string;
   firstName: string;
   lastName: string;
-  role: string;
-  clubPosition: string;
-  selectedClubs: string[]; // For ClubMember role - which clubs to join
   department: string;
   phoneNumber: string;
   address: string;
@@ -172,9 +169,6 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
     username: "",
     firstName: "",
     lastName: "",
-    role: "NormalStudent",
-    clubPosition: "None",
-    selectedClubs: [],
     department: "",
     phoneNumber: "",
     address: "",
@@ -194,12 +188,6 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
     
     if (!form.firstName) newErrors.firstName = "First name is required";
     if (!form.lastName) newErrors.lastName = "Last name is required";
-    if (!form.role) newErrors.role = "Role is required";
-    
-    // Validate clubs selection for ClubMember role
-    if (form.role === "ClubMember" && form.selectedClubs.length === 0) {
-      newErrors.role = "Please select at least one club";
-    }
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -211,25 +199,18 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
 
     setIsLoading(true);
     try {
-      // Build the request body based on role
-      const requestBody: Record<string, unknown> = {
+      // Build the request body - all users are created as NormalStudent
+      // Admin can assign club memberships after creation
+      const requestBody = {
         email: form.email,
         username: form.username,
         firstName: form.firstName,
         lastName: form.lastName,
-        role: form.role,
-        department: form.department,
-        phoneNumber: form.phoneNumber,
-        address: form.address,
+        role: "NormalStudent",
+        department: form.department || undefined,
+        phoneNumber: form.phoneNumber || undefined,
+        address: form.address || undefined,
       };
-
-      // Add club memberships if role is ClubMember
-      if (form.role === "ClubMember" && form.selectedClubs.length > 0) {
-        requestBody.clubMemberships = form.selectedClubs.map(club => ({
-          clubType: club,
-          position: form.clubPosition || "Member"
-        }));
-      }
 
       const response = await fetch("/api/admin/users", {
         method: "POST",
@@ -411,9 +392,6 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
       username: "",
       firstName: "",
       lastName: "",
-      role: "NormalStudent",
-      clubPosition: "None",
-      selectedClubs: [],
       department: "",
       phoneNumber: "",
       address: "",
@@ -538,106 +516,16 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium text-foreground block mb-1.5">Role *</label>
-                <select
-                  value={form.role}
-                  onChange={(e) => {
-                    const newRole = e.target.value;
-                    setForm({ 
-                      ...form, 
-                      role: newRole,
-                      clubPosition: newRole === "NormalStudent" ? "None" : (form.clubPosition === "None" ? "Member" : form.clubPosition),
-                      selectedClubs: newRole === "NormalStudent" ? [] : form.selectedClubs
-                    });
-                  }}
-                  className={cn(
-                    "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all",
-                    errors.role ? "border-red-500" : "border-border"
-                  )}
-                >
-                  {USER_ROLES.map((role) => (
-                    <option key={role.value} value={role.value}>{role.label}</option>
-                  ))}
-                </select>
-                {errors.role && <p className="text-xs text-red-500 mt-1">{errors.role}</p>}
-              </div>
-              {form.role === "ClubMember" && (
-                <div>
-                  <label className="text-sm font-medium text-foreground block mb-1.5">Club Position *</label>
-                  <select
-                    value={form.clubPosition}
-                    onChange={(e) => setForm({ ...form, clubPosition: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground outline-none focus:border-primary transition-all"
-                  >
-                    {CLUB_POSITIONS.filter(p => p.value !== "None").map((pos) => (
-                      <option key={pos.value} value={pos.value}>{pos.label}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              {form.role === "NormalStudent" && (
-                <div>
-                  <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
-                  <input
-                    type="text"
-                    placeholder="Computer Science"
-                    value={form.department}
-                    onChange={(e) => setForm({ ...form, department: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
-                  />
-                </div>
-              )}
+            <div>
+              <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
+              <input
+                type="text"
+                placeholder="Computer Science"
+                value={form.department}
+                onChange={(e) => setForm({ ...form, department: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+              />
             </div>
-
-            {form.role === "ClubMember" && (
-              <>
-                {/* Club Selection */}
-                <div>
-                  <label className="text-sm font-medium text-foreground block mb-2">Select Clubs *</label>
-                  <div className="grid grid-cols-1 gap-2">
-                    {AVAILABLE_CLUBS.map((club) => (
-                      <label
-                        key={club.value}
-                        className={cn(
-                          "flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all",
-                          form.selectedClubs.includes(club.value)
-                            ? "border-primary bg-primary/5"
-                            : "border-border bg-muted/30 hover:border-primary/50"
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={form.selectedClubs.includes(club.value)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setForm({ ...form, selectedClubs: [...form.selectedClubs, club.value] });
-                            } else {
-                              setForm({ ...form, selectedClubs: form.selectedClubs.filter(c => c !== club.value) });
-                            }
-                          }}
-                          className="w-4 h-4 text-primary border-border rounded focus:ring-primary/20"
-                        />
-                        <club.icon className="w-4 h-4 text-muted-foreground" />
-                        <span className="text-sm font-medium text-foreground">{club.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                {/* Department for ClubMember */}
-                <div>
-                  <label className="text-sm font-medium text-foreground block mb-1.5">Department</label>
-                  <input
-                    type="text"
-                    placeholder="Computer Science"
-                    value={form.department}
-                    onChange={(e) => setForm({ ...form, department: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
-                  />
-                </div>
-              </>
-            )}
 
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -668,7 +556,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
               <div>
                 <p className="text-sm font-medium text-blue-900 dark:text-blue-100">Automatic Notification</p>
                 <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
-                  A secure password will be generated automatically and sent to the user's email address along with their login credentials.
+                  A secure password will be generated automatically and sent to the user's email address. You can assign club memberships after creating the user.
                 </p>
               </div>
             </div>
@@ -1402,8 +1290,7 @@ export const UserManagementPage = () => {
 
       if (search) params.append("search", search);
       if (roleFilter !== "All") params.append("role", roleFilter);
-      if (statusFilter === "Active") params.append("isActive", "true");
-      if (statusFilter === "Blocked") params.append("isActive", "false");
+      if (statusFilter !== "All") params.append("status", statusFilter);
 
       const response = await fetch(`${API_BASE}/users?${params}`, {
         headers: {
@@ -1737,10 +1624,7 @@ export const UserManagementPage = () => {
                   const StatusIcon = statusCfg.icon;
                   const roleCfg = roleConfig[user.role] || roleConfig.NormalStudent;
                   const RoleIcon = roleCfg.icon;
-                  const posCfg = positionConfig[user.clubPosition] || positionConfig.None;
-                  const PosIcon = posCfg.icon;
                   const isActionLoading = actionLoading === user.id;
-                  const isClubMember = user.role !== "NormalStudent";
                   return (
                     <tr key={user.id} className="hover:bg-muted/20 transition-colors">
                       <td className="pl-5 pr-2 py-3.5 text-xs text-muted-foreground font-mono">
@@ -1759,12 +1643,29 @@ export const UserManagementPage = () => {
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex flex-col gap-1">
-                          <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border w-fit", roleCfg.className)}>
-                            <RoleIcon size={11} />{user.role}
-                          </span>
-                          {isClubMember && user.clubPosition && user.clubPosition !== "None" && (
-                            <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg w-fit", posCfg.className)}>
-                              <PosIcon size={11} />{posCfg.label}
+                          {/* Show club memberships if user has any, otherwise show role */}
+                          {user.clubMemberships && user.clubMemberships.length > 0 ? (
+                            user.clubMemberships.map((membership, idx) => {
+                              const clubCfg = clubTypeConfig[membership.clubType] || clubTypeConfig.MediaClub;
+                              const ClubIcon = clubCfg.icon;
+                              const memberPosCfg = positionConfig[membership.position] || positionConfig.Member;
+                              const MemberPosIcon = memberPosCfg.icon;
+                              return (
+                                <div key={idx} className="flex flex-wrap gap-1">
+                                  <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border w-fit", clubCfg.className)}>
+                                    <ClubIcon size={11} />{clubCfg.label}
+                                  </span>
+                                  {membership.position && membership.position !== "None" && membership.position !== "Member" && (
+                                    <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg w-fit", memberPosCfg.className)}>
+                                      <MemberPosIcon size={11} />{memberPosCfg.label}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border w-fit", roleCfg.className)}>
+                              <RoleIcon size={11} />Normal Student
                             </span>
                           )}
                         </div>

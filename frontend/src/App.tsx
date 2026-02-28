@@ -4,7 +4,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 // Pages
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
-import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
@@ -40,11 +39,6 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  // Force first-login users to change password before accessing any page
-  if (user?.isFirstLogin && window.location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
-  }
-
   return <>{children}</>;
 }
 
@@ -64,11 +58,6 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-
-  // Force first-login users to change password before accessing any page
-  if (user?.isFirstLogin && window.location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
-  }
 
   // Check if user is admin
   if (!isAdmin()) {
@@ -142,9 +131,6 @@ function App() {
           {/* Auth routes */}
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
-
-          {/* First-login password change */}
-          <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
 
           {/* Admin dashboard routes */}
           <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
