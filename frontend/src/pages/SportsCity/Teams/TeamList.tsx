@@ -1,6 +1,7 @@
 import React from "react";
 import { Team } from "../../../types";
 import api from "../../../services/api";
+import "../../../styles/SportsCity/TeamList.css";
 
 interface Props {
   teams: Team[];
@@ -14,9 +15,9 @@ const TeamList: React.FC<Props> = ({ teams, refresh }) => {
   };
 
   return (
-    <div>
+    <div className="team-list-container">
       <h2>Teams</h2>
-      <table>
+      <table className="team-table">
         <thead>
           <tr>
             <th>Name</th>

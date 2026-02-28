@@ -14,9 +14,16 @@ namespace UniVerse.Api.Services.SportsCity
             _context = context;
         }
 
-        public async Task<List<PlayerDTO>> GetAllPlayersAsync()
+        public async Task<List<PlayerDTO>> GetAllPlayersAsync(int? year = null)
         {
-            return await _context.Players
+            var query = _context.Players.AsQueryable();
+
+            if (year.HasValue)
+            {
+                query = query.Where(p => p.CreatedAt.Year == year.Value);
+            }
+
+            return await query
                 .Select(p => new PlayerDTO
                 {
                     Id = p.Id,

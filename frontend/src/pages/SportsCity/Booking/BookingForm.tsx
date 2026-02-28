@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import api from "../../../services/api";
+import "../../../styles/SportsCity/BookingForm.css";
 
 interface BookingFormProps {
   onBookingSuccess: () => void;
@@ -20,7 +21,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ onBookingSuccess }) => {
   };
 
   return (
-    <form onSubmit={handleBooking}>
+    <form className="booking-form" onSubmit={handleBooking}>
       <h2>Book Court / Sport</h2>
       <input
         type="text"

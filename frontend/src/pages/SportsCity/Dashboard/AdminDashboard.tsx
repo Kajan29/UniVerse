@@ -5,6 +5,7 @@ import TeamList from "../Teams/TeamList";
 import PlayerList from "../Players/PlayerList";
 import BookingForm from "../Booking/BookingForm";
 import PastYearHistory from "../History/PastYearHistory";
+import "../../../styles/SportsCity/AdminDashboard.css";
 
 const AdminDashboard: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -22,7 +23,7 @@ const AdminDashboard: React.FC = () => {
   }, []);
 
   return (
-    <div>
+    <div className="dashboard-container">
       <h1>Admin / Council Dashboard</h1>
       <BookingForm onBookingSuccess={fetchAll} />
       <TeamList teams={teams} refresh={fetchAll} />
