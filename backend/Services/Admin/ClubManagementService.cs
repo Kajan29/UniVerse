@@ -582,14 +582,21 @@ public class ClubManagementService : IClubManagementService
 
         var memberships = await _context.ClubMemberships
             .Include(m => m.User)
-            .Where(m => m.ClubType == clubType && m.IsActive)
+            .Where(m => m.ClubType == clubType && m.IsActive && m.User != null)
             .OrderBy(m => m.Position == ClubPositions.President ? 0 :
                          m.Position == ClubPositions.VicePresident ? 1 :
                          m.Position == ClubPositions.Secretary ? 2 :
                          m.Position == ClubPositions.Treasurer ? 3 : 4)
             .ToListAsync();
 
-        var result = memberships.Select(m => MapToPositionHolder(m)!).ToList();
+        var result = memberships
+            .Select(m => MapToPositionHolder(m))
+            .Where(p => p != null)
+            .Cast<PositionHolderDto>()
+            .ToList();
+            
+        _logger.LogInformation("GetClubPositionHoldersAsync: Found {Count} members for club {ClubType}", result.Count, clubType);
+        
         return ServiceResult<List<PositionHolderDto>>.Ok(result);
     }
 

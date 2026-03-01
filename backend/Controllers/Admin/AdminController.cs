@@ -1345,46 +1345,6 @@ public class AdminController : ControllerBase
         });
     }
 
-    /// <summary>
-    /// Get all members of a specific club
-    /// </summary>
-    [HttpGet("clubs/{clubType}/members")]
-    public async Task<IActionResult> GetClubMembers(string clubType)
-    {
-        if (!Models.Clubs.IsValidClub(clubType))
-            return BadRequest(new { message = $"Invalid club type. Must be one of: {string.Join(", ", Models.Clubs.AllClubs)}" });
-
-        var members = await _context.ClubMemberships
-            .Include(m => m.User)
-            .Where(m => m.ClubType == clubType && m.IsActive)
-            .OrderByDescending(m => m.Position == "President" ? 5 :
-                                    m.Position == "VicePresident" ? 4 :
-                                    m.Position == "Secretary" ? 3 :
-                                    m.Position == "Treasurer" ? 2 : 1)
-            .Select(m => new
-            {
-                membershipId = m.Id,
-                userId = m.UserId,
-                firstName = m.User!.FirstName,
-                lastName = m.User.LastName,
-                email = m.User.Email,
-                studentId = m.User.StudentId,
-                department = m.User.Department,
-                position = m.Position,
-                positionDisplayName = Models.ClubPositions.GetDisplayName(m.Position),
-                joinedAt = m.JoinedAt
-            })
-            .ToListAsync();
-
-        return Ok(new
-        {
-            clubType,
-            clubDisplayName = Models.Clubs.GetDisplayName(clubType),
-            memberCount = members.Count,
-            members
-        });
-    }
-
     // ============ HELPERS ============
 
     private int GetAdminId()

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   Users, Search, Crown, Shield, Award, FileText, UserPlus,
   X, AlertCircle, CheckCircle2, Loader2, RefreshCw,
-  Building2, Edit2, UserMinus
+  Building2, Edit2, UserMinus, AlertTriangle
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useToast } from "../../../hooks";
@@ -45,6 +45,129 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 // =====================================
+// CUSTOM ALERT MODAL COMPONENT
+// =====================================
+interface AlertModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  type: "success" | "warning" | "error" | "confirm";
+  title: string;
+  message: string;
+  details?: string[];
+  onConfirm?: () => void;
+  confirmText?: string;
+  cancelText?: string;
+}
+
+const AlertModal = ({ 
+  isOpen, 
+  onClose, 
+  type, 
+  title, 
+  message, 
+  details, 
+  onConfirm, 
+  confirmText = "Confirm",
+  cancelText = "Cancel"
+}: AlertModalProps) => {
+  if (!isOpen) return null;
+
+  const icons = {
+    success: CheckCircle2,
+    warning: AlertTriangle,
+    error: AlertCircle,
+    confirm: AlertTriangle,
+  };
+
+  const colors = {
+    success: {
+      iconBg: "bg-green-500/10",
+      iconColor: "text-green-600",
+      buttonBg: "bg-green-600 hover:bg-green-700",
+    },
+    warning: {
+      iconBg: "bg-amber-500/10",
+      iconColor: "text-amber-600",
+      buttonBg: "bg-amber-600 hover:bg-amber-700",
+    },
+    error: {
+      iconBg: "bg-red-500/10",
+      iconColor: "text-red-600",
+      buttonBg: "bg-red-600 hover:bg-red-700",
+    },
+    confirm: {
+      iconBg: "bg-amber-500/10",
+      iconColor: "text-amber-600",
+      buttonBg: "gradient-primary hover:opacity-90",
+    },
+  };
+
+  const Icon = icons[type];
+  const colorConfig = colors[type];
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={type !== "confirm" ? onClose : undefined} />
+      <div className="relative bg-card rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        {/* Header with Icon */}
+        <div className="flex flex-col items-center pt-8 pb-4 px-6">
+          <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mb-4", colorConfig.iconBg)}>
+            <Icon className={cn("w-8 h-8", colorConfig.iconColor)} />
+          </div>
+          <h2 className="text-xl font-bold text-foreground text-center">{title}</h2>
+        </div>
+
+        {/* Content */}
+        <div className="px-6 pb-6">
+          <p className="text-center text-muted-foreground mb-4">{message}</p>
+          
+          {details && details.length > 0 && (
+            <div className="bg-muted/50 rounded-xl p-4 space-y-2">
+              {details.map((detail, index) => (
+                <div key={index} className="flex items-start gap-2 text-sm">
+                  <span className="text-primary mt-0.5">•</span>
+                  <span className="text-foreground">{detail}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer Buttons */}
+        <div className="flex gap-3 px-6 pb-6">
+          {type === "confirm" ? (
+            <>
+              <button
+                onClick={onClose}
+                className="flex-1 px-4 py-3 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+              >
+                {cancelText}
+              </button>
+              <button
+                onClick={() => {
+                  onConfirm?.();
+                  onClose();
+                }}
+                className={cn("flex-1 px-4 py-3 rounded-xl text-sm font-semibold text-white transition-all shadow-md", colorConfig.buttonBg)}
+              >
+                {confirmText}
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={onClose}
+              className={cn("w-full px-4 py-3 rounded-xl text-sm font-semibold text-white transition-all shadow-md", colorConfig.buttonBg)}
+            >
+              OK
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// =====================================
 // MAIN COMPONENT
 // =====================================
 const ClubManagementPage = () => {
@@ -60,11 +183,15 @@ const ClubManagementPage = () => {
   const [loading, setLoading] = useState(true);
   const [membersLoading, setMembersLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
   
   // Modal state
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [showChangePositionModal, setShowChangePositionModal] = useState(false);
+  const [showChangePositionHolderModal, setShowChangePositionHolderModal] = useState(false);
   const [selectedMember, setSelectedMember] = useState<PositionHolder | null>(null);
+  const [selectedPosition, setSelectedPosition] = useState<{ position: string; holder?: PositionHolder } | null>(null);
 
   // Load initial data
   const loadData = useCallback(async () => {
@@ -88,8 +215,12 @@ const ClubManagementPage = () => {
   const loadClubMembers = useCallback(async (clubType: string) => {
     try {
       setMembersLoading(true);
+      console.log("Loading members for club:", clubType);
       const members = await clubPositionService.getClubMembers(clubType);
-      setClubMembers(members);
+      console.log("Loaded members:", members?.length, members);
+      // Filter out any null values that might come from API
+      const validMembers = Array.isArray(members) ? members.filter(m => m !== null && m !== undefined) : [];
+      setClubMembers(validMembers);
     } catch (err) {
       console.error("Failed to load members:", err);
       toast({ title: "Error", description: "Failed to load club members", type: "error" });
@@ -120,6 +251,17 @@ const ClubManagementPage = () => {
     );
   });
 
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredMembers.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const paginatedMembers = filteredMembers.slice(startIndex, endIndex);
+
+  // Reset to page 1 when search query or club changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedClub]);
+
   // Get stats
   const getTotalStats = () => {
     const totalMembers = clubSummaries.reduce((sum, s) => sum + s.totalMembers, 0);
@@ -142,6 +284,12 @@ const ClubManagementPage = () => {
   const handleEditPosition = (member: PositionHolder) => {
     setSelectedMember(member);
     setShowChangePositionModal(true);
+  };
+
+  // Handle position holder change from position card
+  const handleChangePositionHolder = (position: string, holder?: PositionHolder) => {
+    setSelectedPosition({ position, holder });
+    setShowChangePositionHolderModal(true);
   };
 
   // Handle remove member
@@ -288,6 +436,7 @@ const ClubManagementPage = () => {
                 available={currentClubSummary.presidentAvailable}
                 clubType={selectedClub}
                 onEdit={handleEditPosition}
+                onChangeHolder={handleChangePositionHolder}
               />
               <PositionCard
                 position="VicePresident"
@@ -296,6 +445,7 @@ const ClubManagementPage = () => {
                 available={currentClubSummary.vicePresidentAvailable}
                 clubType={selectedClub}
                 onEdit={handleEditPosition}
+                onChangeHolder={handleChangePositionHolder}
               />
               <PositionCard
                 position="Secretary"
@@ -303,6 +453,7 @@ const ClubManagementPage = () => {
                 available={currentClubSummary.secretaryAvailable}
                 clubType={selectedClub}
                 onEdit={handleEditPosition}
+                onChangeHolder={handleChangePositionHolder}
               />
               <PositionCard
                 position="Treasurer"
@@ -310,6 +461,7 @@ const ClubManagementPage = () => {
                 available={currentClubSummary.treasurerAvailable}
                 clubType={selectedClub}
                 onEdit={handleEditPosition}
+                onChangeHolder={handleChangePositionHolder}
               />
             </div>
           )}
@@ -373,7 +525,7 @@ const ClubManagementPage = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredMembers.map((member) => {
+                    paginatedMembers.map((member) => {
                       const posConfig = POSITION_CONFIG[member.position] || POSITION_CONFIG.Member;
                       const PosIcon = posConfig.icon;
                       
@@ -435,9 +587,66 @@ const ClubManagementPage = () => {
             </div>
           </div>
 
-          {/* Member count */}
-          <div className="mt-4 text-sm text-muted-foreground">
-            Showing {filteredMembers.length} of {clubMembers.length} members
+          {/* Member count and pagination */}
+          <div className="mt-4 flex items-center justify-between">
+            <div className="text-sm text-muted-foreground">
+              {filteredMembers.length === 0 
+                ? "No members to display"
+                : `Showing ${startIndex + 1}-${Math.min(endIndex, filteredMembers.length)} of ${filteredMembers.length} members`}
+              {filteredMembers.length !== clubMembers.length && filteredMembers.length > 0 && ` (${clubMembers.length} total)`}
+            </div>
+            
+            {totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 text-sm font-medium rounded-lg border border-border bg-background hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Previous
+                </button>
+                
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => {
+                    // Show first, last, current, and adjacent pages
+                    if (
+                      page === 1 ||
+                      page === totalPages ||
+                      Math.abs(page - currentPage) <= 1
+                    ) {
+                      return (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPage(page)}
+                          className={cn(
+                            "w-8 h-8 text-sm font-medium rounded-lg transition-colors",
+                            currentPage === page
+                              ? "gradient-primary text-white"
+                              : "border border-border hover:bg-muted"
+                          )}
+                        >
+                          {page}
+                        </button>
+                      );
+                    } else if (
+                      (page === 2 && currentPage > 3) ||
+                      (page === totalPages - 1 && currentPage < totalPages - 2)
+                    ) {
+                      return <span key={page} className="px-1 text-muted-foreground">...</span>;
+                    }
+                    return null;
+                  })}
+                </div>
+                
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 text-sm font-medium rounded-lg border border-border bg-background hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -571,6 +780,25 @@ const ClubManagementPage = () => {
           }}
         />
       )}
+
+      {showChangePositionHolderModal && selectedPosition && (
+        <ChangePositionHolderModal
+          position={selectedPosition.position}
+          currentHolder={selectedPosition.holder}
+          clubType={selectedClub}
+          clubMembers={clubMembers}
+          highPositionHolders={highPositionHolders}
+          onClose={() => {
+            setShowChangePositionHolderModal(false);
+            setSelectedPosition(null);
+          }}
+          onSuccess={() => {
+            setShowChangePositionHolderModal(false);
+            setSelectedPosition(null);
+            Promise.all([loadData(), loadClubMembers(selectedClub)]);
+          }}
+        />
+      )}
     </div>
   );
 };
@@ -610,9 +838,10 @@ interface PositionCardProps {
   available: boolean;
   clubType: string;
   onEdit: (member: PositionHolder) => void;
+  onChangeHolder: (position: string, holder?: PositionHolder) => void;
 }
 
-const PositionCard = ({ position, displayName, holder, available, onEdit }: PositionCardProps) => {
+const PositionCard = ({ position, displayName, holder, available, onChangeHolder }: PositionCardProps) => {
   const config = POSITION_CONFIG[position] || POSITION_CONFIG.Member;
   const Icon = config.icon;
   
@@ -636,7 +865,7 @@ const PositionCard = ({ position, displayName, holder, available, onEdit }: Posi
           <p className="font-medium text-foreground text-sm truncate">{holder.fullName}</p>
           <p className="text-xs text-muted-foreground truncate">{holder.email}</p>
           <button
-            onClick={() => onEdit(holder)}
+            onClick={() => onChangeHolder(position, holder)}
             className="mt-2 text-xs text-primary hover:underline flex items-center gap-1"
           >
             <Edit2 className="w-3 h-3" />
@@ -647,6 +876,13 @@ const PositionCard = ({ position, displayName, holder, available, onEdit }: Posi
         <div className="text-center py-2">
           <p className="text-sm text-green-600 font-medium">Available</p>
           <p className="text-xs text-muted-foreground">No holder assigned</p>
+          <button
+            onClick={() => onChangeHolder(position, undefined)}
+            className="mt-2 text-xs text-primary hover:underline flex items-center gap-1 mx-auto"
+          >
+            <UserPlus className="w-3 h-3" />
+            Assign
+          </button>
         </div>
       )}
     </div>
@@ -1244,6 +1480,390 @@ const ChangePositionModal = ({ member, clubType, onClose, onSuccess }: ChangePos
           </button>
         </div>
       </div>
+    </div>
+  );
+};
+
+// =====================================
+// CHANGE POSITION HOLDER MODAL
+// =====================================
+interface ChangePositionHolderModalProps {
+  position: string;
+  currentHolder?: PositionHolder;
+  clubType: string;
+  clubMembers: PositionHolder[];
+  highPositionHolders: HighPositionHolder[];
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+const ChangePositionHolderModal = ({ position, currentHolder, clubType, clubMembers, highPositionHolders, onClose, onSuccess }: ChangePositionHolderModalProps) => {
+  const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedUser, setSelectedUser] = useState<PositionHolder | null>(null);
+  const [validation, setValidation] = useState<PositionValidationResult | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  
+  // Alert modal state
+  const [alertModal, setAlertModal] = useState<{
+    isOpen: boolean;
+    type: "success" | "warning" | "error" | "confirm";
+    title: string;
+    message: string;
+    details?: string[];
+    onConfirm?: () => void;
+  }>({ isOpen: false, type: "success", title: "", message: "" });
+  
+  const clubConfig = CLUB_CONFIG[clubType];
+  const posConfig = POSITION_CONFIG[position] || POSITION_CONFIG.Member;
+  const PosIcon = posConfig.icon;
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
+  // Use highPositionHolders to check if a user has a high position in another club
+  const getUserHighPositionInfo = (userId: number) => {
+    return highPositionHolders.find(h => h.userId === userId && h.clubType !== clubType);
+  };
+
+  // Filter eligible members
+  const eligibleMembers = clubMembers.filter((member) => {
+    // Exclude current holder
+    if (currentHolder && member.userId === currentHolder.userId) return false;
+    
+    // Check if user has high position in another club using highPositionHolders
+    const highPosInOtherClub = getUserHighPositionInfo(member.userId);
+    if (highPosInOtherClub) return false;
+    
+    // Filter by search query
+    if (debouncedSearch.trim()) {
+      const query = debouncedSearch.toLowerCase();
+      return (
+        member.fullName.toLowerCase().includes(query) ||
+        member.email.toLowerCase().includes(query) ||
+        (member.studentId && member.studentId.toLowerCase().includes(query))
+      );
+    }
+    
+    return true;
+  });
+
+  // Validate assignment when user is selected
+  useEffect(() => {
+    const validate = async () => {
+      if (!selectedUser) {
+        setValidation(null);
+        return;
+      }
+      
+      try {
+        setIsValidating(true);
+        const result = await clubPositionService.validateAssignment({
+          userId: selectedUser.userId,
+          clubType,
+          position,
+        });
+        setValidation(result);
+      } catch (err) {
+        console.error("Validation failed:", err);
+      } finally {
+        setIsValidating(false);
+      }
+    };
+    validate();
+  }, [selectedUser, clubType, position]);
+
+  const handleSubmit = async (replaceExisting = false) => {
+    if (!selectedUser) return;
+    
+    const positionName = position === "VicePresident" ? "Vice President" : position;
+    const clubName = clubConfig?.label || clubType;
+    
+    // If position is taken and we're not replacing, show confirmation modal
+    if (!replaceExisting && validation?.positionAlreadyTaken && validation?.canReplaceCurrentHolder) {
+      setAlertModal({
+        isOpen: true,
+        type: "confirm",
+        title: "Position Already Occupied",
+        message: `The ${positionName} position in ${clubName} is currently held by ${validation.currentHolderName}.`,
+        details: [
+          `${selectedUser.fullName} will become the new ${positionName}`,
+          `${validation.currentHolderName} will be demoted to Member`
+        ],
+        onConfirm: () => handleSubmit(true),
+      });
+      return;
+    }
+    
+    try {
+      setSubmitting(true);
+      
+      await clubPositionService.assignPosition({
+        userId: selectedUser.userId,
+        clubType,
+        position,
+        replaceExisting: true, // Always replace since we're changing position holder
+      });
+      
+      // Show success alert modal
+      const details = currentHolder 
+        ? [
+            `${selectedUser.fullName} is now the ${positionName}`,
+            `${currentHolder.fullName} has been demoted to Member`
+          ]
+        : [`${selectedUser.fullName} is now the ${positionName}`];
+      
+      setAlertModal({
+        isOpen: true,
+        type: "success",
+        title: "Position Assigned Successfully!",
+        message: `The ${positionName} of ${clubName} has been updated.`,
+        details,
+        onConfirm: () => {
+          onSuccess();
+        },
+      });
+      
+      toast({ 
+        title: "Position Assigned", 
+        description: `${selectedUser.fullName} is now the ${positionName}`, 
+        type: "success" 
+      });
+    } catch (err: any) {
+      setAlertModal({
+        isOpen: true,
+        type: "error",
+        title: "Assignment Failed",
+        message: err.response?.data?.message || "Failed to update position. Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAlertClose = () => {
+    const wasSuccess = alertModal.type === "success";
+    setAlertModal({ ...alertModal, isOpen: false });
+    if (wasSuccess) {
+      onSuccess();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative bg-card rounded-2xl shadow-xl w-full max-w-lg mx-4 max-h-[90vh] overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <div className="flex items-center gap-3">
+            <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", posConfig.bgColor)}>
+              <PosIcon className={cn("w-5 h-5", posConfig.color)} />
+            </div>
+            <div>
+              <h2 className="font-semibold text-foreground">
+                Change {position === "VicePresident" ? "Vice President" : position}
+              </h2>
+              <p className="text-xs text-muted-foreground">{clubConfig?.label}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-muted transition-colors">
+            <X className="w-5 h-5 text-muted-foreground" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-4 overflow-y-auto max-h-[60vh]">
+          {/* Current Holder */}
+          {currentHolder && (
+            <div className="p-4 bg-muted/50 rounded-xl">
+              <p className="text-xs text-muted-foreground mb-2">Current Holder</p>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full gradient-primary flex items-center justify-center text-white font-semibold">
+                  {currentHolder.fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                </div>
+                <div>
+                  <p className="font-medium text-foreground">{currentHolder.fullName}</p>
+                  <p className="text-xs text-muted-foreground">{currentHolder.email}</p>
+                </div>
+              </div>
+              <p className="text-xs text-amber-600 mt-2">
+                <AlertCircle className="w-3 h-3 inline mr-1" />
+                Will be demoted to Member when replaced
+              </p>
+            </div>
+          )}
+
+          {/* Search Bar */}
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-2">
+              Search Club Members
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search by name, email, or student ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Only showing club members eligible for this position
+            </p>
+          </div>
+
+          {/* Eligible Members List */}
+          <div className="border border-border rounded-xl max-h-48 overflow-y-auto">
+            {clubMembers.length === 0 ? (
+              <div className="p-4 text-center">
+                <p className="text-sm text-muted-foreground">No members in this club yet.</p>
+                <p className="text-xs text-muted-foreground mt-1">Add members to the club first using the "Add Member" button.</p>
+              </div>
+            ) : eligibleMembers.length === 0 ? (
+              <div className="p-4 text-center text-sm text-muted-foreground">
+                {debouncedSearch ? "No matching members found" : "No eligible members available (all members either hold this position or have a high position in another club)"}
+              </div>
+            ) : (
+              eligibleMembers.map((member) => {
+                const isSelected = selectedUser?.userId === member.userId;
+                
+                return (
+                  <button
+                    key={member.userId}
+                    onClick={() => setSelectedUser(isSelected ? null : member)}
+                    className={cn(
+                      "w-full px-4 py-3 text-left transition-colors border-b border-border last:border-0",
+                      isSelected
+                        ? "bg-primary/5 border-primary"
+                        : "hover:bg-muted"
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold",
+                          isSelected ? "gradient-primary text-white" : "bg-muted text-muted-foreground"
+                        )}>
+                          {member.fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground text-sm">{member.fullName}</p>
+                          <p className="text-xs text-muted-foreground">{member.email}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className={cn(
+                          "inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium",
+                          POSITION_CONFIG[member.position]?.bgColor,
+                          POSITION_CONFIG[member.position]?.color
+                        )}>
+                          {member.positionDisplayName}
+                        </span>
+                      </div>
+                    </div>
+                    {isSelected && (
+                      <div className="mt-2 flex items-center gap-1 text-xs text-primary">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Selected
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {/* Validation Result */}
+          {selectedUser && (
+            <>
+              {isValidating && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Validating...
+                </div>
+              )}
+              
+              {validation && !isValidating && (
+                <div className={cn(
+                  "p-3 rounded-xl text-sm",
+                  validation.isValid || (validation.positionAlreadyTaken && validation.canReplaceCurrentHolder)
+                    ? "bg-green-500/10 text-green-700"
+                    : "bg-red-500/10 text-red-700"
+                )}>
+                  {validation.isValid ? (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Ready to assign {selectedUser.fullName} as {position === "VicePresident" ? "Vice President" : position}
+                    </div>
+                  ) : validation.positionAlreadyTaken && validation.canReplaceCurrentHolder ? (
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-600" />
+                      <span className="text-amber-700">
+                        {validation.currentHolderName} will be demoted to Member
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4" />
+                      {validation.message}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border">
+          <button
+            onClick={onClose}
+            className="px-4 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => handleSubmit()}
+            disabled={!selectedUser || isValidating || (validation && !validation.isValid && !(validation.positionAlreadyTaken && validation.canReplaceCurrentHolder)) || submitting}
+            className={cn(
+              "px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all",
+              !selectedUser || isValidating || (validation && !validation.isValid && !(validation.positionAlreadyTaken && validation.canReplaceCurrentHolder)) || submitting
+                ? "bg-muted-foreground/50 cursor-not-allowed"
+                : "gradient-primary hover:opacity-90 shadow-md"
+            )}
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
+                Assigning...
+              </>
+            ) : (
+              `Assign ${position === "VicePresident" ? "Vice President" : position}`
+            )}
+          </button>
+        </div>
+      </div>
+      
+      {/* Custom Alert Modal */}
+      <AlertModal
+        isOpen={alertModal.isOpen}
+        onClose={handleAlertClose}
+        type={alertModal.type}
+        title={alertModal.title}
+        message={alertModal.message}
+        details={alertModal.details}
+        onConfirm={alertModal.onConfirm}
+        confirmText="Yes, Proceed"
+        cancelText="Cancel"
+      />
     </div>
   );
 };

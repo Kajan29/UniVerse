@@ -26,11 +26,11 @@ interface SidebarProps {
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "users", label: "User Management", icon: Users, badge: 5 },
+  { id: "users", label: "User Management", icon: Users },
   { id: "club-management", label: "Club Management", icon: Building2 },
   { id: "sports", label: "Sports Management", icon: Trophy },
   { id: "media", label: "Media Club", icon: Camera },
-  { id: "events", label: "Event Management", icon: CalendarDays, badge: 3 },
+  { id: "events", label: "Event Management", icon: CalendarDays },
   { id: "bookings", label: "Bookings", icon: BookOpen },
   { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
   { id: "profile", label: "My Profile", icon: Settings },
@@ -122,14 +122,6 @@ export const AdminSidebar = ({ activeItem, onItemClick, collapsed, onToggle }: S
               />
               {!collapsed && (
                 <span className="flex-1 text-left truncate">{item.label}</span>
-              )}
-              {!collapsed && item.badge && (
-                <span className="bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0">
-                  {item.badge}
-                </span>
-              )}
-              {collapsed && item.badge && (
-                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
               )}
               {/* Tooltip for collapsed */}
               {collapsed && (
