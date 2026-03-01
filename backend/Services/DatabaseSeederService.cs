@@ -59,6 +59,16 @@ public class DatabaseSeederService : IDatabaseSeederService
             await _context.Database.EnsureCreatedAsync();
         }
 
+        // Seed clubs first
+        try
+        {
+            await SeedClubsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Club seeding failed");
+        }
+
         // Seed admin account
         try
         {
@@ -68,30 +78,33 @@ public class DatabaseSeederService : IDatabaseSeederService
         {
             _logger.LogWarning(ex, "[Seeder] Admin seeding failed - admin may already exist");
         }
-        
-        // Seed test users for development
-        try
-        {
-            await SeedTestUsersAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[Seeder] Test user seeding failed");
-        }
 
         _logger.LogInformation("========================================");
         _logger.LogInformation("  Database Seeding Complete!");
         _logger.LogInformation("========================================");
     }
     
-    private async Task SeedTestUsersAsync()
+    private async Task SeedClubsAsync()
     {
-        // Bulk user creation has been disabled
-        // Users will be created through registration or admin import
-        _logger.LogInformation("[Seeder] Skipping bulk user creation (disabled)");
-        await Task.CompletedTask;
+        // Check if clubs already exist
+        if (await _context.Clubs.AnyAsync())
+        {
+            _logger.LogInformation("[Seeder] Clubs already exist, skipping...");
+            return;
+        }
+        
+        var clubs = new[]
+        {
+            new Club { ClubType = Clubs.MediaClub, Name = "Media Club", Description = "Photography, videography, and media production", IsActive = true, CreatedAt = DateTime.UtcNow.AddYears(-2) },
+            new Club { ClubType = Clubs.SportsClub, Name = "Sports Club", Description = "Athletics, team sports, and fitness activities", IsActive = true, CreatedAt = DateTime.UtcNow.AddYears(-2) },
+            new Club { ClubType = Clubs.EventManagement, Name = "Event Management", Description = "Planning and organizing campus events", IsActive = true, CreatedAt = DateTime.UtcNow.AddYears(-2) }
+        };
+        
+        await _context.Clubs.AddRangeAsync(clubs);
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("[Seeder] ✅ Created {Count} clubs", clubs.Length);
     }
-
+    
     private async Task SeedAdminAsync()
     {
         // Get admin email from config or use default test admin
