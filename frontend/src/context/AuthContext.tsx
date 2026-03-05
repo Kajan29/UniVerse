@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { User, ClubMembershipInfo } from '../types';
 import { authService } from '../services/authService';
 
@@ -21,24 +21,107 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const AUTH_SESSION_EXPIRY_KEY = 'authSessionExpiresAt';
+const DEFAULT_AUTO_LOGOUT_MINUTES = 60;
+
+const getAutoLogoutMs = (): number => {
+  const configuredMinutes = Number(import.meta.env.VITE_AUTH_AUTO_LOGOUT_MINUTES);
+  const minutes = Number.isFinite(configuredMinutes) && configuredMinutes > 0
+    ? configuredMinutes
+    : DEFAULT_AUTO_LOGOUT_MINUTES;
+
+  return minutes * 60 * 1000;
+};
+
+const getStoredSessionExpiry = (): number | null => {
+  const raw = localStorage.getItem(AUTH_SESSION_EXPIRY_KEY);
+  if (!raw) return null;
+
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
+
+const getJwtExpiryFromToken = (token: string): number | null => {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const payload = JSON.parse(atob(padded));
+
+    if (typeof payload.exp !== 'number') return null;
+    return payload.exp * 1000;
+  } catch {
+    return null;
+  }
+};
+
+const clearAuthStorage = () => {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('user');
+  localStorage.removeItem(AUTH_SESSION_EXPIRY_KEY);
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const logoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearLogoutTimer = useCallback(() => {
+    if (logoutTimerRef.current) {
+      clearTimeout(logoutTimerRef.current);
+      logoutTimerRef.current = null;
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    clearLogoutTimer();
+    authService.logout().catch(() => {});
+    clearAuthStorage();
+    setUser(null);
+  }, [clearLogoutTimer]);
+
+  const scheduleAutoLogout = useCallback((sessionExpiryAt: number) => {
+    clearLogoutTimer();
+
+    const timeoutMs = sessionExpiryAt - Date.now();
+    if (timeoutMs <= 0) {
+      logout();
+      return;
+    }
+
+    logoutTimerRef.current = setTimeout(() => {
+      logout();
+    }, timeoutMs);
+  }, [clearLogoutTimer, logout]);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
     const token = localStorage.getItem('accessToken');
+
     if (storedUser && token) {
       try {
-        setUser(JSON.parse(storedUser));
+        const parsedUser = JSON.parse(storedUser) as User;
+        const storedExpiry = getStoredSessionExpiry();
+        const tokenExpiry = getJwtExpiryFromToken(token);
+        const sessionExpiryAt = storedExpiry ?? tokenExpiry ?? (Date.now() + getAutoLogoutMs());
+
+        if (sessionExpiryAt <= Date.now()) {
+          clearAuthStorage();
+        } else {
+          localStorage.setItem(AUTH_SESSION_EXPIRY_KEY, sessionExpiryAt.toString());
+          setUser(parsedUser);
+          scheduleAutoLogout(sessionExpiryAt);
+        }
       } catch {
-        localStorage.removeItem('user');
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        clearAuthStorage();
       }
     }
+
     setIsLoading(false);
-  }, []);
+  }, [scheduleAutoLogout]);
 
   const login = async (email: string, password: string): Promise<User> => {
     const response = await authService.login(email, password);
@@ -53,20 +136,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isFirstLogin: response.isFirstLogin,
       clubMemberships: response.clubMemberships || [],
     };
+
+    const sessionExpiryAt = Date.now() + getAutoLogoutMs();
+
     localStorage.setItem('accessToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
     localStorage.setItem('user', JSON.stringify(userData));
+    localStorage.setItem(AUTH_SESSION_EXPIRY_KEY, sessionExpiryAt.toString());
     setUser(userData);
+    scheduleAutoLogout(sessionExpiryAt);
+
     return userData;
   };
 
-  const logout = () => {
-    authService.logout().catch(() => {});
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    setUser(null);
-  };
+  useEffect(() => {
+    return () => {
+      clearLogoutTimer();
+    };
+  }, [clearLogoutTimer]);
 
   const updateUser = (updatedUser: User) => {
     localStorage.setItem('user', JSON.stringify(updatedUser));

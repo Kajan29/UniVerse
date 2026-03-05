@@ -40,11 +40,13 @@ api.interceptors.response.use(
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('user');
+          localStorage.removeItem('authSessionExpiresAt');
           window.location.href = '/login';
         }
       } else {
         localStorage.removeItem('accessToken');
         localStorage.removeItem('user');
+        localStorage.removeItem('authSessionExpiresAt');
         window.location.href = '/login';
       }
     }
