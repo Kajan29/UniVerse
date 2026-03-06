@@ -128,10 +128,7 @@ builder.Services.AddControllers();
 
 // Add SportsDbContext
 builder.Services.AddDbContext<SportsDbContext>(options =>
-    options.UseMySql(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        new MySqlServerVersion(new Version(8, 0, 0))
-    )
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString))
 );
 
 // Add Sports Services
