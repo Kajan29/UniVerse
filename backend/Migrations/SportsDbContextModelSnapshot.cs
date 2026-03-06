@@ -20,8 +20,6 @@ namespace UniVerse.Api.Migrations
                 .HasAnnotation("ProductVersion", "8.0.2")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
-            MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
-
             modelBuilder.Entity("UniVerse.Api.Models.SportsCity.Player", b =>
                 {
                     b.Property<int>("Id")
