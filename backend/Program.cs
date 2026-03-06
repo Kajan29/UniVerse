@@ -49,7 +49,7 @@ var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
 var dbName = Environment.GetEnvironmentVariable("DB_NAME");
 var dbUser = Environment.GetEnvironmentVariable("DB_USER");
 var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
- 
+
 string connectionString;
 if (dbHost != null || dbUser != null || dbPassword != null)
 {
@@ -140,9 +140,16 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:5173") // frontend dev server
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+        var frontendUrl = Environment.GetEnvironmentVariable("FRONTEND_URL")
+                          ?? builder.Configuration["App:FrontendUrl"]
+                          ?? "http://localhost:5173";
+        policy.WithOrigins(
+                frontendUrl,
+                "http://localhost:3000"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 

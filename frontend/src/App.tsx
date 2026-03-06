@@ -17,6 +17,7 @@ import MemberAnalytics from './pages/media-club/MemberAnalytics';
 import HeroImageCustomizer from './pages/media-club/HeroImageCustomizer';
 import AIPosterGenerator from './pages/media-club/AIPosterGenerator';
 import EventsDashboard from './pages/event-management';
+import SportsCityDashboard from './pages/SportsCity/Dashboard/AdminDashboard';
 
 // Landing pages
 import Index from './pages/Index';
@@ -192,6 +193,7 @@ function App() {
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 
           {/* Role-based dashboards for club members */}
+<<<<<<< HEAD
           {/* Media Club — nested layout with sidebar */}
           <Route path="/media" element={<ClubLeaderRoute clubType="MediaClub"><MediaLayout /></ClubLeaderRoute>}>
             <Route index element={<MediaDashboard />} />
@@ -200,6 +202,10 @@ function App() {
             <Route path="hero" element={<HeroImageCustomizer />} />
             <Route path="ai-poster" element={<AIPosterGenerator />} />
           </Route>
+=======
+          <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
+          <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCityDashboard /></ClubRoute>} />
+>>>>>>> a990e75 (feat: Load environment variables and refactor SportsCity dashboard access)
           <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement" leadershipOnly><EventsDashboard /></ClubRoute>} />
 
           {/* 404 page */}
