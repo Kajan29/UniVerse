@@ -1,0 +1,28 @@
+.history-container {
+  margin-top: 20px;
+}
+
+.history-container h2 {
+  color: #1e40af;
+}
+
+.history-container table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 30px;
+}
+
+.history-container th, .history-container td {
+  border: 1px solid #ccc;
+  padding: 10px;
+  text-align: center;
+}
+
+.history-container th {
+  background-color: #6366f1;
+  color: white;
+}
+
+.history-container tr:nth-child(even) {
+  background-color: #eef2ff;
+}

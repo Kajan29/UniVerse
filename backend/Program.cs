@@ -9,13 +9,11 @@ using UniVerse.Api.Middleware;
 using UniVerse.Api.Repositories;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services;
-using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
+using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.EventManagement;
-
-// Load .env file if present
-Env.Load();
+using UniVerse.Api.Services.SportsCity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -97,6 +95,30 @@ builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 
 // ---- Controllers ----
 builder.Services.AddControllers();
+
+// Add SportsDbContext
+builder.Services.AddDbContext<SportsDbContext>(options =>
+    options.UseMySql(
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        new MySqlServerVersion(new Version(8, 0, 0))
+    )
+);
+
+// Add Sports Services
+builder.Services.AddScoped<ISportsService, SportsService>();
+builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<IPlayerService, PlayerService>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy.WithOrigins("http://localhost:5173") // frontend dev server
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -145,10 +167,6 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
-
-// ---- Middleware Pipeline ----
-app.UseMiddleware<ErrorHandlerMiddleware>();
-app.UseMiddleware<RequestLoggingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
