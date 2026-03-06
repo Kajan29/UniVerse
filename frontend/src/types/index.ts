@@ -4,3 +4,4 @@ export * from './academic';
 export * from './library';
 export * from './finance';
 export * from './clubManagement';
+export * from './eventManagement';

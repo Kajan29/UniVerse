@@ -18,6 +18,10 @@ public class AppDbContext : DbContext
     public DbSet<LoginLog> LoginLogs { get; set; }
     public DbSet<ClubMembership> ClubMemberships { get; set; }
     public DbSet<Club> Clubs { get; set; }
+    public DbSet<EventFunction> EventFunctions { get; set; }
+    public DbSet<EventActivity> EventActivities { get; set; }
+    public DbSet<EventVolunteerOpportunity> EventVolunteerOpportunities { get; set; }
+    public DbSet<EventMemberRequest> EventMemberRequests { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -145,6 +149,75 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<EventFunction>(entity =>
+        {
+            entity.ToTable("EventFunctions");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.Venue).IsRequired().HasMaxLength(150);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+
+            entity.HasOne(e => e.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EventActivity>(entity =>
+        {
+            entity.ToTable("EventActivities");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.Description).HasMaxLength(400);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+
+            entity.HasOne(e => e.EventFunction)
+                .WithMany(f => f.Activities)
+                .HasForeignKey(e => e.EventFunctionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EventVolunteerOpportunity>(entity =>
+        {
+            entity.ToTable("EventVolunteerOpportunities");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.RoleName).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Notes).HasMaxLength(300);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+
+            entity.HasOne(e => e.EventActivity)
+                .WithMany(a => a.VolunteerOpportunities)
+                .HasForeignKey(e => e.EventActivityId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EventMemberRequest>(entity =>
+        {
+            entity.ToTable("EventMemberRequests");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.RequestedPosition).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Reason).HasMaxLength(400);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+            entity.HasIndex(e => new { e.UserId, e.Status });
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.RequestedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.RequestedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

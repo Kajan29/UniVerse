@@ -12,6 +12,7 @@ using UniVerse.Api.Services;
 using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
+using UniVerse.Api.Services.EventManagement;
 
 // Load .env file if present
 Env.Load();
@@ -91,6 +92,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IClubManagementService, ClubManagementService>();
+builder.Services.AddScoped<IEventManagementService, EventManagementService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 
 // ---- Controllers ----

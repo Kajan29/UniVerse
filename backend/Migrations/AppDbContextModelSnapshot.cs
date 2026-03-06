@@ -524,6 +524,180 @@ namespace UniVerse.Api.Migrations
                     b.ToTable("ClubMemberships", (string)null);
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.EventActivity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EventFunctionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventFunctionId");
+
+                    b.ToTable("EventActivities", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventFunction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime>("EventDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Venue")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("EventFunctions", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventMemberRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestedPosition")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ReviewedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("UserId", "Status");
+
+                    b.ToTable("EventMemberRequests", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerOpportunity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConfirmedCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EventActivityId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NeededCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventActivityId");
+
+                    b.ToTable("EventVolunteerOpportunities", (string)null);
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.ClubMembership", b =>
                 {
                     b.HasOne("UniVerse.Api.Models.Club", "Club")
@@ -542,6 +716,65 @@ namespace UniVerse.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.EventActivity", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.EventFunction", "EventFunction")
+                        .WithMany("Activities")
+                        .HasForeignKey("EventFunctionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EventFunction");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventFunction", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventMemberRequest", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerOpportunity", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.EventActivity", "EventActivity")
+                        .WithMany("VolunteerOpportunities")
+                        .HasForeignKey("EventActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EventActivity");
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.User", b =>
                 {
                     b.Navigation("ClubMemberships");
@@ -550,6 +783,16 @@ namespace UniVerse.Api.Migrations
             modelBuilder.Entity("UniVerse.Api.Models.Club", b =>
                 {
                     b.Navigation("Memberships");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventActivity", b =>
+                {
+                    b.Navigation("VolunteerOpportunities");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventFunction", b =>
+                {
+                    b.Navigation("Activities");
                 });
 #pragma warning restore 612, 618
         }

@@ -160,6 +160,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(updatedUser);
   };
 
+  const normalizeClubType = (value: string): string => {
+    return (value || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  };
+
+  const isLeadershipPosition = (position?: string): boolean => {
+    if (!position) return false;
+
+    const normalized = position.toLowerCase();
+    return normalized === 'president'
+      || normalized === 'vicepresident'
+      || normalized === 'vice president'
+      || normalized === 'secretary'
+      || normalized === 'treasurer';
+  };
+
   const hasRole = (role: string): boolean => {
     if (!user) return false;
     return user.role?.toLowerCase() === role.toLowerCase() || user.userType?.toLowerCase() === role.toLowerCase();
@@ -171,22 +186,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const hasLeadershipRole = (): boolean => {
     if (!user || !user.clubMemberships) return false;
-    return user.clubMemberships.some(m => m.isLeadership);
+    return user.clubMemberships.some(m => m.isLeadership || isLeadershipPosition(m.position));
   };
 
   const getLeadershipClubs = (): ClubMembershipInfo[] => {
     if (!user || !user.clubMemberships) return [];
-    return user.clubMemberships.filter(m => m.isLeadership);
+    return user.clubMemberships.filter(m => m.isLeadership || isLeadershipPosition(m.position));
   };
 
   const isClubLeader = (clubType: string): boolean => {
     if (!user || !user.clubMemberships) return false;
-    return user.clubMemberships.some(m => m.clubType === clubType && m.isLeadership);
+
+    const requestedClub = normalizeClubType(clubType);
+    return user.clubMemberships.some(m => {
+      const membershipClub = normalizeClubType(m.clubType);
+      return membershipClub === requestedClub && (m.isLeadership || isLeadershipPosition(m.position));
+    });
   };
 
   const isClubMember = (clubType: string): boolean => {
     if (!user || !user.clubMemberships) return false;
-    return user.clubMemberships.some(m => m.clubType === clubType);
+
+    const requestedClub = normalizeClubType(clubType);
+    return user.clubMemberships.some(m => normalizeClubType(m.clubType) === requestedClub);
   };
 
   const hasAnyClubMembership = (): boolean => {

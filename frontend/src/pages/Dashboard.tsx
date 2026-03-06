@@ -91,6 +91,7 @@ function Dashboard() {
               {clubMemberships.map((membership) => {
                 const clubInfo = clubDashboardPaths[membership.clubType];
                 if (!clubInfo) return null;
+                if (membership.clubType === 'EventManagement' && !membership.isLeadership) return null;
                 return (
                   <Link
                     key={membership.clubType}

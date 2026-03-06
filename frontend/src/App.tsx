@@ -11,7 +11,7 @@ import Profile from './pages/Profile';
 // Club dashboards (separate folders)
 import MediaDashboard from './pages/media-club';
 import SportsDashboard from './pages/sports-club';
-import EventsDashboard from './pages/events-club';
+import EventsDashboard from './pages/event-management';
 
 // Landing pages
 import Index from './pages/Index';
@@ -68,8 +68,8 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 }
 
 // Club route wrapper — redirects users who are not members of the specified club
-function ClubRoute({ children, clubType }: { children: React.ReactNode; clubType: string }) {
-  const { isAuthenticated, isLoading, user, isClubMember, isAdmin } = useAuth();
+function ClubRoute({ children, clubType, leadershipOnly = false }: { children: React.ReactNode; clubType: string; leadershipOnly?: boolean }) {
+  const { isAuthenticated, isLoading, user, isClubMember, isClubLeader, isAdmin } = useAuth();
 
   if (isLoading) {
     return (
@@ -96,6 +96,10 @@ function ClubRoute({ children, clubType }: { children: React.ReactNode; clubType
 
   // Check if user is a member of this club
   if (!isClubMember(clubType)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (leadershipOnly && !isClubLeader(clubType)) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -145,7 +149,7 @@ function App() {
           {/* Role-based dashboards for club members */}
           <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
           <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub"><SportsDashboard /></ClubRoute>} />
-          <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement"><EventsDashboard /></ClubRoute>} />
+          <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement" leadershipOnly><EventsDashboard /></ClubRoute>} />
 
           {/* 404 page */}
           <Route path="*" element={<NotFound />} />
