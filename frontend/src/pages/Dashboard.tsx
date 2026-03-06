@@ -19,13 +19,35 @@ const clubDashboardPaths: Record<string, { path: string; label: string; icon: st
 };
 
 function Dashboard() {
-  const { user, logout, isAdmin, getClubMemberships, hasAnyClubMembership } = useAuth();
+  const { user, logout, isAdmin, getClubMemberships, hasAnyClubMembership, isClubLeader, isLoading } = useAuth();
   const navigate = useNavigate();
+
+  // Wait for authentication to load before checking redirects
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   // Redirect admin users to admin dashboard
   if (isAdmin()) {
     return <Navigate to="/admin/dashboard" replace />;
   }
+
+  // Auto-redirect Event Management leaders to their dashboard
+  if (isClubLeader('EventManagement')) {
+    return <Navigate to="/events-manage" replace />;
+  }
+
+  // Debug: Log club memberships
+  console.log('User club memberships:', getClubMemberships());
+  console.log('Is Event Management Leader?', isClubLeader('EventManagement'));
+  console.log('Is Event Management Member?', getClubMemberships().some(m => m.clubType.toLowerCase().includes('event')));
 
   const handleLogout = async () => {
     await logout();
@@ -81,6 +103,49 @@ function Dashboard() {
           </p>
         </div>
 
+        {/* Debug Section - Show Event Management link for testing */}
+        {getClubMemberships().some(m => m.clubType.toLowerCase().includes('event')) && (
+          <div className="mb-8 bg-gradient-to-br from-yellow-50 to-orange-50 border-2 border-yellow-300 rounded-2xl p-6 shadow-lg">
+            <h3 className="text-xl font-bold text-yellow-900 mb-4 flex items-center gap-2">
+              🔍 Debug Panel: Event Management Access
+            </h3>
+            <div className="space-y-3 text-sm mb-6 bg-white rounded-lg p-4 font-mono">
+              <div className="flex items-start gap-2">
+                <strong className="text-gray-700 min-w-[140px]:">Is Leader Check:</strong>
+                <span className={isClubLeader('EventManagement') ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>
+                  {isClubLeader('EventManagement') ? '✅ YES - Should redirect!' : '❌ NO - Won\'t redirect'}
+                </span>
+              </div>
+              <div className="flex items-start gap-2">
+                <strong className="text-gray-700 min-w-[140px]">User Email:</strong>
+                <span className="text-gray-900">{user?.email}</span>
+              </div>
+              {getClubMemberships().map((m, i) => (
+                <div key={i} className="border-t pt-2 mt-2">
+                  <div className="text-xs text-gray-500 mb-1">Membership #{i + 1}</div>
+                  <div><strong>Club Type:</strong> {m.clubType}</div>
+                  <div><strong>Position:</strong> {m.position} {m.positionDisplayName && `(${m.positionDisplayName})`}</div>
+                  <div><strong>Is Leadership Flag:</strong> {m.isLeadership ? '✅ true' : '❌ false'}</div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-3">
+              <Link
+                to="/events-manage"
+                className="inline-flex items-center gap-2 bg-violet-600 text-white px-6 py-3 rounded-lg hover:bg-violet-700 transition-colors font-semibold shadow-md"
+              >
+                🎉 Manual Access: Go to Event Management Dashboard
+              </Link>
+              <button
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center gap-2 bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition-colors font-semibold"
+              >
+                🔄 Reload Page
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Club Memberships Section - Only show if user has club memberships */}
         {hasAnyClubMembership() && (
           <div className="mb-8">
@@ -91,7 +156,10 @@ function Dashboard() {
               {clubMemberships.map((membership) => {
                 const clubInfo = clubDashboardPaths[membership.clubType];
                 if (!clubInfo) return null;
-                if (membership.clubType === 'EventManagement' && !membership.isLeadership) return null;
+                
+                // Hide Event Management card completely (leaders are auto-redirected)
+                if (membership.clubType === 'EventManagement') return null;
+                
                 return (
                   <Link
                     key={membership.clubType}

@@ -132,6 +132,45 @@ public class EventManagementController : ControllerBase
         return Ok(new { message = result.Message });
     }
 
+    [HttpGet("members/summary")]
+    public async Task<IActionResult> GetMemberSummary()
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.GetMemberSummaryAsync();
+        return Ok(result.Data);
+    }
+
+    [HttpPut("members/{membershipId:int}/position")]
+    public async Task<IActionResult> UpdateMemberPosition(int membershipId, [FromBody] UpdateEventMemberPositionDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Invalid request data." });
+
+        var result = await _service.UpdateMemberPositionAsync(membershipId, dto.Position, GetUserId());
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = $"Position updated to {dto.Position}.", membership = result.Data });
+    }
+
+    [HttpDelete("members/{membershipId:int}")]
+    public async Task<IActionResult> RemoveMember(int membershipId)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.RemoveMemberAsync(membershipId, GetUserId());
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
     private int GetUserId()
     {
         var claim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst("userId");
@@ -152,11 +191,16 @@ public class EventManagementController : ControllerBase
         if (userId <= 0)
             return Unauthorized(new { message = "Invalid user context." });
 
+        // Check if user has Event Management leadership position
+        // Inline the leadership check to avoid EF translation issues
         var canAccess = await _context.ClubMemberships.AnyAsync(m =>
             m.UserId == userId &&
             m.IsActive &&
             m.ClubType == Clubs.EventManagement &&
-            ClubPositions.IsLeadershipPosition(m.Position));
+            (m.Position == ClubPositions.President || 
+             m.Position == ClubPositions.VicePresident || 
+             m.Position == ClubPositions.Secretary || 
+             m.Position == ClubPositions.Treasurer));
 
         if (!canAccess)
             return Forbid();

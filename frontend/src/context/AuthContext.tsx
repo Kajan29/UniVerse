@@ -198,10 +198,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user || !user.clubMemberships) return false;
 
     const requestedClub = normalizeClubType(clubType);
-    return user.clubMemberships.some(m => {
+    console.log('[isClubLeader] Checking for:', clubType, '→ normalized:', requestedClub);
+    
+    const result = user.clubMemberships.some(m => {
       const membershipClub = normalizeClubType(m.clubType);
-      return membershipClub === requestedClub && (m.isLeadership || isLeadershipPosition(m.position));
+      const isMatch = membershipClub === requestedClub;
+      const isLeader = m.isLeadership || isLeadershipPosition(m.position);
+      
+      console.log('[isClubLeader] Membership:', {
+        original: m.clubType,
+        normalized: membershipClub,
+        position: m.position,
+        isLeadership: m.isLeadership,
+        isLeadershipPosition: isLeadershipPosition(m.position),
+        isMatch,
+        isLeader,
+        passes: isMatch && isLeader
+      });
+      
+      return isMatch && isLeader;
     });
+    
+    console.log('[isClubLeader] Final result:', result);
+    return result;
   };
 
   const isClubMember = (clubType: string): boolean => {

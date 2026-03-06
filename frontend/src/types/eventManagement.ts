@@ -51,9 +51,13 @@ export interface EventClubMember {
   userId: number;
   fullName: string;
   email: string;
+  studentId?: string;
+  department?: string;
   position: string;
   positionDisplayName: string;
+  isLeadership: boolean;
   joinedAt: string;
+  positionUpdatedAt?: string;
 }
 
 export interface EventMemberRequest {
@@ -71,9 +75,25 @@ export interface EventUserSearchItem {
   userId: number;
   fullName: string;
   email: string;
+  studentId?: string;
   department?: string;
   alreadyMember: boolean;
   hasPendingRequest: boolean;
+}
+
+export interface EventMemberSummary {
+  totalMembers: number;
+  leadershipCount: number;
+  regularMemberCount: number;
+  pendingRequests: number;
+  president?: EventClubMember;
+  vicePresident?: EventClubMember;
+  secretary?: EventClubMember;
+  treasurer?: EventClubMember;
+  presidentAvailable: boolean;
+  vicePresidentAvailable: boolean;
+  secretaryAvailable: boolean;
+  treasurerAvailable: boolean;
 }
 
 export interface CreateVolunteerOpportunityPayload {

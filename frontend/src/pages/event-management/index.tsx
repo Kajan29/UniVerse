@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { cn } from '../../utils/cn';
-import { useAuth } from '../../context/AuthContext';
 import eventManagementService from '../../services/eventManagementService';
 import type {
   EventClubMember,
   EventDashboardStats,
   EventFunctionListItem,
   EventMemberRequest,
+  EventMemberSummary,
 } from '../../types/eventManagement';
 
 // Layout Components
@@ -35,12 +34,6 @@ const pageTitles: Record<PageKey, string> = {
 };
 
 function EventManagementDashboard() {
-  const { isClubLeader, isAdmin } = useAuth();
-
-  if (!isClubLeader('EventManagement') && !isAdmin()) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
   const [activeItem, setActiveItem] = useState<PageKey>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -53,6 +46,7 @@ function EventManagementDashboard() {
   const [functions, setFunctions] = useState<EventFunctionListItem[]>([]);
   const [members, setMembers] = useState<EventClubMember[]>([]);
   const [pendingRequests, setPendingRequests] = useState<EventMemberRequest[]>([]);
+  const [memberSummary, setMemberSummary] = useState<EventMemberSummary | null>(null);
 
   const toggleDark = () => {
     setDarkMode((d) => {
@@ -66,17 +60,19 @@ function EventManagementDashboard() {
     setError('');
 
     try {
-      const [dashboardData, functionData, memberData, requestData] = await Promise.all([
+      const [dashboardData, functionData, memberData, requestData, summaryData] = await Promise.all([
         eventManagementService.getDashboardStats(),
         eventManagementService.getFunctions(),
         eventManagementService.getMembers(),
         eventManagementService.getPendingMemberRequests(),
+        eventManagementService.getMemberSummary(),
       ]);
 
       setStats(dashboardData);
       setFunctions(functionData);
       setMembers(memberData);
       setPendingRequests(requestData);
+      setMemberSummary(summaryData);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to load event dashboard data.');
     } finally {
@@ -128,6 +124,26 @@ function EventManagementDashboard() {
     }
   };
 
+  const handleUpdatePosition = async (membershipId: number, position: string) => {
+    try {
+      await eventManagementService.updateMemberPosition(membershipId, position);
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update member position.');
+      throw err;
+    }
+  };
+
+  const handleRemoveMember = async (membershipId: number) => {
+    try {
+      await eventManagementService.removeMember(membershipId);
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to remove member.');
+      throw err;
+    }
+  };
+
   const PageComponent = pageComponents[activeItem];
   const pageTitle = pageTitles[activeItem] || activeItem;
 
@@ -140,9 +156,12 @@ function EventManagementDashboard() {
         return {
           members,
           pendingRequests,
+          summary: memberSummary,
           onSearch: handleSearchUsers,
           onCreateRequest: handleCreateMemberRequest,
           onReviewRequest: handleReviewRequest,
+          onUpdatePosition: handleUpdatePosition,
+          onRemoveMember: handleRemoveMember,
         };
       case 'events':
         return { onCreate: handleCreateFunction };

@@ -16,4 +16,9 @@ public interface IEventManagementService
 
     Task<ServiceResult<List<EventClubMemberDto>>> GetClubMembersAsync();
     Task<ServiceResult<List<EventUserSearchItemDto>>> SearchUsersAsync(string query);
+
+    // Member management
+    Task<ServiceResult<EventMemberSummaryDto>> GetMemberSummaryAsync();
+    Task<ServiceResult<EventClubMemberDto>> UpdateMemberPositionAsync(int membershipId, string newPosition, int updatedByUserId);
+    Task<ServiceResult> RemoveMemberAsync(int membershipId, int removedByUserId);
 }

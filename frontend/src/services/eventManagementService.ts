@@ -6,6 +6,7 @@ import type {
   EventClubMember,
   EventMemberRequest,
   EventUserSearchItem,
+  EventMemberSummary,
   CreateEventFunctionPayload,
   CreateEventMemberRequestPayload,
 } from '../types/eventManagement';
@@ -55,6 +56,21 @@ export const eventManagementService = {
 
   reviewMemberRequest: async (requestId: number, approve: boolean): Promise<{ message: string }> => {
     const response = await api.post(`${BASE_URL}/member-requests/${requestId}/review`, { approve });
+    return response.data;
+  },
+
+  getMemberSummary: async (): Promise<EventMemberSummary> => {
+    const response = await api.get(`${BASE_URL}/members/summary`);
+    return response.data;
+  },
+
+  updateMemberPosition: async (membershipId: number, position: string): Promise<{ message: string; membership: EventClubMember }> => {
+    const response = await api.put(`${BASE_URL}/members/${membershipId}/position`, { position });
+    return response.data;
+  },
+
+  removeMember: async (membershipId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/members/${membershipId}`);
     return response.data;
   },
 };

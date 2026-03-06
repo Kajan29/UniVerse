@@ -145,9 +145,13 @@ public class EventClubMemberDto
     public int UserId { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
+    public string? Department { get; set; }
     public string Position { get; set; } = string.Empty;
     public string PositionDisplayName { get; set; } = string.Empty;
+    public bool IsLeadership { get; set; }
     public DateTime JoinedAt { get; set; }
+    public DateTime? PositionUpdatedAt { get; set; }
 }
 
 public class EventUserSearchItemDto
@@ -155,7 +159,30 @@ public class EventUserSearchItemDto
     public int UserId { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
     public string? Department { get; set; }
     public bool AlreadyMember { get; set; }
     public bool HasPendingRequest { get; set; }
+}
+
+public class UpdateEventMemberPositionDto
+{
+    [Required]
+    public string Position { get; set; } = "Member";
+}
+
+public class EventMemberSummaryDto
+{
+    public int TotalMembers { get; set; }
+    public int LeadershipCount { get; set; }
+    public int RegularMemberCount { get; set; }
+    public int PendingRequests { get; set; }
+    public EventClubMemberDto? President { get; set; }
+    public EventClubMemberDto? VicePresident { get; set; }
+    public EventClubMemberDto? Secretary { get; set; }
+    public EventClubMemberDto? Treasurer { get; set; }
+    public bool PresidentAvailable { get; set; }
+    public bool VicePresidentAvailable { get; set; }
+    public bool SecretaryAvailable { get; set; }
+    public bool TreasurerAvailable { get; set; }
 }
