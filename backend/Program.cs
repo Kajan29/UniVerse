@@ -19,6 +19,9 @@ Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
+// ---- Load .env file ----
+DotNetEnv.Env.Load();
+
 // ---- Configuration (env-first, falls back to appsettings) ----
 var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET")
                 ?? builder.Configuration["Jwt:Secret"]
@@ -39,14 +42,23 @@ var jwtRefreshDays = int.Parse(
     ?? "7");
 
 // ---- Database ----
-var dbHost = Environment.GetEnvironmentVariable("DB_HOST") ?? "localhost";
-var dbPort = Environment.GetEnvironmentVariable("DB_PORT") ?? "3306";
-var dbName = Environment.GetEnvironmentVariable("DB_NAME") ?? "universe_db";
-var dbUser = Environment.GetEnvironmentVariable("DB_USER") ?? "root";
-var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "root";
-var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
+var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
+var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
+var dbName = Environment.GetEnvironmentVariable("DB_NAME");
+var dbUser = Environment.GetEnvironmentVariable("DB_USER");
+var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
+
+string connectionString;
+if (dbHost != null || dbUser != null || dbPassword != null)
+{
+    connectionString = $"Server={dbHost ?? "localhost"};Port={dbPort ?? "3306"};Database={dbName ?? "universe_db"};User={dbUser ?? "root"};Password={dbPassword ?? "root"};";
+}
+else
+{
+    connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
                        ?? builder.Configuration.GetConnectionString("DefaultConnection")
-                       ?? $"Server={dbHost};Port={dbPort};Database={dbName};User={dbUser};Password={dbPassword};";
+                       ?? "Server=localhost;Port=3306;Database=universe_db;User=root;Password=root;";
+}
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
@@ -123,24 +135,6 @@ builder.Services.AddSwaggerGen(c =>
             },
             Array.Empty<string>()
         }
-    });
-});
-
-// ---- CORS ----
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowFrontend", policy =>
-    {
-        var frontendUrl = Environment.GetEnvironmentVariable("FRONTEND_URL")
-                          ?? builder.Configuration["App:FrontendUrl"]
-                          ?? "http://localhost:5173";
-        policy.WithOrigins(
-                frontendUrl,
-                "http://localhost:3000"
-            )
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
     });
 });
 
