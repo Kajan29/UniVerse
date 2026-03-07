@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
+using UniVerse.Api.Models.SportsBooking;
 
 namespace UniVerse.Api.Data;
 
@@ -29,6 +30,10 @@ public class AppDbContext : DbContext
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
+    
+    // Sports Booking tables
+    public DbSet<Facility> Facilities { get; set; }
+    public DbSet<Booking> Bookings { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -334,6 +339,47 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.UpdatedByAdmin)
                 .WithMany()
                 .HasForeignKey(e => e.UpdatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Facility configuration
+        modelBuilder.Entity<Facility>(entity =>
+        {
+            entity.ToTable("facilities");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.SportType).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Location).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.Rules).HasMaxLength(2000);
+            entity.Property(e => e.PricePerHour).HasPrecision(10, 2);
+        });
+
+        // Booking configuration
+        modelBuilder.Entity<Booking>(entity =>
+        {
+            entity.ToTable("bookings");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.StudentId, e.BookingDate });
+            entity.HasIndex(e => new { e.FacilityId, e.BookingDate, e.Status });
+            entity.Property(e => e.Purpose).HasMaxLength(500);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.Property(e => e.TotalAmount).HasPrecision(10, 2);
+
+            entity.HasOne(e => e.Facility)
+                .WithMany(f => f.Bookings)
+                .HasForeignKey(e => e.FacilityId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Student)
+                .WithMany()
+                .HasForeignKey(e => e.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ApprovedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.ApprovedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
     }
