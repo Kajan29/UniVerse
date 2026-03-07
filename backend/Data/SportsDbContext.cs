@@ -20,6 +20,7 @@ public class SportsDbContext : DbContext
         // Configure Sport entity
         modelBuilder.Entity<Sport>(entity =>
         {
+            entity.ToTable("sports");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
             entity.Property(e => e.Description).HasMaxLength(500);
@@ -29,6 +30,7 @@ public class SportsDbContext : DbContext
         // Configure Team entity
         modelBuilder.Entity<Team>(entity =>
         {
+            entity.ToTable("teams");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
             entity.HasOne(e => e.Sport)
@@ -39,6 +41,7 @@ public class SportsDbContext : DbContext
         // Configure Player entity and relations
         modelBuilder.Entity<Player>(entity =>
         {
+            entity.ToTable("players");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.FullName).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Role).IsRequired().HasMaxLength(50);

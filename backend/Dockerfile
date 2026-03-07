@@ -10,6 +10,6 @@ RUN dotnet publish "UniVerse.Api.csproj" -c Release -o /app/publish /p:UseAppHos
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
-EXPOSE 5000
+EXPOSE 5001
 COPY --from=publish /app/publish .
 ENTRYPOINT ["dotnet", "UniVerse.Api.dll"]

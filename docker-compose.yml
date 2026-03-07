@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      ASPNETCORE_URLS: http://+:5000
+      ASPNETCORE_URLS: http://+:5001
       ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-universe_db};User=${MYSQL_USER:-universe_user};Password=${MYSQL_PASSWORD:-universe_password};
       DB_CONNECTION_STRING: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-universe_db};User=${MYSQL_USER:-universe_user};Password=${MYSQL_PASSWORD:-universe_password};
       JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key-change-this-in-production}
@@ -54,14 +54,14 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
     ports:
-      - "5000:5000"
+      - "5001:5001"
     depends_on:
       mysql:
         condition: service_healthy
     networks:
       - universe-network
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:5000/api/health || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:5001/api/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -73,11 +73,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - VITE_API_URL=http://localhost:5000
+        - VITE_API_URL=http://localhost:5001
     container_name: universe-frontend
     restart: unless-stopped
     environment:
-      - VITE_API_URL=http://localhost:5000
+      - VITE_API_URL=http://localhost:5001
     ports:
       - "80:80"
     depends_on:

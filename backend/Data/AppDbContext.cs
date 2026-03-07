@@ -37,7 +37,7 @@ public class AppDbContext : DbContext
         // User configuration
         modelBuilder.Entity<User>(entity =>
         {
-            entity.ToTable("Users");
+            entity.ToTable("users");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.Username).IsUnique();
@@ -60,7 +60,7 @@ public class AppDbContext : DbContext
         // Admin configuration
         modelBuilder.Entity<Admin>(entity =>
         {
-            entity.ToTable("Admins");
+            entity.ToTable("admins");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.Property(e => e.Email).IsRequired().HasMaxLength(100);
@@ -74,7 +74,7 @@ public class AppDbContext : DbContext
         // RefreshToken configuration
         modelBuilder.Entity<RefreshToken>(entity =>
         {
-            entity.ToTable("RefreshTokens");
+            entity.ToTable("refreshtokens");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Token).IsUnique();
             entity.Property(e => e.Token).IsRequired().HasMaxLength(500);
@@ -87,7 +87,7 @@ public class AppDbContext : DbContext
         // EmailOTP configuration
         modelBuilder.Entity<EmailOTP>(entity =>
         {
-            entity.ToTable("EmailOTPs");
+            entity.ToTable("emailotps");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Email);
             entity.HasIndex(e => new { e.Email, e.Purpose });
@@ -99,7 +99,7 @@ public class AppDbContext : DbContext
         // LoginLog configuration
         modelBuilder.Entity<LoginLog>(entity =>
         {
-            entity.ToTable("LoginLogs");
+            entity.ToTable("loginlogs");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Email);
             entity.Property(e => e.Email).HasMaxLength(100);
@@ -112,7 +112,7 @@ public class AppDbContext : DbContext
         // ActivityLog configuration
         modelBuilder.Entity<ActivityLog>(entity =>
         {
-            entity.ToTable("ActivityLogs");
+            entity.ToTable("activitylogs");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.EntityType);
             entity.Property(e => e.Action).IsRequired().HasMaxLength(100);
@@ -124,7 +124,7 @@ public class AppDbContext : DbContext
         // ClubMembership configuration
         modelBuilder.Entity<ClubMembership>(entity =>
         {
-            entity.ToTable("ClubMemberships");
+            entity.ToTable("clubmemberships");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.UserId, e.ClubType }).IsUnique(); // One membership per club per user
             entity.Property(e => e.ClubType).IsRequired().HasMaxLength(30);
@@ -147,7 +147,7 @@ public class AppDbContext : DbContext
         // Club configuration
         modelBuilder.Entity<Club>(entity =>
         {
-            entity.ToTable("Clubs");
+            entity.ToTable("clubs");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.ClubType).IsUnique();
             entity.Property(e => e.ClubType).IsRequired().HasMaxLength(30);
@@ -158,7 +158,7 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<EventFunction>(entity =>
         {
-            entity.ToTable("EventFunctions");
+            entity.ToTable("eventfunctions");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
             entity.Property(e => e.Description).HasMaxLength(500);
@@ -173,7 +173,7 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<EventActivity>(entity =>
         {
-            entity.ToTable("EventActivities");
+            entity.ToTable("eventactivities");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
             entity.Property(e => e.Category).IsRequired().HasMaxLength(80);
@@ -188,7 +188,7 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<EventVolunteerOpportunity>(entity =>
         {
-            entity.ToTable("EventVolunteerOpportunities");
+            entity.ToTable("eventvolunteeropportunities");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.RoleName).IsRequired().HasMaxLength(120);
             entity.Property(e => e.Notes).HasMaxLength(300);
@@ -202,7 +202,7 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<EventMemberRequest>(entity =>
         {
-            entity.ToTable("EventMemberRequests");
+            entity.ToTable("eventmemberrequests");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.RequestedPosition).IsRequired().HasMaxLength(30);
             entity.Property(e => e.Reason).HasMaxLength(400);
