@@ -1,0 +1,159 @@
+import { TableType } from './types';
+
+interface FurnitureRendererProps {
+  type: TableType;
+  hasPlug: boolean;
+  tableNumber: number;
+  isGhost?: boolean;
+  scale?: number;
+}
+
+const CHAIR_W = 18;
+const CHAIR_H = 16;
+const CHAIR_R = 3;
+const TBL_H = 14;
+
+/** Pure SVG-based 2D furniture renderer */
+export const FurnitureRenderer = ({
+  type,
+  hasPlug,
+  tableNumber,
+  isGhost = false,
+  scale = 1,
+}: FurnitureRendererProps) => {
+  const opacity = isGhost ? 0.5 : 1;
+
+  // Dimensions vary per type
+  const configs: Record<TableType, { w: number; h: number; chairs: { x: number; y: number; rot: number }[] }> = {
+    'one-side-2chair': {
+      w: 90,
+      h: 60,
+      chairs: [
+        { x: 16, y: 4, rot: 0 },
+        { x: 56, y: 4, rot: 0 },
+      ],
+    },
+    'double-side-2chair': {
+      w: 90,
+      h: 80,
+      chairs: [
+        { x: 16, y: 4, rot: 0 },
+        { x: 56, y: 4, rot: 0 },
+        { x: 16, y: 60, rot: 180 },
+        { x: 56, y: 60, rot: 180 },
+      ],
+    },
+    'double-side-3chair': {
+      w: 120,
+      h: 80,
+      chairs: [
+        { x: 8, y: 4, rot: 0 },
+        { x: 42, y: 4, rot: 0 },
+        { x: 76, y: 4, rot: 0 },
+        { x: 8, y: 60, rot: 180 },
+        { x: 42, y: 60, rot: 180 },
+        { x: 76, y: 60, rot: 180 },
+      ],
+    },
+  };
+
+  const cfg = configs[type];
+  const tableY = type === 'one-side-2chair' ? 28 : 33;
+  const tableW = cfg.w - 16;
+
+  return (
+    <svg
+      width={cfg.w * scale}
+      height={cfg.h * scale}
+      viewBox={`0 0 ${cfg.w} ${cfg.h}`}
+      style={{ opacity, display: 'block' }}
+    >
+      {/* Table body */}
+      <rect
+        x={8}
+        y={tableY}
+        width={tableW}
+        height={TBL_H}
+        rx={3}
+        fill={hasPlug ? '#7c3aed' : '#475569'}
+        stroke={hasPlug ? '#a78bfa' : '#64748b'}
+        strokeWidth={1.5}
+      />
+      {/* Plug indicator */}
+      {hasPlug && (
+        <>
+          <circle cx={cfg.w / 2} cy={tableY + TBL_H / 2} r={3.5} fill="#fbbf24" stroke="#f59e0b" strokeWidth={1} />
+          <line x1={cfg.w / 2 - 1.5} y1={tableY + TBL_H / 2 - 1} x2={cfg.w / 2 + 1.5} y2={tableY + TBL_H / 2 - 1} stroke="#92400e" strokeWidth={0.8} />
+          <line x1={cfg.w / 2 - 1.5} y1={tableY + TBL_H / 2 + 1} x2={cfg.w / 2 + 1.5} y2={tableY + TBL_H / 2 + 1} stroke="#92400e" strokeWidth={0.8} />
+        </>
+      )}
+
+      {/* Table number label */}
+      <text
+        x={cfg.w / 2}
+        y={tableY + TBL_H / 2 + (hasPlug ? -5 : 1)}
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fill="white"
+        fontSize={hasPlug ? 6 : 8}
+        fontWeight="bold"
+        fontFamily="Inter, system-ui, sans-serif"
+      >
+        T{tableNumber}
+      </text>
+
+      {/* Chairs */}
+      {cfg.chairs.map((chair, i) => {
+        const chairNum = i + 1;
+        return (
+          <g key={i} transform={`translate(${chair.x}, ${chair.y}) rotate(${chair.rot}, ${CHAIR_W / 2}, ${CHAIR_H / 2})`}>
+            {/* Chair seat */}
+            <rect
+              x={0}
+              y={2}
+              width={CHAIR_W}
+              height={CHAIR_H - 4}
+              rx={CHAIR_R}
+              fill="#3b82f6"
+              stroke="#2563eb"
+              strokeWidth={1}
+            />
+            {/* Chair back */}
+            <rect
+              x={1}
+              y={0}
+              width={CHAIR_W - 2}
+              height={4}
+              rx={2}
+              fill="#1d4ed8"
+              stroke="#1e40af"
+              strokeWidth={0.8}
+            />
+            {/* Chair number */}
+            <text
+              x={CHAIR_W / 2}
+              y={CHAIR_H / 2 + 1}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fill="white"
+              fontSize={6}
+              fontWeight="600"
+              fontFamily="Inter, system-ui, sans-serif"
+            >
+              {chairNum}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/** Get the bounding size for a furniture type */
+export const getFurnitureSize = (type: TableType): { w: number; h: number } => {
+  switch (type) {
+    case 'one-side-2chair': return { w: 90, h: 60 };
+    case 'double-side-2chair': return { w: 90, h: 80 };
+    case 'double-side-3chair': return { w: 120, h: 80 };
+  }
+};
