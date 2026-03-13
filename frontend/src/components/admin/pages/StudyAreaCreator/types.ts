@@ -9,6 +9,7 @@ export interface RoomConfig {
   color: string;
   furniture: FurnitureItem[];
   createdAt: string;
+  updatedAt: string;
 }
 
 export type TableType = 
@@ -32,6 +33,12 @@ export interface DragItem {
   hasPlug: boolean;
 }
 
+export interface RoomMetrics {
+  tables: number;
+  chairs: number;
+  plugTables: number;
+}
+
 export const TABLE_LABELS: Record<TableType, string> = {
   'one-side-2chair': '1-Side (2 Chairs)',
   'double-side-2chair': '2-Side (4 Chairs)',
@@ -49,3 +56,20 @@ export const ROOM_PRESETS: { label: string; width: number; height: number }[] = 
   { label: 'Large (8m × 6m)', width: 800, height: 600 },
   { label: 'Extra Large (10m × 8m)', width: 1000, height: 800 },
 ];
+
+export const getChairCountForType = (type: TableType): number => {
+  switch (type) {
+    case 'one-side-2chair':
+      return 2;
+    case 'double-side-2chair':
+      return 4;
+    case 'double-side-3chair':
+      return 6;
+  }
+};
+
+export const getRoomMetrics = (furniture: FurnitureItem[]): RoomMetrics => ({
+  tables: furniture.length,
+  chairs: furniture.reduce((total, item) => total + getChairCountForType(item.type), 0),
+  plugTables: furniture.filter((item) => item.hasPlug).length,
+});

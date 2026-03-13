@@ -1,6 +1,6 @@
 import { Plus, Trash2, Edit3, LayoutGrid, ChevronRight } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
-import { RoomConfig } from './types';
+import { RoomConfig, getRoomMetrics } from './types';
 
 interface RoomListSidebarProps {
   rooms: RoomConfig[];
@@ -53,6 +53,7 @@ export const RoomListSidebar = ({
 
         {rooms.map((room) => {
           const isActive = activeRoomId === room.id;
+          const metrics = getRoomMetrics(room.furniture);
           return (
             <div
               key={room.id}
@@ -75,7 +76,10 @@ export const RoomListSidebar = ({
                   {room.name}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
-                  {room.furniture.length} items · {room.width / 100}×{room.height / 100}m
+                  {metrics.tables} tables · {metrics.chairs} chairs · {room.width / 100}×{room.height / 100}m
+                </p>
+                <p className="text-[10px] text-muted-foreground/80 mt-0.5">
+                  {metrics.plugTables} plug tables · Updated {new Date(room.updatedAt).toLocaleDateString()}
                 </p>
               </div>
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">

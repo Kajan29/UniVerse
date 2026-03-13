@@ -6,7 +6,7 @@ import { RoomConfig, RoomShape, ROOM_COLORS, ROOM_PRESETS } from './types';
 interface CreateRoomModalProps {
   open: boolean;
   onClose: () => void;
-  onCreate: (room: Omit<RoomConfig, 'id' | 'furniture' | 'createdAt'>) => void;
+  onCreate: (room: Omit<RoomConfig, 'id' | 'furniture' | 'createdAt' | 'updatedAt'>) => Promise<void> | void;
 }
 
 const shapes: { id: RoomShape; label: string; icon: React.ReactNode }[] = [
@@ -56,20 +56,32 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
   const [customW, setCustomW] = useState(600);
   const [customH, setCustomH] = useState(400);
   const [useCustom, setUseCustom] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (!open) return null;
 
   const w = useCustom ? customW : ROOM_PRESETS[presetIdx].width;
   const h = useCustom ? customH : ROOM_PRESETS[presetIdx].height;
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!name.trim()) return;
-    onCreate({ name: name.trim(), width: w, height: h, shape, color });
-    setName('');
-    setShape('rectangle');
-    setColor(ROOM_COLORS[0]);
-    setPresetIdx(1);
-    onClose();
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      await onCreate({ name: name.trim(), width: w, height: h, shape, color });
+      setName('');
+      setShape('rectangle');
+      setColor(ROOM_COLORS[0]);
+      setPresetIdx(1);
+      setUseCustom(false);
+      onClose();
+    } catch {
+      setSubmitError('Room could not be saved. Check the server connection and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -93,6 +105,12 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
         </div>
 
         <div className="p-5 space-y-5">
+          {submitError && (
+            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              {submitError}
+            </div>
+          )}
+
           {/* Room Name */}
           <div>
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Room Name</label>
@@ -198,10 +216,10 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
           </button>
           <button
             onClick={handleSubmit}
-            disabled={!name.trim()}
+            disabled={!name.trim() || isSubmitting}
             className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 transition-all shadow-lg disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Create Room
+            {isSubmitting ? 'Saving...' : 'Create Room'}
           </button>
         </div>
       </div>
