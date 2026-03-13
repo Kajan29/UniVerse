@@ -720,6 +720,13 @@ namespace UniVerse.Api.Migrations
                     b.Property<int?>("CreatedByAdminId")
                         .HasColumnType("int");
 
+                    b.Property<string>("EntranceSide")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("bottom");
+
                     b.Property<int>("Height")
                         .HasColumnType("int");
 

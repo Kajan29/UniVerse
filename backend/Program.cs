@@ -106,6 +106,7 @@ builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IClubManagementService, ClubManagementService>();
 builder.Services.AddScoped<IEventManagementService, EventManagementService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
+builder.Services.AddHttpClient<IStudyRoomTemplateService, StudyRoomTemplateService>();
 
 // ---- Controllers ----
 builder.Services.AddControllers();

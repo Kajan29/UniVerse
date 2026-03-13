@@ -164,6 +164,12 @@ SMTP_FROM_EMAIL=noreply@universe.com
 SMTP_FROM_NAME=UniVerse System
 
 # ===========================================
+# GEMINI AI (Optional)
+# ===========================================
+# Used for AI study room template generation
+GEMINI_API_KEY=your-gemini-api-key
+
+# ===========================================
 # APPLICATION URLs
 # ===========================================
 APP_BASE_URL=http://localhost

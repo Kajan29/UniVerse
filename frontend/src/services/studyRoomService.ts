@@ -1,7 +1,30 @@
 import api from './api';
-import type { FurnitureItem, RoomConfig, RoomShape } from '../components/admin/pages/StudyAreaCreator/types';
+import { isAxiosError } from 'axios';
+import type { EntranceSide, FurnitureItem, RoomConfig, RoomShape } from '../components/admin/pages/StudyAreaCreator/types';
 
 const BASE_URL = '/admin/study-rooms';
+
+const getDefaultFurnitureSize = (type: string): { length: number; width: number } => {
+  switch (type) {
+    case 'double-side-2chair':
+      return { length: 90, width: 80 };
+    case 'double-side-3chair':
+      return { length: 120, width: 80 };
+    case 'one-side-2chair':
+    default:
+      return { length: 90, width: 60 };
+  }
+};
+
+const normalizeFurniture = (items: FurnitureItem[] | undefined): FurnitureItem[] =>
+  (items ?? []).map((item) => {
+    const defaults = getDefaultFurnitureSize(item.type);
+    return {
+      ...item,
+      length: Number.isFinite(item.length) && item.length > 0 ? item.length : defaults.length,
+      width: Number.isFinite(item.width) && item.width > 0 ? item.width : defaults.width,
+    };
+  });
 
 interface StudyRoomApiModel {
   id: number;
@@ -10,6 +33,7 @@ interface StudyRoomApiModel {
   height: number;
   shape: RoomShape;
   color: string;
+  entranceSide: EntranceSide;
   furniture: FurnitureItem[];
   tableCount: number;
   chairCount: number;
@@ -18,12 +42,27 @@ interface StudyRoomApiModel {
   updatedAt: string;
 }
 
+interface TemplateApiModel {
+  templateId: string;
+  name: string;
+  description: string;
+  spaceUsageRatio: number;
+  furniture: FurnitureItem[];
+}
+
+interface TemplateResponseApiModel {
+  usedAi: boolean;
+  message: string;
+  templates: TemplateApiModel[];
+}
+
 type SaveRoomPayload = {
   name: string;
   width: number;
   height: number;
   shape: RoomShape;
   color: string;
+  entranceSide: EntranceSide;
   furniture: FurnitureItem[];
 };
 
@@ -34,7 +73,8 @@ const normalizeRoom = (room: StudyRoomApiModel): RoomConfig => ({
   height: room.height,
   shape: room.shape,
   color: room.color,
-  furniture: room.furniture ?? [],
+  entranceSide: room.entranceSide,
+  furniture: normalizeFurniture(room.furniture),
   createdAt: room.createdAt,
   updatedAt: room.updatedAt,
 });
@@ -45,6 +85,7 @@ const buildPayload = (room: SaveRoomPayload) => ({
   height: room.height,
   shape: room.shape,
   color: room.color,
+  entranceSide: room.entranceSide,
   furniture: room.furniture,
 });
 
@@ -57,24 +98,71 @@ const getRoomNumericId = (roomId: string): number => {
   return parsed;
 };
 
+const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  if (isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message || error.message || fallback;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return fallback;
+};
+
 export const studyRoomService = {
   async getRooms(): Promise<RoomConfig[]> {
-    const response = await api.get<StudyRoomApiModel[]>(BASE_URL);
-    return response.data.map(normalizeRoom);
+    try {
+      const response = await api.get<StudyRoomApiModel[]>(BASE_URL);
+      return response.data.map(normalizeRoom);
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, 'Failed to load study rooms.'));
+    }
   },
 
   async createRoom(room: SaveRoomPayload): Promise<RoomConfig> {
-    const response = await api.post<StudyRoomApiModel>(BASE_URL, buildPayload(room));
-    return normalizeRoom(response.data);
+    try {
+      const response = await api.post<StudyRoomApiModel>(BASE_URL, buildPayload(room));
+      return normalizeRoom(response.data);
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, 'Failed to create room.'));
+    }
   },
 
   async updateRoom(room: RoomConfig): Promise<RoomConfig> {
-    const response = await api.put<StudyRoomApiModel>(`${BASE_URL}/${getRoomNumericId(room.id)}`, buildPayload(room));
-    return normalizeRoom(response.data);
+    try {
+      const response = await api.put<StudyRoomApiModel>(`${BASE_URL}/${getRoomNumericId(room.id)}`, buildPayload(room));
+      return normalizeRoom(response.data);
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, 'Failed to save room changes.'));
+    }
   },
 
   async deleteRoom(roomId: string): Promise<void> {
-    await api.delete(`${BASE_URL}/${getRoomNumericId(roomId)}`);
+    try {
+      await api.delete(`${BASE_URL}/${getRoomNumericId(roomId)}`);
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, 'Failed to delete room.'));
+    }
+  },
+
+  async generateTemplates(roomId: string, templateCount = 3): Promise<TemplateResponseApiModel> {
+    try {
+      const response = await api.post<TemplateResponseApiModel>(
+        `${BASE_URL}/${getRoomNumericId(roomId)}/templates/generate`,
+        { templateCount }
+      );
+
+      return {
+        ...response.data,
+        templates: (response.data.templates ?? []).map((template) => ({
+          ...template,
+          furniture: normalizeFurniture(template.furniture),
+        })),
+      };
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, 'Failed to generate design templates.'));
+    }
   },
 };
 

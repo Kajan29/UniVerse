@@ -10,6 +10,10 @@ public class StudyRoomFurnitureItemDto
     [Required]
     public string Type { get; set; } = string.Empty;
 
+    public int Length { get; set; }
+
+    public int Width { get; set; }
+
     public int X { get; set; }
     public int Y { get; set; }
     public int Rotation { get; set; }
@@ -38,6 +42,10 @@ public class CreateStudyRoomLayoutDto
     [StringLength(20)]
     public string Color { get; set; } = string.Empty;
 
+    [Required]
+    [StringLength(20)]
+    public string EntranceSide { get; set; } = "bottom";
+
     public List<StudyRoomFurnitureItemDto> Furniture { get; set; } = new();
 }
 
@@ -53,10 +61,33 @@ public class StudyRoomLayoutDto
     public int Height { get; set; }
     public string Shape { get; set; } = string.Empty;
     public string Color { get; set; } = string.Empty;
+    public string EntranceSide { get; set; } = "bottom";
     public List<StudyRoomFurnitureItemDto> Furniture { get; set; } = new();
     public int TableCount { get; set; }
     public int ChairCount { get; set; }
     public int PlugTableCount { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+public class GenerateStudyRoomTemplatesDto
+{
+    [Range(1, 6)]
+    public int TemplateCount { get; set; } = 3;
+}
+
+public class StudyRoomTemplateDto
+{
+    public string TemplateId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public decimal SpaceUsageRatio { get; set; }
+    public List<StudyRoomFurnitureItemDto> Furniture { get; set; } = new();
+}
+
+public class StudyRoomTemplateResponseDto
+{
+    public bool UsedAi { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public List<StudyRoomTemplateDto> Templates { get; set; } = new();
 }

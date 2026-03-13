@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plug, PlugZap, GripVertical } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
-import { TableType, TABLE_LABELS, DragItem, getChairCountForType } from './types';
+import { TableType, TABLE_LABELS, DragItem, FURNITURE_DEFAULT_SIZE, FURNITURE_SIZE_LIMITS, getChairCountForType } from './types';
 import { FurnitureRenderer } from './FurnitureRenderer';
 
 interface FurniturePanelProps {
@@ -20,15 +20,35 @@ export const FurniturePanel = ({ onDragStart }: FurniturePanelProps) => {
     'double-side-2chair': false,
     'double-side-3chair': false,
   });
+  const [sizeByType, setSizeByType] = useState<Record<TableType, { length: number; width: number }>>(FURNITURE_DEFAULT_SIZE);
 
   const togglePlug = (type: TableType) => {
     setPlugStates((prev) => ({ ...prev, [type]: !prev[type] }));
   };
 
+  const updateSize = (type: TableType, key: 'length' | 'width', rawValue: string) => {
+    const limits = key === 'length'
+      ? { min: FURNITURE_SIZE_LIMITS.minLength, max: FURNITURE_SIZE_LIMITS.maxLength }
+      : { min: FURNITURE_SIZE_LIMITS.minWidth, max: FURNITURE_SIZE_LIMITS.maxWidth };
+
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) {
+      return;
+    }
+
+    setSizeByType((prev) => ({
+      ...prev,
+      [type]: {
+        ...prev[type],
+        [key]: Math.min(limits.max, Math.max(limits.min, Math.round(parsed))),
+      },
+    }));
+  };
+
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 mb-1">
-        <div className="w-1.5 h-5 rounded-full bg-gradient-to-b from-indigo-500 to-purple-600" />
+        <div className="w-1.5 h-5 rounded-full gradient-primary" />
         <h3 className="text-sm font-bold text-foreground">Furniture Library</h3>
       </div>
       <p className="text-[10px] text-muted-foreground leading-relaxed">
@@ -38,8 +58,9 @@ export const FurniturePanel = ({ onDragStart }: FurniturePanelProps) => {
       {furnitureOptions.map((opt) => {
         const hasPlug = plugStates[opt.type];
         const chairCount = getChairCountForType(opt.type);
+        const currentSize = sizeByType[opt.type];
         return (
-          <div key={opt.type} className="bg-muted/50 border border-border rounded-2xl p-3 space-y-3 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
+          <div key={opt.type} className="bg-card border border-border rounded-2xl p-3 space-y-3 shadow-card">
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-semibold text-foreground block">{TABLE_LABELS[opt.type]}</span>
@@ -60,22 +81,60 @@ export const FurniturePanel = ({ onDragStart }: FurniturePanelProps) => {
               </button>
             </div>
             <div className="flex items-center gap-2 text-[10px]">
-              <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-200">{chairCount} seats</span>
-              <span className="rounded-full bg-indigo-500/10 px-2 py-1 text-indigo-300">Study layout</span>
+              <span className="rounded-full bg-muted px-2 py-1 text-foreground">{chairCount} seats</span>
+              <span className="rounded-full bg-primary/10 px-2 py-1 text-primary">Study layout</span>
             </div>
             <p className="text-[10px] text-muted-foreground leading-relaxed">{opt.desc}</p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[10px] text-muted-foreground">
+                Length
+                <input
+                  type="number"
+                  value={currentSize.length}
+                  min={FURNITURE_SIZE_LIMITS.minLength}
+                  max={FURNITURE_SIZE_LIMITS.maxLength}
+                  onChange={(e) => updateSize(opt.type, 'length', e.target.value)}
+                  className="mt-1 w-full h-8 rounded-lg border border-border bg-muted px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                />
+              </label>
+              <label className="text-[10px] text-muted-foreground">
+                Width
+                <input
+                  type="number"
+                  value={currentSize.width}
+                  min={FURNITURE_SIZE_LIMITS.minWidth}
+                  max={FURNITURE_SIZE_LIMITS.maxWidth}
+                  onChange={(e) => updateSize(opt.type, 'width', e.target.value)}
+                  className="mt-1 w-full h-8 rounded-lg border border-border bg-muted px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                />
+              </label>
+            </div>
+
             <div
               draggable
               onDragStart={(e) => {
-                e.dataTransfer.setData('application/json', JSON.stringify({ type: opt.type, hasPlug }));
+                e.dataTransfer.setData('application/json', JSON.stringify({
+                  type: opt.type,
+                  hasPlug,
+                  length: currentSize.length,
+                  width: currentSize.width,
+                }));
                 e.dataTransfer.effectAllowed = 'copy';
-                onDragStart({ type: opt.type, hasPlug });
+                onDragStart({ type: opt.type, hasPlug, length: currentSize.length, width: currentSize.width });
               }}
-              className="cursor-grab active:cursor-grabbing bg-background/70 border border-dashed border-border rounded-2xl p-3 flex items-center gap-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all group"
+              className="cursor-grab active:cursor-grabbing bg-background border border-dashed border-border rounded-2xl p-3 flex items-center gap-2 hover:border-primary/50 hover:bg-primary/5 transition-all group"
             >
-              <GripVertical size={14} className="text-muted-foreground group-hover:text-indigo-400 transition-colors flex-shrink-0" />
+              <GripVertical size={14} className="text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
               <div className="flex-1 flex justify-center">
-                <FurnitureRenderer type={opt.type} hasPlug={hasPlug} tableNumber={0} scale={0.85} />
+                <FurnitureRenderer
+                  type={opt.type}
+                  hasPlug={hasPlug}
+                  tableNumber={0}
+                  length={currentSize.length}
+                  width={currentSize.width}
+                  scale={0.85}
+                />
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, X, Maximize2 } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
-import { RoomConfig, RoomShape, ROOM_COLORS, ROOM_PRESETS } from './types';
+import { EntranceSide, RoomConfig, RoomShape, ROOM_COLORS, ROOM_PRESETS } from './types';
 
 interface CreateRoomModalProps {
   open: boolean;
@@ -48,9 +48,17 @@ const shapes: { id: RoomShape; label: string; icon: React.ReactNode }[] = [
   },
 ];
 
+const entranceOptions: { id: EntranceSide; label: string }[] = [
+  { id: 'top', label: 'Top' },
+  { id: 'right', label: 'Right' },
+  { id: 'bottom', label: 'Bottom' },
+  { id: 'left', label: 'Left' },
+];
+
 export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProps) => {
   const [name, setName] = useState('');
   const [shape, setShape] = useState<RoomShape>('rectangle');
+  const [entranceSide, setEntranceSide] = useState<EntranceSide>('bottom');
   const [color, setColor] = useState(ROOM_COLORS[0]);
   const [presetIdx, setPresetIdx] = useState(1);
   const [customW, setCustomW] = useState(600);
@@ -70,15 +78,19 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
     setSubmitError(null);
 
     try {
-      await onCreate({ name: name.trim(), width: w, height: h, shape, color });
+      await onCreate({ name: name.trim(), width: w, height: h, shape, color, entranceSide });
       setName('');
       setShape('rectangle');
+      setEntranceSide('bottom');
       setColor(ROOM_COLORS[0]);
       setPresetIdx(1);
       setUseCustom(false);
       onClose();
-    } catch {
-      setSubmitError('Room could not be saved. Check the server connection and try again.');
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'Room could not be saved. Check the server connection and try again.';
+      setSubmitError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -106,7 +118,7 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
 
         <div className="p-5 space-y-5">
           {submitError && (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
               {submitError}
             </div>
           )}
@@ -135,7 +147,7 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
                   className={cn(
                     "px-3 py-2 rounded-xl border text-xs font-medium transition-all",
                     !useCustom && presetIdx === i
-                      ? "border-indigo-500 bg-indigo-500/10 text-indigo-400"
+                      ? "border-primary bg-primary/10 text-primary"
                       : "border-border bg-muted text-muted-foreground hover:border-indigo-500/30"
                   )}
                 >
@@ -147,7 +159,7 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
               onClick={() => setUseCustom(true)}
               className={cn(
                 "w-full px-3 py-2 rounded-xl border text-xs font-medium transition-all mb-2",
-                useCustom ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-border bg-muted text-muted-foreground"
+                useCustom ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground"
               )}
             >
               Custom Size
@@ -179,7 +191,7 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
                   className={cn(
                     "flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-all",
                     shape === s.id
-                      ? "border-indigo-500 bg-indigo-500/10 text-indigo-400"
+                      ? "border-primary bg-primary/10 text-primary"
                       : "border-border bg-muted text-muted-foreground hover:border-indigo-500/30"
                   )}
                 >
@@ -204,6 +216,27 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
                   )}
                   style={{ background: c }}
                 />
+              ))}
+            </div>
+          </div>
+
+          {/* Entrance Side */}
+          <div>
+            <label className="text-sm font-semibold text-foreground mb-1.5 block">Entrance Position</label>
+            <div className="grid grid-cols-4 gap-2">
+              {entranceOptions.map((option) => (
+                <button
+                  key={option.id}
+                  onClick={() => setEntranceSide(option.id)}
+                  className={cn(
+                    'px-3 py-2 rounded-xl border text-xs font-medium transition-all',
+                    entranceSide === option.id
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border bg-muted text-muted-foreground hover:border-indigo-500/30'
+                  )}
+                >
+                  {option.label}
+                </button>
               ))}
             </div>
           </div>
