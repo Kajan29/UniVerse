@@ -10,6 +10,7 @@ export interface RoomConfig {
   color: string;
   entranceSide: EntranceSide;
   furniture: FurnitureItem[];
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }

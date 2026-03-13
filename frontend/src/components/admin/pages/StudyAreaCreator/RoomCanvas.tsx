@@ -14,6 +14,82 @@ const GRID_SIZE = 20;
 const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
+// ─── Inline alignment icon components (no extra imports needed) ──────────────
+const IconAlignLeft = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="1" y="1.5" width="1" height="10" rx="0.5"/><rect x="3" y="2.5" width="8" height="2.5" rx="0.5"/><rect x="3" y="7" width="5" height="2.5" rx="0.5"/></svg>);
+const IconAlignCenterH = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="6" y="0.5" width="1" height="12" rx="0.5"/><rect x="1.5" y="2.5" width="10" height="2.5" rx="0.5"/><rect x="3.5" y="7" width="6" height="2.5" rx="0.5"/></svg>);
+const IconAlignRight = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="11" y="1.5" width="1" height="10" rx="0.5"/><rect x="2" y="2.5" width="8" height="2.5" rx="0.5"/><rect x="5" y="7" width="5" height="2.5" rx="0.5"/></svg>);
+const IconAlignTop = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="1.5" y="1" width="10" height="1" rx="0.5"/><rect x="2.5" y="2.5" width="2.5" height="8" rx="0.5"/><rect x="7" y="2.5" width="2.5" height="5" rx="0.5"/></svg>);
+const IconAlignMiddleV = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="0.5" y="6" width="12" height="1" rx="0.5"/><rect x="2.5" y="2" width="2.5" height="9" rx="0.5"/><rect x="7" y="3.5" width="2.5" height="6" rx="0.5"/></svg>);
+const IconAlignBottom = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="1.5" y="11" width="10" height="1" rx="0.5"/><rect x="2.5" y="2.5" width="2.5" height="8" rx="0.5"/><rect x="7" y="5.5" width="2.5" height="5" rx="0.5"/></svg>);
+const IconDistributeH = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="1" y="1.5" width="1" height="10" rx="0.5" opacity="0.45"/><rect x="11" y="1.5" width="1" height="10" rx="0.5" opacity="0.45"/><rect x="3" y="3.5" width="2.5" height="6" rx="0.5"/><rect x="7.5" y="3.5" width="2.5" height="6" rx="0.5"/></svg>);
+const IconDistributeV = () => (<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="1.5" y="1" width="10" height="1" rx="0.5" opacity="0.45"/><rect x="1.5" y="11" width="10" height="1" rx="0.5" opacity="0.45"/><rect x="3.5" y="3" width="6" height="2.5" rx="0.5"/><rect x="3.5" y="7.5" width="6" height="2.5" rx="0.5"/></svg>);
+
+// ─── Snap-to-furniture/room alignment engine ─────────────────────────────────
+interface SnapGuide {
+  axis: 'x' | 'y';
+  coord: number;
+}
+
+const SNAP_THRESHOLD = 14; // canvas px — within this range, alignment snap overrides grid snap
+
+const computeSnapPosition = (
+  rawX: number, rawY: number,
+  draggedItem: FurnitureItem,
+  roomFurniture: FurnitureItem[],
+  roomWidth: number, roomHeight: number,
+): { x: number; y: number; guides: SnapGuide[] } => {
+  const size = getFurnitureSize(draggedItem.type, draggedItem.length, draggedItem.width);
+  const others = roomFurniture.filter((f) => f.id !== draggedItem.id);
+
+  // Anchor offsets within the dragged item: left edge, center, right edge
+  const myXOffsets = [0, size.w / 2, size.w];
+  const myYOffsets = [0, size.h / 2, size.h];
+
+  // Collect target snap values: room edges/center + all other items' edges/centers
+  const targetXValues: number[] = [0, roomWidth / 2, roomWidth];
+  const targetYValues: number[] = [0, roomHeight / 2, roomHeight];
+  for (const other of others) {
+    const os = getFurnitureSize(other.type, other.length, other.width);
+    targetXValues.push(other.x, other.x + os.w / 2, other.x + os.w);
+    targetYValues.push(other.y, other.y + os.h / 2, other.y + os.h);
+  }
+
+  let bestX = rawX;
+  let bestXDist = SNAP_THRESHOLD + 1;
+  let bestXGuide = -1;
+  for (const tx of targetXValues) {
+    for (const myOff of myXOffsets) {
+      const cand = tx - myOff;
+      const dist = Math.abs(rawX - cand);
+      if (dist < bestXDist) { bestXDist = dist; bestX = cand; bestXGuide = tx; }
+    }
+  }
+
+  let bestY = rawY;
+  let bestYDist = SNAP_THRESHOLD + 1;
+  let bestYGuide = -1;
+  for (const ty of targetYValues) {
+    for (const myOff of myYOffsets) {
+      const cand = ty - myOff;
+      const dist = Math.abs(rawY - cand);
+      if (dist < bestYDist) { bestYDist = dist; bestY = cand; bestYGuide = ty; }
+    }
+  }
+
+  const guides: SnapGuide[] = [];
+  // Alignment snap overrides grid snap when close enough; otherwise grid snap applies
+  const finalX = bestXDist <= SNAP_THRESHOLD ? bestX : snap(rawX);
+  const finalY = bestYDist <= SNAP_THRESHOLD ? bestY : snap(rawY);
+  if (bestXDist <= SNAP_THRESHOLD) guides.push({ axis: 'x', coord: bestXGuide });
+  if (bestYDist <= SNAP_THRESHOLD) guides.push({ axis: 'y', coord: bestYGuide });
+
+  return {
+    x: clamp(finalX, 0, roomWidth - size.w),
+    y: clamp(finalY, 0, roomHeight - size.h),
+    guides,
+  };
+};
+
 /** Draw room shape as SVG path */
 const getRoomPath = (w: number, h: number, shape: RoomShape): string => {
   switch (shape) {
@@ -66,9 +142,21 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   const [zoom, setZoom] = useState(1);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const metrics = getRoomMetrics(room.furniture);
+
+  useEffect(() => {
+    if (room.furniture.length === 0) {
+      setSelectedId(null);
+      return;
+    }
+
+    if (!selectedId || !room.furniture.some((item) => item.id === selectedId)) {
+      setSelectedId(room.furniture[0].id);
+    }
+  }, [room.furniture, selectedId]);
 
   const fitZoom = useCallback(() => {
     const container = containerRef.current;
@@ -164,18 +252,22 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
     const furniture = room.furniture.find((item) => item.id === draggingId);
     if (!furniture) return;
 
-    const size = getFurnitureSize(furniture.type, furniture.length, furniture.width);
-    const newX = clamp(snap(coords.x - dragOffset.x), 0, room.width - size.w);
-    const newY = clamp(snap(coords.y - dragOffset.y), 0, room.height - size.h);
+    const rawX = coords.x - dragOffset.x;
+    const rawY = coords.y - dragOffset.y;
+    const { x: newX, y: newY, guides } = computeSnapPosition(
+      rawX, rawY, furniture, room.furniture, room.width, room.height
+    );
+    setSnapGuides(guides);
     onUpdateFurniture(
       room.furniture.map((f) =>
         f.id === draggingId ? { ...f, x: newX, y: newY } : f
       )
     );
-  }, [draggingId, dragOffset, getCanvasCoords, onUpdateFurniture, room.furniture]);
+  }, [draggingId, dragOffset, getCanvasCoords, onUpdateFurniture, room.furniture, room.width, room.height]);
 
   const endDrag = useCallback(() => {
     setDraggingId(null);
+    setSnapGuides([]);
   }, []);
 
   const rotateFurniture = () => {
@@ -193,6 +285,124 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
     setSelectedId(null);
   };
 
+  const nudgeSelectedFurniture = useCallback((dx: number, dy: number) => {
+    if (!selectedId) {
+      return;
+    }
+
+    const selected = room.furniture.find((item) => item.id === selectedId);
+    if (!selected) {
+      return;
+    }
+
+    const size = getFurnitureSize(selected.type, selected.length, selected.width);
+    const newX = clamp(snap(selected.x + dx), 0, room.width - size.w);
+    const newY = clamp(snap(selected.y + dy), 0, room.height - size.h);
+
+    onUpdateFurniture(
+      room.furniture.map((item) =>
+        item.id === selectedId ? { ...item, x: newX, y: newY } : item
+      )
+    );
+  }, [selectedId, room.furniture, room.width, room.height, onUpdateFurniture]);
+
+  const handleCanvasKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!selectedId) {
+      return;
+    }
+
+    const fineStep = 10;
+    const coarseStep = GRID_SIZE;
+    const step = event.shiftKey ? coarseStep : fineStep;
+
+    switch (event.key) {
+      case 'ArrowUp':
+        event.preventDefault();
+        nudgeSelectedFurniture(0, -step);
+        break;
+      case 'ArrowDown':
+        event.preventDefault();
+        nudgeSelectedFurniture(0, step);
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        nudgeSelectedFurniture(-step, 0);
+        break;
+      case 'ArrowRight':
+        event.preventDefault();
+        nudgeSelectedFurniture(step, 0);
+        break;
+      case 'Delete':
+      case 'Backspace':
+        event.preventDefault();
+        deleteFurniture();
+        break;
+      case 'r':
+      case 'R':
+        event.preventDefault();
+        rotateFurniture();
+        break;
+      default:
+        break;
+    }
+  }, [selectedId, nudgeSelectedFurniture]);
+
+  // ─── Alignment helpers ────────────────────────────────────────────────────
+  const alignSelected = useCallback((direction: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => {
+    if (!selectedId) return;
+    const item = room.furniture.find((f) => f.id === selectedId);
+    if (!item) return;
+    const size = getFurnitureSize(item.type, item.length, item.width);
+    let newX = item.x;
+    let newY = item.y;
+    switch (direction) {
+      case 'left':     newX = 0; break;
+      case 'center-h': newX = Math.round((room.width - size.w) / 2); break;
+      case 'right':    newX = room.width - size.w; break;
+      case 'top':      newY = 0; break;
+      case 'center-v': newY = Math.round((room.height - size.h) / 2); break;
+      case 'bottom':   newY = room.height - size.h; break;
+    }
+    onUpdateFurniture(room.furniture.map((f) => f.id === selectedId ? { ...f, x: newX, y: newY } : f));
+  }, [selectedId, room.furniture, room.width, room.height, onUpdateFurniture]);
+
+  const distributeAll = useCallback((axis: 'h' | 'v') => {
+    if (room.furniture.length < 3) return;
+    if (axis === 'h') {
+      const sorted = [...room.furniture].sort((a, b) => a.x - b.x);
+      const firstX = sorted[0].x;
+      const lastItem = sorted[sorted.length - 1];
+      const lastSz = getFurnitureSize(lastItem.type, lastItem.length, lastItem.width);
+      const totalSpace = lastItem.x + lastSz.w - firstX;
+      const totalItemW = sorted.reduce((s, f) => s + getFurnitureSize(f.type, f.length, f.width).w, 0);
+      const gap = (totalSpace - totalItemW) / (sorted.length - 1);
+      let curX = firstX;
+      const updated = sorted.map((item) => {
+        const sz = getFurnitureSize(item.type, item.length, item.width);
+        const out = { ...item, x: Math.round(curX) };
+        curX += sz.w + gap;
+        return out;
+      });
+      onUpdateFurniture(room.furniture.map((f) => updated.find((u) => u.id === f.id) ?? f));
+    } else {
+      const sorted = [...room.furniture].sort((a, b) => a.y - b.y);
+      const firstY = sorted[0].y;
+      const lastItem = sorted[sorted.length - 1];
+      const lastSz = getFurnitureSize(lastItem.type, lastItem.length, lastItem.width);
+      const totalSpace = lastItem.y + lastSz.h - firstY;
+      const totalItemH = sorted.reduce((s, f) => s + getFurnitureSize(f.type, f.length, f.width).h, 0);
+      const gap = (totalSpace - totalItemH) / (sorted.length - 1);
+      let curY = firstY;
+      const updated = sorted.map((item) => {
+        const sz = getFurnitureSize(item.type, item.length, item.width);
+        const out = { ...item, y: Math.round(curY) };
+        curY += sz.h + gap;
+        return out;
+      });
+      onUpdateFurniture(room.furniture.map((f) => updated.find((u) => u.id === f.id) ?? f));
+    }
+  }, [room.furniture, onUpdateFurniture]);
+
   // Grid pattern
   const gridLines = [];
   for (let x = 0; x <= room.width; x += GRID_SIZE) {
@@ -207,9 +417,9 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   }
 
   return (
-    <div className="flex flex-col flex-1 min-w-0">
+    <div className="flex flex-col flex-1 min-w-0 min-h-[420px]">
       {/* Toolbar */}
-      <div className="flex items-center gap-2 px-4 py-2 bg-card border-b border-border flex-wrap">
+      <div className="flex items-center gap-x-2 gap-y-1.5 px-3 py-2 bg-card border-b border-border flex-wrap md:px-4">
         <span className="text-xs font-semibold text-foreground mr-2">{room.name}</span>
         <span className="text-[10px] text-muted-foreground">{room.width}×{room.height}px</span>
         <span className="text-[10px] px-2 py-1 rounded-full bg-primary/10 text-primary">{metrics.tables} tables</span>
@@ -246,17 +456,63 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
           <Trash2 size={14} />
         </button>
         <span className="text-[10px] text-muted-foreground ml-2 hidden sm:inline">
-          <Move size={10} className="inline mr-1" />Drag to move · Click to select
+          <Move size={10} className="inline mr-1" />Drag to move · Click to select · Arrows nudge · Shift+Arrow bigger step · R rotate
         </span>
       </div>
+
+      {/* ── Alignment toolbar (visible when a furniture item is selected) ── */}
+      {selectedId && (
+        <div className="flex items-center gap-1 px-3 py-1.5 border-b border-border bg-muted/40 flex-wrap">
+          <span className="text-[10px] font-semibold text-muted-foreground mr-1 select-none">Align</span>
+          {(
+            [['left','Align Left'], ['center-h','Center Horizontal'], ['right','Align Right']] as [Parameters<typeof alignSelected>[0], string][]
+          ).map(([dir, label]) => (
+            <button key={dir} onClick={() => alignSelected(dir)} title={label}
+              className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors">
+              {dir === 'left' && <IconAlignLeft />}
+              {dir === 'center-h' && <IconAlignCenterH />}
+              {dir === 'right' && <IconAlignRight />}
+            </button>
+          ))}
+          <div className="w-px h-4 bg-border mx-0.5" />
+          {(
+            [['top','Align Top'], ['center-v','Center Vertical'], ['bottom','Align Bottom']] as [Parameters<typeof alignSelected>[0], string][]
+          ).map(([dir, label]) => (
+            <button key={dir} onClick={() => alignSelected(dir)} title={label}
+              className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors">
+              {dir === 'top' && <IconAlignTop />}
+              {dir === 'center-v' && <IconAlignMiddleV />}
+              {dir === 'bottom' && <IconAlignBottom />}
+            </button>
+          ))}
+          {room.furniture.length >= 3 && (
+            <>
+              <div className="w-px h-4 bg-border mx-0.5" />
+              <span className="text-[10px] font-semibold text-muted-foreground mr-0.5 select-none">Distribute</span>
+              <button onClick={() => distributeAll('h')} title="Distribute evenly horizontal"
+                className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors">
+                <IconDistributeH />
+              </button>
+              <button onClick={() => distributeAll('v')} title="Distribute evenly vertical"
+                className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors">
+                <IconDistributeV />
+              </button>
+            </>
+          )}
+          <div className="flex-1" />
+          <span className="text-[10px] text-muted-foreground/60 hidden md:inline select-none">Snap guides active while dragging</span>
+        </div>
+      )}
 
       {/* Canvas */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-auto bg-muted/30 relative"
+        className="flex-1 overflow-auto bg-muted/30 relative focus:outline-none focus:ring-2 focus:ring-primary/20"
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onClick={() => setSelectedId(null)}
+        tabIndex={0}
+        onKeyDown={handleCanvasKeyDown}
       >
         <div className="min-w-full min-h-full p-8 flex justify-center items-start">
           <svg
@@ -292,6 +548,17 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
 
             {/* Grid */}
             <g className="text-slate-400">{gridLines}</g>
+
+            {/* Snap alignment guides */}
+            {snapGuides.map((guide, i) =>
+              guide.axis === 'x' ? (
+                <line key={`sg-x-${i}`} x1={guide.coord} y1={0} x2={guide.coord} y2={room.height}
+                  stroke="#f59e0b" strokeWidth={1} strokeDasharray="5 3" opacity={0.9} />
+              ) : (
+                <line key={`sg-y-${i}`} x1={0} y1={guide.coord} x2={room.width} y2={guide.coord}
+                  stroke="#f59e0b" strokeWidth={1} strokeDasharray="5 3" opacity={0.9} />
+              )
+            )}
 
             {/* Room floor inner pattern */}
             <path
