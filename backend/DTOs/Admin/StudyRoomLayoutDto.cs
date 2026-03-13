@@ -66,6 +66,7 @@ public class StudyRoomLayoutDto
     public int TableCount { get; set; }
     public int ChairCount { get; set; }
     public int PlugTableCount { get; set; }
+    public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

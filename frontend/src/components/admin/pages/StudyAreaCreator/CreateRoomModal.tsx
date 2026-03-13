@@ -78,7 +78,7 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
     setSubmitError(null);
 
     try {
-      await onCreate({ name: name.trim(), width: w, height: h, shape, color, entranceSide });
+      await onCreate({ name: name.trim(), width: w, height: h, shape, color, entranceSide, isActive: true });
       setName('');
       setShape('rectangle');
       setEntranceSide('bottom');

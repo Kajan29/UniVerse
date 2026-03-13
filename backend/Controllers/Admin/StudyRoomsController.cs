@@ -104,6 +104,7 @@ public class StudyRoomsController : ControllerBase
             TableCount = furniture.Count,
             ChairCount = CalculateChairCount(furniture),
             PlugTableCount = furniture.Count(item => item.HasPlug),
+            IsActive = true,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CreatedByAdminId = GetAdminIdOrDefault()
@@ -166,6 +167,25 @@ public class StudyRoomsController : ControllerBase
         return Ok(new { message = "Study room deleted successfully" });
     }
 
+    [HttpPatch("{id:int}/toggle-active")]
+    public async Task<ActionResult<StudyRoomLayoutDto>> ToggleActive(int id)
+    {
+        var room = await _context.StudyRoomLayouts.FirstOrDefaultAsync(item => item.Id == id);
+        if (room == null)
+        {
+            return NotFound(new { message = "Study room not found" });
+        }
+
+        room.IsActive = !room.IsActive;
+        room.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Study room {RoomId} set active={IsActive} by admin {AdminId}",
+            room.Id, room.IsActive, GetAdminIdOrDefault());
+
+        return Ok(MapToDto(room));
+    }
+
     [HttpPost("{id:int}/templates/generate")]
     public async Task<ActionResult<StudyRoomTemplateResponseDto>> GenerateTemplates(
         int id,
@@ -212,6 +232,7 @@ public class StudyRoomsController : ControllerBase
             TableCount = room.TableCount,
             ChairCount = room.ChairCount,
             PlugTableCount = room.PlugTableCount,
+            IsActive = room.IsActive,
             CreatedAt = room.CreatedAt,
             UpdatedAt = room.UpdatedAt
         };

@@ -4,11 +4,67 @@ import { CreateRoomModal } from './CreateRoomModal';
 import { FurniturePanel } from './FurniturePanel';
 import { RoomCanvas } from './RoomCanvas';
 import { RoomListSidebar } from './RoomListSidebar';
-import { DragItem, FurnitureItem, RoomConfig, RoomDesignTemplate, getRoomMetrics } from './types';
+import { DragItem, EntranceSide, FurnitureItem, RoomConfig, RoomDesignTemplate, getRoomMetrics } from './types';
 import studyRoomService from '../../../../services/studyRoomService';
 import { cn } from '../../../../utils/cn';
 
 type SaveTone = 'idle' | 'saving' | 'saved' | 'error';
+
+const getTemplateTypeColor = (type: string) => {
+  switch (type) {
+    case 'double-side-3chair':
+      return 'bg-amber-500/70 border-amber-500/80';
+    case 'double-side-2chair':
+      return 'bg-emerald-500/70 border-emerald-500/80';
+    case 'one-side-2chair':
+    default:
+      return 'bg-blue-500/70 border-blue-500/80';
+  }
+};
+
+const getEntranceIndicatorStyle = (entranceSide: EntranceSide) => {
+  switch (entranceSide) {
+    case 'top':
+      return 'top-0 left-1/2 -translate-x-1/2 h-1.5 w-12 rounded-b-md';
+    case 'right':
+      return 'right-0 top-1/2 -translate-y-1/2 h-12 w-1.5 rounded-l-md';
+    case 'left':
+      return 'left-0 top-1/2 -translate-y-1/2 h-12 w-1.5 rounded-r-md';
+    case 'bottom':
+    default:
+      return 'bottom-0 left-1/2 -translate-x-1/2 h-1.5 w-12 rounded-t-md';
+  }
+};
+
+const TemplateMiniPreview = ({ template, room }: { template: RoomDesignTemplate; room: RoomConfig }) => {
+  return (
+    <div className="relative mb-3 h-24 overflow-hidden rounded-lg border border-border/80 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
+      <div className={cn('absolute bg-amber-500/90', getEntranceIndicatorStyle(room.entranceSide))} />
+      {template.furniture.map((item, idx) => {
+        const x = Math.max(0, Math.min(100, (item.x / Math.max(1, room.width)) * 100));
+        const y = Math.max(0, Math.min(100, (item.y / Math.max(1, room.height)) * 100));
+        const width = Math.max(3, Math.min(30, (item.length / Math.max(1, room.width)) * 100));
+        const height = Math.max(3, Math.min(28, (item.width / Math.max(1, room.height)) * 100));
+
+        return (
+          <div
+            key={`${template.templateId}-${item.id}-${idx}`}
+            className={cn('absolute rounded-sm border', getTemplateTypeColor(item.type))}
+            style={{
+              left: `${x}%`,
+              top: `${y}%`,
+              width: `${width}%`,
+              height: `${height}%`,
+              transform: `rotate(${item.rotation}deg)`,
+              transformOrigin: 'center',
+            }}
+            title={`${item.type} (${item.length}x${item.width})`}
+          />
+        );
+      })}
+    </div>
+  );
+};
 
 const StudyAreaCreatorPage = () => {
   const [rooms, setRooms] = useState<RoomConfig[]>([]);
@@ -41,6 +97,8 @@ const StudyAreaCreatorPage = () => {
     }, { tables: 0, chairs: 0, plugTables: 0 }),
     [rooms]
   );
+
+  const activeRoomCount = useMemo(() => rooms.filter((r) => r.isActive).length, [rooms]);
 
   const activeMetrics = useMemo(
     () => (activeRoom ? getRoomMetrics(activeRoom.furniture) : null),
@@ -190,6 +248,26 @@ const StudyAreaCreatorPage = () => {
     }
   }, [activeRoomId, queueRoomSave]);
 
+  const toggleRoomActive = useCallback(async (id: string) => {
+    const room = rooms.find((r) => r.id === id);
+    if (!room) return;
+    try {
+      // Optimistic update
+      setRooms((prev) => prev.map((r) => r.id === id ? { ...r, isActive: !r.isActive } : r));
+      setSaveTone('saving');
+      setSaveMessage(`${room.isActive ? 'Deactivating' : 'Activating'} ${room.name}...`);
+      const updated = await studyRoomService.toggleActive(id);
+      setRooms((prev) => prev.map((r) => r.id === id ? updated : r));
+      setSaveTone('saved');
+      setSaveMessage(`${updated.name} is now ${updated.isActive ? 'active — visible for booking' : 'inactive — hidden from booking'}.`);
+    } catch (error) {
+      // Revert optimistic update
+      setRooms((prev) => prev.map((r) => r.id === id ? { ...r, isActive: room.isActive } : r));
+      setSaveTone('error');
+      setSaveMessage(error instanceof Error ? error.message : `Could not update ${room.name}.`);
+    }
+  }, [rooms]);
+
   const handleSaveAll = useCallback(async () => {
     const dirtyRoomIds = Array.from(dirtyRoomIdsRef.current);
     if (dirtyRoomIds.length === 0) {
@@ -272,8 +350,10 @@ const StudyAreaCreatorPage = () => {
     }));
 
     updateFurniture(mappedFurniture);
+    setIsFurniturePanelCollapsed(false);
     setSaveTone('saving');
-    setSaveMessage(`Applying template: ${template.name}`);
+    setSaveMessage(`Template applied: ${template.name}. You can now fine-tune it.`);
+    setTemplateMessage('Template applied. Drag tables to move, use rotate/delete tools, and press arrow keys for precise adjustments.');
   }, [selectedTemplateId, templates, updateFurniture]);
 
   const saveToneClasses: Record<SaveTone, string> = {
@@ -341,6 +421,12 @@ const StudyAreaCreatorPage = () => {
           <div className="rounded-xl p-4 border border-border bg-card">
             <p className="text-xs text-muted-foreground">Rooms</p>
             <p className="mt-1 text-2xl font-bold text-primary">{rooms.length}</p>
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              <span className="text-green-600 dark:text-green-400 font-semibold">{activeRoomCount} active</span>
+              {rooms.length - activeRoomCount > 0 && (
+                <> · {rooms.length - activeRoomCount} inactive</>
+              )}
+            </p>
           </div>
           <div className="rounded-xl p-4 border border-border bg-card">
             <p className="text-xs text-muted-foreground">Tables</p>
@@ -367,7 +453,17 @@ const StudyAreaCreatorPage = () => {
         <div className="hidden xl:grid gap-3 md:grid-cols-4">
           <div className="rounded-xl p-4 border border-border bg-card shadow-card">
             <p className="text-xs text-muted-foreground">Active Room</p>
-            <p className="mt-1 text-base font-semibold text-foreground">{activeRoom.name}</p>
+            <div className="mt-1 flex items-center gap-2">
+              <p className="text-base font-semibold text-foreground">{activeRoom.name}</p>
+              <span className={cn(
+                'text-[9px] font-bold px-1.5 py-0.5 rounded-full',
+                activeRoom.isActive
+                  ? 'bg-green-500/15 text-green-600 dark:text-green-400'
+                  : 'bg-muted text-muted-foreground'
+              )}>
+                {activeRoom.isActive ? 'ACTIVE' : 'INACTIVE'}
+              </span>
+            </div>
             <p className="mt-1 text-xs text-muted-foreground">{activeRoom.width / 100}m × {activeRoom.height / 100}m · {activeRoom.shape}</p>
             <p className="mt-1 text-xs text-muted-foreground">Entrance: {activeRoom.entranceSide}</p>
           </div>
@@ -386,7 +482,7 @@ const StudyAreaCreatorPage = () => {
         </div>
       )}
 
-      <div className="flex flex-1 min-h-[560px] overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+      <div className="flex flex-1 min-h-[640px] overflow-auto rounded-2xl border border-border bg-card shadow-card">
         <RoomListSidebar
           rooms={rooms}
           activeRoomId={activeRoomId}
@@ -394,15 +490,18 @@ const StudyAreaCreatorPage = () => {
           onDeleteRoom={(roomId) => {
             void deleteRoom(roomId);
           }}
+          onToggleActive={(roomId) => {
+            void toggleRoomActive(roomId);
+          }}
           onCreateRoom={() => setShowCreateModal(true)}
           collapsed={isRoomSidebarCollapsed}
           onToggleCollapse={() => setIsRoomSidebarCollapsed((current) => !current)}
         />
 
         {activeRoom ? (
-          <div className="flex min-w-0 flex-1 flex-col border-r border-border">
-            <div className="border-b border-border bg-gradient-to-r from-primary/5 via-card to-emerald-500/5 px-4 py-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 min-h-0 flex-1 flex-col border-r border-border overflow-y-auto">
+            <div className="border-b border-border bg-gradient-to-r from-primary/5 via-card to-emerald-500/5 px-3 py-4 md:px-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 md:gap-4">
                 <div>
                   <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
                     <Sparkles size={12} />
@@ -414,11 +513,11 @@ const StudyAreaCreatorPage = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center gap-2 sm:w-auto">
                   <button
                     onClick={() => void generateTemplates()}
                     disabled={!activeRoom || isGeneratingTemplates}
-                    className="flex h-10 items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
                   >
                     {isGeneratingTemplates ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                     Generate AI Arrangements
@@ -426,19 +525,19 @@ const StudyAreaCreatorPage = () => {
                 </div>
               </div>
 
-              <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">
                 <div className="rounded-xl border border-border/80 bg-card/80 px-4 py-3 text-xs text-muted-foreground">
                   {activeRoom.furniture.length === 0
                     ? 'Add some furniture into this room first. AI arrangements use the current room inventory and dimensions.'
                     : templateMessage || 'Generate AI arrangements to compare multiple room layouts for this editor.'}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
                   <select
                     value={selectedTemplateId}
                     onChange={(event) => setSelectedTemplateId(event.target.value)}
                     disabled={templates.length === 0}
-                    className="h-10 min-w-[250px] rounded-xl border border-border bg-card px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="h-10 w-full rounded-xl border border-border bg-card px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-[250px]"
                   >
                     {templates.length === 0 ? (
                       <option value="">No arrangements generated yet</option>
@@ -453,7 +552,7 @@ const StudyAreaCreatorPage = () => {
                   <button
                     onClick={applyTemplate}
                     disabled={!selectedTemplateId}
-                    className="h-10 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-300"
+                    className="h-10 w-full rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-300 sm:w-auto"
                   >
                     Apply To This Room
                   </button>
@@ -461,7 +560,7 @@ const StudyAreaCreatorPage = () => {
               </div>
 
               {templates.length > 0 && (
-                <div className="mt-4 grid gap-3 xl:grid-cols-3">
+                <div className="mt-4 grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                   {templates.map((template) => {
                     const isSelected = template.templateId === selectedTemplateId;
                     return (
@@ -476,6 +575,7 @@ const StudyAreaCreatorPage = () => {
                             : 'border-border bg-card/80 hover:border-primary/20 hover:bg-primary/5'
                         )}
                       >
+                        <TemplateMiniPreview template={template} room={activeRoom} />
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="text-sm font-semibold text-foreground">{template.name}</p>
@@ -521,7 +621,7 @@ const StudyAreaCreatorPage = () => {
         {activeRoom && (
           <div className={cn(
             'flex-shrink-0 border-l border-border bg-card overflow-hidden transition-all duration-200',
-            isFurniturePanelCollapsed ? 'w-16' : 'w-72'
+            isFurniturePanelCollapsed ? 'w-14 lg:w-16' : 'w-56 xl:w-64 2xl:w-72'
           )}>
             <div className="h-full flex flex-col">
               <div className="h-12 px-2 border-b border-border flex items-center justify-between">

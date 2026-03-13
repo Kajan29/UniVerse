@@ -38,6 +38,7 @@ interface StudyRoomApiModel {
   tableCount: number;
   chairCount: number;
   plugTableCount: number;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -75,6 +76,7 @@ const normalizeRoom = (room: StudyRoomApiModel): RoomConfig => ({
   color: room.color,
   entranceSide: room.entranceSide,
   furniture: normalizeFurniture(room.furniture),
+  isActive: room.isActive ?? true,
   createdAt: room.createdAt,
   updatedAt: room.updatedAt,
 });
@@ -162,6 +164,15 @@ export const studyRoomService = {
       };
     } catch (error) {
       throw new Error(getApiErrorMessage(error, 'Failed to generate design templates.'));
+    }
+  },
+
+  async toggleActive(roomId: string): Promise<RoomConfig> {
+    try {
+      const response = await api.patch<StudyRoomApiModel>(`${BASE_URL}/${getRoomNumericId(roomId)}/toggle-active`);
+      return normalizeRoom(response.data);
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, 'Failed to toggle room status.'));
     }
   },
 };

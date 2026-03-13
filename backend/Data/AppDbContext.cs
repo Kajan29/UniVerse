@@ -233,6 +233,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.TableCount).HasDefaultValue(0);
             entity.Property(e => e.ChairCount).HasDefaultValue(0);
             entity.Property(e => e.PlugTableCount).HasDefaultValue(0);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
 
             entity.HasOne(e => e.CreatedByAdmin)
                 .WithMany()

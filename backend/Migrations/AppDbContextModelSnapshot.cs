@@ -730,6 +730,11 @@ namespace UniVerse.Api.Migrations
                     b.Property<int>("Height")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("LayoutJson")
                         .IsRequired()
                         .HasColumnType("longtext");
