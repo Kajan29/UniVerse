@@ -32,6 +32,7 @@ const navItems = [
   { id: "media", label: "Media Club", icon: Camera },
   { id: "events", label: "Event Management", icon: CalendarDays },
   { id: "bookings", label: "Bookings", icon: BookOpen },
+  { id: "study-area", label: "Study Area Creator", icon: BookOpen },
   { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
   { id: "profile", label: "My Profile", icon: Settings },
 ];

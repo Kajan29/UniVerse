@@ -9,7 +9,8 @@ import {
   EventManagementPage, 
   BookingsPage, 
   AdminProfilePage,
-  ClubManagementPage 
+  ClubManagementPage,
+  StudyAreaCreatorPage 
 } from "../components/admin";
 import { Menu } from "lucide-react";
 import { cn } from "../utils/cn";
@@ -22,6 +23,7 @@ const pageComponents: Record<string, React.ComponentType> = {
   media: MediaClubPage,
   events: EventManagementPage,
   bookings: BookingsPage,
+  "study-area": StudyAreaCreatorPage,
   profile: AdminProfilePage,
 };
 
@@ -33,6 +35,7 @@ const pageTitles: Record<string, string> = {
   media: "Media Club",
   events: "Event Management",
   bookings: "Bookings",
+  "study-area": "Study Area Creator",
   reports: "Reports & Analytics",
   profile: "My Profile",
 };
