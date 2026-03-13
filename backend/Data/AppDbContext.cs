@@ -22,6 +22,7 @@ public class AppDbContext : DbContext
     public DbSet<EventActivity> EventActivities { get; set; }
     public DbSet<EventVolunteerOpportunity> EventVolunteerOpportunities { get; set; }
     public DbSet<EventMemberRequest> EventMemberRequests { get; set; }
+    public DbSet<StudyRoomLayout> StudyRoomLayouts { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -218,6 +219,24 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.ReviewedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StudyRoomLayout>(entity =>
+        {
+            entity.ToTable("StudyRoomLayouts");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Shape).IsRequired().HasMaxLength(40);
+            entity.Property(e => e.Color).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.LayoutJson).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.TableCount).HasDefaultValue(0);
+            entity.Property(e => e.ChairCount).HasDefaultValue(0);
+            entity.Property(e => e.PlugTableCount).HasDefaultValue(0);
+
+            entity.HasOne(e => e.CreatedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

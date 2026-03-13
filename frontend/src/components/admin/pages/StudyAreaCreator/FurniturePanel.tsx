@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { Plug, PlugZap, GripVertical } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
-import { TableType, TABLE_LABELS, DragItem } from './types';
+import { TableType, TABLE_LABELS, DragItem, getChairCountForType } from './types';
 import { FurnitureRenderer } from './FurnitureRenderer';
 
 interface FurniturePanelProps {
   onDragStart: (item: DragItem) => void;
 }
 
-const furnitureOptions: { type: TableType; desc: string }[] = [
-  { type: 'one-side-2chair', desc: '1 table + 2 chairs on one side' },
-  { type: 'double-side-2chair', desc: '1 table + 2 chairs each side (4)' },
-  { type: 'double-side-3chair', desc: '1 table + 3 chairs each side (6)' },
+const furnitureOptions: { type: TableType; desc: string; bestFor: string }[] = [
+  { type: 'one-side-2chair', desc: 'Compact single-facing layout for focused study', bestFor: 'Quiet corners' },
+  { type: 'double-side-2chair', desc: 'Balanced four-seat layout for shared study sessions', bestFor: 'Regular study rooms' },
+  { type: 'double-side-3chair', desc: 'High-capacity table for group work and tutoring blocks', bestFor: 'Collaborative zones' },
 ];
 
 export const FurniturePanel = ({ onDragStart }: FurniturePanelProps) => {
@@ -37,10 +37,14 @@ export const FurniturePanel = ({ onDragStart }: FurniturePanelProps) => {
 
       {furnitureOptions.map((opt) => {
         const hasPlug = plugStates[opt.type];
+        const chairCount = getChairCountForType(opt.type);
         return (
-          <div key={opt.type} className="bg-muted/50 border border-border rounded-xl p-3 space-y-2">
+          <div key={opt.type} className="bg-muted/50 border border-border rounded-2xl p-3 space-y-3 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground">{TABLE_LABELS[opt.type]}</span>
+              <div>
+                <span className="text-xs font-semibold text-foreground block">{TABLE_LABELS[opt.type]}</span>
+                <span className="text-[10px] text-muted-foreground">Best for {opt.bestFor}</span>
+              </div>
               <button
                 onClick={() => togglePlug(opt.type)}
                 className={cn(
@@ -55,7 +59,11 @@ export const FurniturePanel = ({ onDragStart }: FurniturePanelProps) => {
                 {hasPlug ? 'Plug' : 'No Plug'}
               </button>
             </div>
-            <p className="text-[10px] text-muted-foreground">{opt.desc}</p>
+            <div className="flex items-center gap-2 text-[10px]">
+              <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-200">{chairCount} seats</span>
+              <span className="rounded-full bg-indigo-500/10 px-2 py-1 text-indigo-300">Study layout</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground leading-relaxed">{opt.desc}</p>
             <div
               draggable
               onDragStart={(e) => {
@@ -63,7 +71,7 @@ export const FurniturePanel = ({ onDragStart }: FurniturePanelProps) => {
                 e.dataTransfer.effectAllowed = 'copy';
                 onDragStart({ type: opt.type, hasPlug });
               }}
-              className="cursor-grab active:cursor-grabbing bg-background/60 border border-dashed border-border rounded-xl p-2 flex items-center gap-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all group"
+              className="cursor-grab active:cursor-grabbing bg-background/70 border border-dashed border-border rounded-2xl p-3 flex items-center gap-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all group"
             >
               <GripVertical size={14} className="text-muted-foreground group-hover:text-indigo-400 transition-colors flex-shrink-0" />
               <div className="flex-1 flex justify-center">

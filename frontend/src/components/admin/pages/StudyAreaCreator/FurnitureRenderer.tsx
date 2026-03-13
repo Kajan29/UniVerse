@@ -60,6 +60,8 @@ export const FurnitureRenderer = ({
   const cfg = configs[type];
   const tableY = type === 'one-side-2chair' ? 28 : 33;
   const tableW = cfg.w - 16;
+  const tableGradientId = `table-gradient-${type}-${hasPlug ? 'plug' : 'plain'}-${tableNumber}`;
+  const chairGradientId = `chair-gradient-${type}-${tableNumber}`;
 
   return (
     <svg
@@ -68,16 +70,38 @@ export const FurnitureRenderer = ({
       viewBox={`0 0 ${cfg.w} ${cfg.h}`}
       style={{ opacity, display: 'block' }}
     >
+      <defs>
+        <linearGradient id={tableGradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={hasPlug ? '#4338ca' : '#334155'} />
+          <stop offset="100%" stopColor={hasPlug ? '#8b5cf6' : '#0f172a'} />
+        </linearGradient>
+        <linearGradient id={chairGradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#60a5fa" />
+          <stop offset="100%" stopColor="#1d4ed8" />
+        </linearGradient>
+      </defs>
+
+      <ellipse cx={cfg.w / 2} cy={tableY + TBL_H + 14} rx={tableW / 2.15} ry={8} fill="#020617" opacity={0.25} />
+
       {/* Table body */}
       <rect
         x={8}
         y={tableY}
         width={tableW}
         height={TBL_H}
-        rx={3}
-        fill={hasPlug ? '#7c3aed' : '#475569'}
-        stroke={hasPlug ? '#a78bfa' : '#64748b'}
+        rx={5}
+        fill={`url(#${tableGradientId})`}
+        stroke={hasPlug ? '#c4b5fd' : '#94a3b8'}
         strokeWidth={1.5}
+      />
+      <rect
+        x={12}
+        y={tableY + 3}
+        width={tableW - 8}
+        height={3}
+        rx={1.5}
+        fill="#ffffff"
+        opacity={0.18}
       />
       {/* Plug indicator */}
       {hasPlug && (
@@ -114,7 +138,7 @@ export const FurnitureRenderer = ({
               width={CHAIR_W}
               height={CHAIR_H - 4}
               rx={CHAIR_R}
-              fill="#3b82f6"
+              fill={`url(#${chairGradientId})`}
               stroke="#2563eb"
               strokeWidth={1}
             />
@@ -125,7 +149,7 @@ export const FurnitureRenderer = ({
               width={CHAIR_W - 2}
               height={4}
               rx={2}
-              fill="#1d4ed8"
+              fill="#1e3a8a"
               stroke="#1e40af"
               strokeWidth={0.8}
             />

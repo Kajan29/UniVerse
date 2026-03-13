@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { RotateCw, Trash2, ZoomIn, ZoomOut, Move } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
-import { RoomConfig, FurnitureItem, RoomShape } from './types';
+import { RoomConfig, FurnitureItem, RoomShape, getRoomMetrics } from './types';
 import { FurnitureRenderer, getFurnitureSize } from './FurnitureRenderer';
 
 interface RoomCanvasProps {
@@ -12,6 +12,7 @@ interface RoomCanvasProps {
 const GRID_SIZE = 20;
 
 const snap = (v: number) => Math.round(v / GRID_SIZE) * GRID_SIZE;
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /** Draw room shape as SVG path */
 const getRoomPath = (w: number, h: number, shape: RoomShape): string => {
@@ -40,6 +41,7 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const metrics = getRoomMetrics(room.furniture);
 
   const getCanvasCoords = useCallback((clientX: number, clientY: number) => {
     if (!svgRef.current) return { x: 0, y: 0 };
@@ -57,13 +59,13 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
       const data = JSON.parse(e.dataTransfer.getData('application/json'));
       const coords = getCanvasCoords(e.clientX, e.clientY);
       const size = getFurnitureSize(data.type);
-      const nextNum = room.furniture.length + 1;
+      const nextNum = room.furniture.reduce((maxNumber, item) => Math.max(maxNumber, item.tableNumber), 0) + 1;
 
       const newItem: FurnitureItem = {
         id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         type: data.type,
-        x: snap(coords.x - size.w / 2),
-        y: snap(coords.y - size.h / 2),
+        x: clamp(snap(coords.x - size.w / 2), 0, room.width - size.w),
+        y: clamp(snap(coords.y - size.h / 2), 0, room.height - size.h),
         rotation: 0,
         tableNumber: nextNum,
         hasPlug: data.hasPlug ?? false,
@@ -91,11 +93,15 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   const onMouseMove = useCallback((e: React.MouseEvent) => {
     if (!draggingId) return;
     const coords = getCanvasCoords(e.clientX, e.clientY);
-    const newX = snap(coords.x - dragOffset.x);
-    const newY = snap(coords.y - dragOffset.y);
+    const furniture = room.furniture.find((item) => item.id === draggingId);
+    if (!furniture) return;
+
+    const size = getFurnitureSize(furniture.type);
+    const newX = clamp(snap(coords.x - dragOffset.x), 0, room.width - size.w);
+    const newY = clamp(snap(coords.y - dragOffset.y), 0, room.height - size.h);
     onUpdateFurniture(
       room.furniture.map((f) =>
-        f.id === draggingId ? { ...f, x: Math.max(0, newX), y: Math.max(0, newY) } : f
+        f.id === draggingId ? { ...f, x: newX, y: newY } : f
       )
     );
   }, [draggingId, dragOffset, getCanvasCoords, onUpdateFurniture, room.furniture]);
@@ -138,6 +144,9 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
       <div className="flex items-center gap-2 px-4 py-2 bg-card border-b border-border flex-wrap">
         <span className="text-xs font-semibold text-foreground mr-2">{room.name}</span>
         <span className="text-[10px] text-muted-foreground">{room.width}×{room.height}px</span>
+        <span className="text-[10px] px-2 py-1 rounded-full bg-indigo-500/10 text-indigo-300">{metrics.tables} tables</span>
+        <span className="text-[10px] px-2 py-1 rounded-full bg-sky-500/10 text-sky-300">{metrics.chairs} chairs</span>
+        <span className="text-[10px] px-2 py-1 rounded-full bg-amber-500/10 text-amber-300">{metrics.plugTables} plug tables</span>
         <div className="flex-1" />
 
         <button onClick={() => setZoom((z) => Math.min(z + 0.15, 2))}

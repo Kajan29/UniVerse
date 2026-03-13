@@ -698,6 +698,68 @@ namespace UniVerse.Api.Migrations
                     b.ToTable("EventVolunteerOpportunities", (string)null);
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.StudyRoomLayout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChairCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("CreatedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<int>("PlugTableCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<int>("TableCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByAdminId");
+
+                    b.ToTable("StudyRoomLayouts", (string)null);
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.ClubMembership", b =>
                 {
                     b.HasOne("UniVerse.Api.Models.Club", "Club")
@@ -773,6 +835,16 @@ namespace UniVerse.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("EventActivity");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.StudyRoomLayout", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "CreatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByAdmin");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.User", b =>
