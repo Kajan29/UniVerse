@@ -10,6 +10,7 @@ public class StudyRoomLayout
     public int Height { get; set; }
     public string Shape { get; set; } = "rectangle";
     public string Color { get; set; } = "#6366f1";
+    public string EntranceSide { get; set; } = "bottom";
     public string LayoutJson { get; set; } = "[]";
     public int TableCount { get; set; }
     public int ChairCount { get; set; }

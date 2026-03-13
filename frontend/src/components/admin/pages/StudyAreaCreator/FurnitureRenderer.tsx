@@ -4,6 +4,8 @@ interface FurnitureRendererProps {
   type: TableType;
   hasPlug: boolean;
   tableNumber: number;
+  length?: number;
+  width?: number;
   isGhost?: boolean;
   scale?: number;
 }
@@ -18,6 +20,8 @@ export const FurnitureRenderer = ({
   type,
   hasPlug,
   tableNumber,
+  length,
+  width,
   isGhost = false,
   scale = 1,
 }: FurnitureRendererProps) => {
@@ -58,6 +62,11 @@ export const FurnitureRenderer = ({
   };
 
   const cfg = configs[type];
+  const renderLength = length ?? cfg.w;
+  const renderWidth = width ?? cfg.h;
+  const lengthScale = renderLength / cfg.w;
+  const widthScale = renderWidth / cfg.h;
+
   const tableY = type === 'one-side-2chair' ? 28 : 33;
   const tableW = cfg.w - 16;
   const tableGradientId = `table-gradient-${type}-${hasPlug ? 'plug' : 'plain'}-${tableNumber}`;
@@ -65,8 +74,8 @@ export const FurnitureRenderer = ({
 
   return (
     <svg
-      width={cfg.w * scale}
-      height={cfg.h * scale}
+      width={renderLength * scale}
+      height={renderWidth * scale}
       viewBox={`0 0 ${cfg.w} ${cfg.h}`}
       style={{ opacity, display: 'block' }}
     >
@@ -81,6 +90,7 @@ export const FurnitureRenderer = ({
         </linearGradient>
       </defs>
 
+      <g transform={`scale(${lengthScale} ${widthScale})`}>
       <ellipse cx={cfg.w / 2} cy={tableY + TBL_H + 14} rx={tableW / 2.15} ry={8} fill="#020617" opacity={0.25} />
 
       {/* Table body */}
@@ -169,12 +179,17 @@ export const FurnitureRenderer = ({
           </g>
         );
       })}
+      </g>
     </svg>
   );
 };
 
 /** Get the bounding size for a furniture type */
-export const getFurnitureSize = (type: TableType): { w: number; h: number } => {
+export const getFurnitureSize = (type: TableType, length?: number, width?: number): { w: number; h: number } => {
+  if (typeof length === 'number' && typeof width === 'number') {
+    return { w: length, h: width };
+  }
+
   switch (type) {
     case 'one-side-2chair': return { w: 90, h: 60 };
     case 'double-side-2chair': return { w: 90, h: 80 };

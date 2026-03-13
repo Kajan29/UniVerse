@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.Admin;
 using UniVerse.Api.Models;
+using UniVerse.Api.Services.Admin;
 
 namespace UniVerse.Api.Controllers.Admin;
 
@@ -22,6 +23,14 @@ public class StudyRoomsController : ControllerBase
         "circle"
     };
 
+    private static readonly HashSet<string> AllowedEntranceSides = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "top",
+        "right",
+        "bottom",
+        "left"
+    };
+
     private static readonly HashSet<string> AllowedFurnitureTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "one-side-2chair",
@@ -30,14 +39,21 @@ public class StudyRoomsController : ControllerBase
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private const decimal MaxFurnitureAreaRatio = 0.85m;
+    private const int MinAreaPerFurniture = 4000;
 
     private readonly AppDbContext _context;
     private readonly ILogger<StudyRoomsController> _logger;
+    private readonly IStudyRoomTemplateService _studyRoomTemplateService;
 
-    public StudyRoomsController(AppDbContext context, ILogger<StudyRoomsController> logger)
+    public StudyRoomsController(
+        AppDbContext context,
+        ILogger<StudyRoomsController> logger,
+        IStudyRoomTemplateService studyRoomTemplateService)
     {
         _context = context;
         _logger = logger;
+        _studyRoomTemplateService = studyRoomTemplateService;
     }
 
     [HttpGet]
@@ -83,6 +99,7 @@ public class StudyRoomsController : ControllerBase
             Height = dto.Height,
             Shape = dto.Shape.Trim().ToLowerInvariant(),
             Color = dto.Color.Trim(),
+            EntranceSide = dto.EntranceSide.Trim().ToLowerInvariant(),
             LayoutJson = JsonSerializer.Serialize(furniture, JsonOptions),
             TableCount = furniture.Count,
             ChairCount = CalculateChairCount(furniture),
@@ -122,6 +139,7 @@ public class StudyRoomsController : ControllerBase
         room.Height = dto.Height;
         room.Shape = dto.Shape.Trim().ToLowerInvariant();
         room.Color = dto.Color.Trim();
+        room.EntranceSide = dto.EntranceSide.Trim().ToLowerInvariant();
         room.LayoutJson = JsonSerializer.Serialize(furniture, JsonOptions);
         room.TableCount = furniture.Count;
         room.ChairCount = CalculateChairCount(furniture);
@@ -148,6 +166,36 @@ public class StudyRoomsController : ControllerBase
         return Ok(new { message = "Study room deleted successfully" });
     }
 
+    [HttpPost("{id:int}/templates/generate")]
+    public async Task<ActionResult<StudyRoomTemplateResponseDto>> GenerateTemplates(
+        int id,
+        [FromBody] GenerateStudyRoomTemplatesDto? dto,
+        CancellationToken cancellationToken)
+    {
+        var room = await _context.StudyRoomLayouts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (room == null)
+        {
+            return NotFound(new { message = "Study room not found" });
+        }
+
+        var currentFurniture = DeserializeFurniture(room.LayoutJson);
+        if (currentFurniture.Count == 0)
+        {
+            return BadRequest(new { message = "Add and arrange some furniture first, then generate design templates." });
+        }
+
+        var response = await _studyRoomTemplateService.GenerateTemplatesAsync(
+            room,
+            NormalizeFurniture(currentFurniture),
+            dto?.TemplateCount ?? 3,
+            cancellationToken);
+
+        return Ok(response);
+    }
+
     private static StudyRoomLayoutDto MapToDto(StudyRoomLayout room)
     {
         var furniture = DeserializeFurniture(room.LayoutJson);
@@ -159,6 +207,7 @@ public class StudyRoomsController : ControllerBase
             Height = room.Height,
             Shape = room.Shape,
             Color = room.Color,
+            EntranceSide = room.EntranceSide,
             Furniture = furniture,
             TableCount = room.TableCount,
             ChairCount = room.ChairCount,
@@ -176,6 +225,8 @@ public class StudyRoomsController : ControllerBase
             {
                 Id = item.Id.Trim(),
                 Type = item.Type.Trim().ToLowerInvariant(),
+                Length = NormalizeDimension(item.Length, item.Type.Trim().ToLowerInvariant(), isLength: true),
+                Width = NormalizeDimension(item.Width, item.Type.Trim().ToLowerInvariant(), isLength: false),
                 X = item.X,
                 Y = item.Y,
                 Rotation = item.Rotation,
@@ -216,17 +267,73 @@ public class StudyRoomsController : ControllerBase
 
     private static string? Validate(CreateStudyRoomLayoutDto dto)
     {
+        var normalizedFurniture = NormalizeFurniture(dto.Furniture);
+
         if (!AllowedShapes.Contains(dto.Shape.Trim()))
         {
             return "Invalid room shape";
         }
 
-        if (dto.Furniture.Any(item => string.IsNullOrWhiteSpace(item.Type) || !AllowedFurnitureTypes.Contains(item.Type.Trim())))
+        if (normalizedFurniture.Any(item => string.IsNullOrWhiteSpace(item.Type) || !AllowedFurnitureTypes.Contains(item.Type.Trim())))
         {
             return "Invalid furniture type found in room layout";
         }
 
+        if (!AllowedEntranceSides.Contains(dto.EntranceSide.Trim()))
+        {
+            return "Invalid entrance side";
+        }
+
+        var roomArea = dto.Width * dto.Height;
+        if (roomArea <= 0)
+        {
+            return "Invalid room dimensions";
+        }
+
+        var maxFurnitureCount = Math.Max(1, roomArea / MinAreaPerFurniture);
+        if (normalizedFurniture.Count > maxFurnitureCount)
+        {
+            return $"Too many furniture items for this room size. Maximum allowed: {maxFurnitureCount}.";
+        }
+
+        var totalFurnitureArea = normalizedFurniture.Sum(item => item.Length * item.Width);
+        if (totalFurnitureArea > roomArea * MaxFurnitureAreaRatio)
+        {
+            return "Furniture takes too much space for this room. Reduce furniture size or count.";
+        }
+
+        if (normalizedFurniture.Any(item => item.X < 0 || item.Y < 0 || item.X + item.Length > dto.Width || item.Y + item.Width > dto.Height))
+        {
+            return "Some furniture is outside room boundaries. Adjust sizes or positions.";
+        }
+
         return null;
+    }
+
+    private static int NormalizeDimension(int value, string type, bool isLength)
+    {
+        var (defaultLength, defaultWidth) = GetDefaultSize(type);
+        var fallback = isLength ? defaultLength : defaultWidth;
+
+        if (value <= 0)
+        {
+            return fallback;
+        }
+
+        var min = isLength ? 60 : 50;
+        var max = isLength ? 220 : 160;
+        return Math.Clamp(value, min, max);
+    }
+
+    private static (int length, int width) GetDefaultSize(string type)
+    {
+        return type switch
+        {
+            "one-side-2chair" => (90, 60),
+            "double-side-2chair" => (90, 80),
+            "double-side-3chair" => (120, 80),
+            _ => (90, 60)
+        };
     }
 
     private int? GetAdminIdOrDefault()

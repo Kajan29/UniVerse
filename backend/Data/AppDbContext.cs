@@ -228,6 +228,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
             entity.Property(e => e.Shape).IsRequired().HasMaxLength(40);
             entity.Property(e => e.Color).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.EntranceSide).IsRequired().HasMaxLength(20).HasDefaultValue("bottom");
             entity.Property(e => e.LayoutJson).IsRequired().HasColumnType("longtext");
             entity.Property(e => e.TableCount).HasDefaultValue(0);
             entity.Property(e => e.ChairCount).HasDefaultValue(0);

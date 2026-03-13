@@ -1,4 +1,5 @@
 export type RoomShape = 'rectangle' | 'l-shape' | 'u-shape' | 'circle';
+export type EntranceSide = 'top' | 'right' | 'bottom' | 'left';
 
 export interface RoomConfig {
   id: string;
@@ -7,6 +8,7 @@ export interface RoomConfig {
   height: number;
   shape: RoomShape;
   color: string;
+  entranceSide: EntranceSide;
   furniture: FurnitureItem[];
   createdAt: string;
   updatedAt: string;
@@ -20,6 +22,8 @@ export type TableType =
 export interface FurnitureItem {
   id: string;
   type: TableType;
+  length: number;
+  width: number;
   x: number;
   y: number;
   rotation: number;
@@ -31,6 +35,22 @@ export interface FurnitureItem {
 export interface DragItem {
   type: TableType;
   hasPlug: boolean;
+  length: number;
+  width: number;
+}
+
+export interface RoomMetrics {
+  tables: number;
+  chairs: number;
+  plugTables: number;
+}
+
+export interface RoomDesignTemplate {
+  templateId: string;
+  name: string;
+  description: string;
+  spaceUsageRatio: number;
+  furniture: FurnitureItem[];
 }
 
 export interface RoomMetrics {
@@ -43,6 +63,19 @@ export const TABLE_LABELS: Record<TableType, string> = {
   'one-side-2chair': '1-Side (2 Chairs)',
   'double-side-2chair': '2-Side (4 Chairs)',
   'double-side-3chair': '2-Side (6 Chairs)',
+};
+
+export const FURNITURE_SIZE_LIMITS = {
+  minLength: 60,
+  maxLength: 220,
+  minWidth: 50,
+  maxWidth: 160,
+};
+
+export const FURNITURE_DEFAULT_SIZE: Record<TableType, { length: number; width: number }> = {
+  'one-side-2chair': { length: 90, width: 60 },
+  'double-side-2chair': { length: 90, width: 80 },
+  'double-side-3chair': { length: 120, width: 80 },
 };
 
 export const ROOM_COLORS = [

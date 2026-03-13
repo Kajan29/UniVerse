@@ -1,7 +1,7 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { RotateCw, Trash2, ZoomIn, ZoomOut, Move } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
-import { RoomConfig, FurnitureItem, RoomShape, getRoomMetrics } from './types';
+import { EntranceSide, RoomConfig, FurnitureItem, RoomShape, getRoomMetrics } from './types';
 import { FurnitureRenderer, getFurnitureSize } from './FurnitureRenderer';
 
 interface RoomCanvasProps {
@@ -34,6 +34,33 @@ const getRoomPath = (w: number, h: number, shape: RoomShape): string => {
   }
 };
 
+const getEntrancePath = (w: number, h: number, side: EntranceSide): string => {
+  const door = 64;
+  switch (side) {
+    case 'top': {
+      const start = w / 2 - door / 2;
+      const end = w / 2 + door / 2;
+      return `M${start},8 L${end},8`;
+    }
+    case 'right': {
+      const start = h / 2 - door / 2;
+      const end = h / 2 + door / 2;
+      return `M${w - 8},${start} L${w - 8},${end}`;
+    }
+    case 'left': {
+      const start = h / 2 - door / 2;
+      const end = h / 2 + door / 2;
+      return `M8,${start} L8,${end}`;
+    }
+    case 'bottom':
+    default: {
+      const start = w / 2 - door / 2;
+      const end = w / 2 + door / 2;
+      return `M${start},${h - 8} L${end},${h - 8}`;
+    }
+  }
+};
+
 export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -42,6 +69,45 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const metrics = getRoomMetrics(room.furniture);
+
+  const fitZoom = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+
+    const padding = 64;
+    const availableWidth = Math.max(container.clientWidth - padding, 200);
+    const availableHeight = Math.max(container.clientHeight - padding, 200);
+
+    // Adaptive zoom: larger room area should render with proportionally smaller zoom.
+    const widthFit = availableWidth / room.width;
+    const heightFit = availableHeight / room.height;
+    const viewportFitZoom = Math.min(widthFit, heightFit);
+
+    const referenceArea = 600 * 400;
+    const roomArea = Math.max(room.width * room.height, 1);
+    const areaScale = Math.sqrt(roomArea / referenceArea);
+    const areaAdaptiveZoom = 1 / Math.max(areaScale, 1);
+
+    const nextZoom = Math.min(viewportFitZoom, areaAdaptiveZoom * 1.05);
+    setZoom(clamp(nextZoom, 0.15, 1.2));
+  }, [room.width, room.height]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+
+    fitZoom();
+    const resizeObserver = new ResizeObserver(fitZoom);
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [fitZoom, room.id]);
 
   const getCanvasCoords = useCallback((clientX: number, clientY: number) => {
     if (!svgRef.current) return { x: 0, y: 0 };
@@ -58,12 +124,14 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
     try {
       const data = JSON.parse(e.dataTransfer.getData('application/json'));
       const coords = getCanvasCoords(e.clientX, e.clientY);
-      const size = getFurnitureSize(data.type);
+      const size = getFurnitureSize(data.type, data.length, data.width);
       const nextNum = room.furniture.reduce((maxNumber, item) => Math.max(maxNumber, item.tableNumber), 0) + 1;
 
       const newItem: FurnitureItem = {
         id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         type: data.type,
+        length: size.w,
+        width: size.h,
         x: clamp(snap(coords.x - size.w / 2), 0, room.width - size.w),
         y: clamp(snap(coords.y - size.h / 2), 0, room.height - size.h),
         rotation: 0,
@@ -96,7 +164,7 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
     const furniture = room.furniture.find((item) => item.id === draggingId);
     if (!furniture) return;
 
-    const size = getFurnitureSize(furniture.type);
+    const size = getFurnitureSize(furniture.type, furniture.length, furniture.width);
     const newX = clamp(snap(coords.x - dragOffset.x), 0, room.width - size.w);
     const newY = clamp(snap(coords.y - dragOffset.y), 0, room.height - size.h);
     onUpdateFurniture(
@@ -144,9 +212,9 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
       <div className="flex items-center gap-2 px-4 py-2 bg-card border-b border-border flex-wrap">
         <span className="text-xs font-semibold text-foreground mr-2">{room.name}</span>
         <span className="text-[10px] text-muted-foreground">{room.width}×{room.height}px</span>
-        <span className="text-[10px] px-2 py-1 rounded-full bg-indigo-500/10 text-indigo-300">{metrics.tables} tables</span>
-        <span className="text-[10px] px-2 py-1 rounded-full bg-sky-500/10 text-sky-300">{metrics.chairs} chairs</span>
-        <span className="text-[10px] px-2 py-1 rounded-full bg-amber-500/10 text-amber-300">{metrics.plugTables} plug tables</span>
+        <span className="text-[10px] px-2 py-1 rounded-full bg-primary/10 text-primary">{metrics.tables} tables</span>
+        <span className="text-[10px] px-2 py-1 rounded-full bg-green-500/10 text-green-600 dark:text-green-300">{metrics.chairs} chairs</span>
+        <span className="text-[10px] px-2 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-300">{metrics.plugTables} plug tables</span>
         <div className="flex-1" />
 
         <button onClick={() => setZoom((z) => Math.min(z + 0.15, 2))}
@@ -154,20 +222,27 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
           <ZoomIn size={14} />
         </button>
         <span className="text-[10px] font-mono text-muted-foreground w-10 text-center">{Math.round(zoom * 100)}%</span>
-        <button onClick={() => setZoom((z) => Math.max(z - 0.15, 0.3))}
+        <button onClick={() => setZoom((z) => Math.max(z - 0.15, 0.15))}
           className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
           <ZoomOut size={14} />
+        </button>
+        <button
+          onClick={fitZoom}
+          className="px-2.5 h-7 rounded-lg bg-muted flex items-center justify-center text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+          title="Fit room to screen"
+        >
+          Fit
         </button>
         <div className="w-px h-5 bg-border mx-1" />
 
         <button onClick={rotateFurniture} disabled={!selectedId}
           className={cn("w-7 h-7 rounded-lg bg-muted flex items-center justify-center transition-colors",
-            selectedId ? "text-indigo-400 hover:bg-indigo-500/10" : "text-muted-foreground/30 cursor-not-allowed")}>
+            selectedId ? "text-primary hover:bg-primary/10" : "text-muted-foreground/30 cursor-not-allowed")}>
           <RotateCw size={14} />
         </button>
         <button onClick={deleteFurniture} disabled={!selectedId}
           className={cn("w-7 h-7 rounded-lg bg-muted flex items-center justify-center transition-colors",
-            selectedId ? "text-red-400 hover:bg-red-500/10" : "text-muted-foreground/30 cursor-not-allowed")}>
+            selectedId ? "text-red-500 hover:bg-red-500/10" : "text-muted-foreground/30 cursor-not-allowed")}>
           <Trash2 size={14} />
         </button>
         <span className="text-[10px] text-muted-foreground ml-2 hidden sm:inline">
@@ -178,12 +253,12 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
       {/* Canvas */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-auto bg-[#0c0c1a] relative"
+        className="flex-1 overflow-auto bg-muted/30 relative"
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onClick={() => setSelectedId(null)}
       >
-        <div className="min-w-max min-h-max p-8" style={{ display: 'inline-block' }}>
+        <div className="min-w-full min-h-full p-8 flex justify-center items-start">
           <svg
             ref={svgRef}
             width={room.width * zoom}
@@ -196,7 +271,7 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
             onMouseLeave={endDrag}
           >
             {/* Background */}
-            <rect width={room.width} height={room.height} fill="#111827" rx={8} />
+            <rect width={room.width} height={room.height} fill="hsl(var(--card))" rx={8} />
 
             {/* Room floor */}
             <path
@@ -205,6 +280,14 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
               stroke={room.color}
               strokeWidth={2}
               strokeDasharray={room.shape === 'circle' ? '0' : '0'}
+            />
+
+            {/* Entrance marker */}
+            <path
+              d={getEntrancePath(room.width, room.height, room.entranceSide)}
+              stroke="#f59e0b"
+              strokeWidth={6}
+              strokeLinecap="round"
             />
 
             {/* Grid */}
@@ -222,7 +305,7 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
 
             {/* Furniture items */}
             {room.furniture.map((item) => {
-              const size = getFurnitureSize(item.type);
+              const size = getFurnitureSize(item.type, item.length, item.width);
               const isSelected = selectedId === item.id;
               return (
                 <g
@@ -241,7 +324,7 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
                       height={size.h + 6}
                       rx={6}
                       fill="none"
-                      stroke="#818cf8"
+                      stroke="hsl(var(--primary))"
                       strokeWidth={2}
                       strokeDasharray="6 3"
                     >
@@ -253,6 +336,8 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
                       type={item.type}
                       hasPlug={item.hasPlug}
                       tableNumber={item.tableNumber}
+                      length={item.length}
+                      width={item.width}
                     />
                   </foreignObject>
                 </g>
