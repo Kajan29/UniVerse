@@ -10,7 +10,12 @@ import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
 
 // Club dashboards (separate folders)
-import MediaDashboard from './pages/media-club';
+import MediaLayout from './pages/media-club/MediaLayout';
+import MediaDashboard from './pages/media-club/MediaDashboard';
+import GalleryManagement from './pages/media-club/GalleryManagement';
+import MemberAnalytics from './pages/media-club/MemberAnalytics';
+import HeroImageCustomizer from './pages/media-club/HeroImageCustomizer';
+import AIPosterGenerator from './pages/media-club/AIPosterGenerator';
 import EventsDashboard from './pages/event-management';
 
 // Landing pages
@@ -61,6 +66,32 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
   // Check if user is admin
   if (!isAdmin()) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+// Club Leader route wrapper — redirects users who are not leaders of the specified club
+function ClubLeaderRoute({ children, clubType }: { children: React.ReactNode; clubType: string }) {
+  const { isAuthenticated, isLoading, isClubLeader, isAdmin } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="auth-page">
+        <div style={{ textAlign: 'center', color: '#fff' }}>
+          <span className="spinner" style={{ width: 32, height: 32 }} />
+          <p style={{ marginTop: 12, opacity: 0.6 }}>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  if (isAdmin()) return <>{children}</>;
+
+  if (!isClubLeader(clubType)) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -148,7 +179,14 @@ function App() {
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 
           {/* Role-based dashboards for club members */}
-          <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
+          {/* Media Club — nested layout with sidebar */}
+          <Route path="/media" element={<ClubLeaderRoute clubType="MediaClub"><MediaLayout /></ClubLeaderRoute>}>
+            <Route index element={<MediaDashboard />} />
+            <Route path="gallery" element={<GalleryManagement />} />
+            <Route path="analytics" element={<MemberAnalytics />} />
+            <Route path="hero" element={<HeroImageCustomizer />} />
+            <Route path="ai-poster" element={<AIPosterGenerator />} />
+          </Route>
           <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCityDashboard /></ClubRoute>} />
           <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement" leadershipOnly><EventsDashboard /></ClubRoute>} />
 

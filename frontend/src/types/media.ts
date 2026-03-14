@@ -1,0 +1,96 @@
+export interface GalleryImage {
+  id: number;
+  title: string;
+  imageURL: string;
+  category: string;
+  tags: string[];
+  uploadedBy: number;
+  uploaderName: string;
+  date: string;
+  isApproved: boolean;
+  fileSize: number;
+  dimensions: { width: number; height: number };
+}
+
+export interface AIPoster {
+  id: number;
+  prompt: string;
+  style: PosterStyle;
+  imageURL: string;
+  thumbnailURL: string;
+  createdBy: number;
+  creatorName: string;
+  date: string;
+  isApproved: boolean;
+}
+
+export type PosterStyle =
+  | 'modern'
+  | 'vintage'
+  | 'minimalist'
+  | 'bold'
+  | 'gradient'
+  | 'academic';
+
+export interface WebsiteAsset {
+  id: number;
+  assetType: 'hero' | 'banner' | 'thumbnail';
+  imageURL: string;
+  section: string;
+  isActive: boolean;
+  updatedAt: string;
+  updatedBy: number;
+}
+
+export interface MediaMember {
+  id: number;
+  name: string;
+  avatar: string;
+  role: 'Coordinator' | 'Photographer' | 'Designer' | 'Member';
+  uploadCount: number;
+  postersCreated: number;
+  lastActive: string;
+  joinedAt: string;
+}
+
+export interface MediaStats {
+  totalImages: number;
+  totalPosters: number;
+  pendingApprovals: number;
+  storageUsed: string;
+  monthlyUploads: number;
+  activeMembers: number;
+}
+
+export interface UploadPayload {
+  file: File;
+  title: string;
+  category: string;
+  tags: string[];
+}
+
+export interface PosterGenerationPayload {
+  prompt: string;
+  style: PosterStyle;
+  templateId?: number;
+}
+
+export interface ActivityItem {
+  id: number;
+  type: 'upload' | 'poster' | 'hero' | 'approval';
+  message: string;
+  user: string;
+  time: string;
+  avatar: string;
+}
+
+export interface UploadTrend {
+  date: string;
+  uploads: number;
+  posters: number;
+}
+
+export interface CategoryBreakdown {
+  name: string;
+  value: number;
+}
