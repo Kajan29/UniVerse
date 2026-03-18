@@ -187,7 +187,6 @@ function App() {
             <Route path="hero" element={<HeroImageCustomizer />} />
             <Route path="ai-poster" element={<AIPosterGenerator />} />
           </Route>
-          <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCityDashboard /></ClubRoute>} />
           <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement" leadershipOnly><EventsDashboard /></ClubRoute>} />
 
           {/* 404 page */}
