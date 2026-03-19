@@ -34,7 +34,7 @@ const pageTitles: Record<string, string> = {
   sports: "Sports Management",
   media: "Media Club",
   events: "Event Management",
-  bookings: "Bookings",
+  bookings: "Study Area Booking Management",
   "study-area": "Study Area Creator",
   reports: "Reports & Analytics",
   profile: "My Profile",

@@ -100,6 +100,8 @@ public class StudyRoomsController : ControllerBase
             Shape = dto.Shape.Trim().ToLowerInvariant(),
             Color = dto.Color.Trim(),
             EntranceSide = dto.EntranceSide.Trim().ToLowerInvariant(),
+            AvailableFromMinutes = dto.AvailableFromMinutes,
+            AvailableToMinutes = dto.AvailableToMinutes,
             LayoutJson = JsonSerializer.Serialize(furniture, JsonOptions),
             TableCount = furniture.Count,
             ChairCount = CalculateChairCount(furniture),
@@ -141,6 +143,8 @@ public class StudyRoomsController : ControllerBase
         room.Shape = dto.Shape.Trim().ToLowerInvariant();
         room.Color = dto.Color.Trim();
         room.EntranceSide = dto.EntranceSide.Trim().ToLowerInvariant();
+        room.AvailableFromMinutes = dto.AvailableFromMinutes;
+        room.AvailableToMinutes = dto.AvailableToMinutes;
         room.LayoutJson = JsonSerializer.Serialize(furniture, JsonOptions);
         room.TableCount = furniture.Count;
         room.ChairCount = CalculateChairCount(furniture);
@@ -228,6 +232,8 @@ public class StudyRoomsController : ControllerBase
             Shape = room.Shape,
             Color = room.Color,
             EntranceSide = room.EntranceSide,
+            AvailableFromMinutes = room.AvailableFromMinutes,
+            AvailableToMinutes = room.AvailableToMinutes,
             Furniture = furniture,
             TableCount = room.TableCount,
             ChairCount = room.ChairCount,
@@ -267,12 +273,49 @@ public class StudyRoomsController : ControllerBase
 
         try
         {
-            return JsonSerializer.Deserialize<List<StudyRoomFurnitureItemDto>>(layoutJson, JsonOptions) ?? new List<StudyRoomFurnitureItemDto>();
+            var direct = JsonSerializer.Deserialize<List<StudyRoomFurnitureItemDto>>(layoutJson, JsonOptions);
+            if (direct != null && direct.Count > 0)
+            {
+                return direct;
+            }
+
+            using var document = JsonDocument.Parse(layoutJson);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                var candidateArray = GetFirstFurnitureArray(document.RootElement);
+                if (candidateArray.HasValue)
+                {
+                    var extracted = JsonSerializer.Deserialize<List<StudyRoomFurnitureItemDto>>(
+                        candidateArray.Value.GetRawText(),
+                        JsonOptions);
+
+                    if (extracted != null)
+                    {
+                        return extracted;
+                    }
+                }
+            }
+
+            return new List<StudyRoomFurnitureItemDto>();
         }
         catch
         {
             return new List<StudyRoomFurnitureItemDto>();
         }
+    }
+
+    private static JsonElement? GetFirstFurnitureArray(JsonElement root)
+    {
+        var keys = new[] { "furniture", "items", "layout", "placedFurniture" };
+        foreach (var key in keys)
+        {
+            if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Array)
+            {
+                return value;
+            }
+        }
+
+        return null;
     }
 
     private static int CalculateChairCount(IEnumerable<StudyRoomFurnitureItemDto> furniture)
@@ -303,6 +346,21 @@ public class StudyRoomsController : ControllerBase
         if (!AllowedEntranceSides.Contains(dto.EntranceSide.Trim()))
         {
             return "Invalid entrance side";
+        }
+
+        if (dto.AvailableFromMinutes < 0 || dto.AvailableFromMinutes > 1439)
+        {
+            return "Room opening time must be between 00:00 and 23:59.";
+        }
+
+        if (dto.AvailableToMinutes < 1 || dto.AvailableToMinutes > 1440)
+        {
+            return "Room closing time must be between 00:01 and 24:00.";
+        }
+
+        if (dto.AvailableToMinutes <= dto.AvailableFromMinutes)
+        {
+            return "Room closing time must be later than opening time.";
         }
 
         var roomArea = dto.Width * dto.Height;

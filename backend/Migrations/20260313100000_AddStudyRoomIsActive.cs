@@ -1,9 +1,13 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using UniVerse.Api.Data;
 
 #nullable disable
 
-namespace UniVerse.Api.Migrations
+namespace UniVerse.Api.Migrations.AppDb
 {
+    [DbContext(typeof(AppDbContext))]
+    [Migration("20260313100000_AddStudyRoomIsActive")]
     /// <inheritdoc />
     public partial class AddStudyRoomIsActive : Migration
     {

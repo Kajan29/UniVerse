@@ -34,6 +34,8 @@ interface StudyRoomApiModel {
   shape: RoomShape;
   color: string;
   entranceSide: EntranceSide;
+  availableFromMinutes: number;
+  availableToMinutes: number;
   furniture: FurnitureItem[];
   tableCount: number;
   chairCount: number;
@@ -64,6 +66,8 @@ type SaveRoomPayload = {
   shape: RoomShape;
   color: string;
   entranceSide: EntranceSide;
+  availableFromMinutes: number;
+  availableToMinutes: number;
   furniture: FurnitureItem[];
 };
 
@@ -75,6 +79,8 @@ const normalizeRoom = (room: StudyRoomApiModel): RoomConfig => ({
   shape: room.shape,
   color: room.color,
   entranceSide: room.entranceSide,
+  availableFromMinutes: room.availableFromMinutes,
+  availableToMinutes: room.availableToMinutes,
   furniture: normalizeFurniture(room.furniture),
   isActive: room.isActive ?? true,
   createdAt: room.createdAt,
@@ -88,6 +94,8 @@ const buildPayload = (room: SaveRoomPayload) => ({
   shape: room.shape,
   color: room.color,
   entranceSide: room.entranceSide,
+  availableFromMinutes: room.availableFromMinutes,
+  availableToMinutes: room.availableToMinutes,
   furniture: room.furniture,
 });
 

@@ -15,6 +15,8 @@ public class StudyRoomLayout
     public int TableCount { get; set; }
     public int ChairCount { get; set; }
     public int PlugTableCount { get; set; }
+    public int AvailableFromMinutes { get; set; } = 540;
+    public int AvailableToMinutes { get; set; } = 1020;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

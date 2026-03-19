@@ -23,6 +23,8 @@ public class AppDbContext : DbContext
     public DbSet<EventVolunteerOpportunity> EventVolunteerOpportunities { get; set; }
     public DbSet<EventMemberRequest> EventMemberRequests { get; set; }
     public DbSet<StudyRoomLayout> StudyRoomLayouts { get; set; }
+    public DbSet<StudySeatBooking> StudySeatBookings { get; set; }
+    public DbSet<StudySeatBookingReport> StudySeatBookingReports { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -51,6 +53,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Gender).HasMaxLength(20);
             entity.Property(e => e.StudentId).HasMaxLength(50);
             entity.Property(e => e.Bio).HasMaxLength(1000);
+            entity.Property(e => e.StudyAreaBookingRestrictionReason).HasMaxLength(500);
         });
 
         // Admin configuration
@@ -233,11 +236,67 @@ public class AppDbContext : DbContext
             entity.Property(e => e.TableCount).HasDefaultValue(0);
             entity.Property(e => e.ChairCount).HasDefaultValue(0);
             entity.Property(e => e.PlugTableCount).HasDefaultValue(0);
+            entity.Property(e => e.AvailableFromMinutes).HasDefaultValue(540);
+            entity.Property(e => e.AvailableToMinutes).HasDefaultValue(1020);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
 
             entity.HasOne(e => e.CreatedByAdmin)
                 .WithMany()
                 .HasForeignKey(e => e.CreatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<StudySeatBooking>(entity =>
+        {
+            entity.ToTable("StudySeatBookings");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ChairId).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.ChairLabel).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue(StudySeatBookingStatus.Confirmed);
+            entity.HasIndex(e => new { e.StudyRoomLayoutId, e.ChairId, e.StartTimeUtc, e.EndTimeUtc });
+            entity.HasIndex(e => new { e.BookedByUserId, e.StartTimeUtc });
+
+            entity.HasOne(e => e.StudyRoomLayout)
+                .WithMany()
+                .HasForeignKey(e => e.StudyRoomLayoutId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.BookedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.BookedByUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(e => e.Reports)
+                .WithOne(e => e.Booking)
+                .HasForeignKey(e => e.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StudySeatBookingReport>(entity =>
+        {
+            entity.ToTable("StudySeatBookingReports");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Reason).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Details).HasMaxLength(500);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue(StudySeatBookingReportStatus.Pending);
+            entity.Property(e => e.AdminAction).HasMaxLength(30);
+            entity.Property(e => e.AdminNotes).HasMaxLength(500);
+            entity.HasIndex(e => new { e.BookingId, e.Status });
+            entity.HasIndex(e => new { e.ReportedByUserId, e.CreatedAtUtc });
+
+            entity.HasOne(e => e.Booking)
+                .WithMany(e => e.Reports)
+                .HasForeignKey(e => e.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ReportedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ReportedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Admin>()
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
     }

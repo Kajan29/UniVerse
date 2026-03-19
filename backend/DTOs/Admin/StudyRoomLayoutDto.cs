@@ -46,6 +46,12 @@ public class CreateStudyRoomLayoutDto
     [StringLength(20)]
     public string EntranceSide { get; set; } = "bottom";
 
+    [Range(0, 1439)]
+    public int AvailableFromMinutes { get; set; } = 540;
+
+    [Range(1, 1440)]
+    public int AvailableToMinutes { get; set; } = 1020;
+
     public List<StudyRoomFurnitureItemDto> Furniture { get; set; } = new();
 }
 
@@ -62,6 +68,8 @@ public class StudyRoomLayoutDto
     public string Shape { get; set; } = string.Empty;
     public string Color { get; set; } = string.Empty;
     public string EntranceSide { get; set; } = "bottom";
+    public int AvailableFromMinutes { get; set; }
+    public int AvailableToMinutes { get; set; }
     public List<StudyRoomFurnitureItemDto> Furniture { get; set; } = new();
     public int TableCount { get; set; }
     public int ChairCount { get; set; }

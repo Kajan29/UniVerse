@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { Menu, X, GraduationCap, User, LayoutDashboard } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Menu, X, GraduationCap, User, LayoutDashboard, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
+import { studyAreaBookingService } from "@/services/studyAreaBookingService";
+import { bookingNotificationService, type BookingNotificationItem } from "@/services/bookingNotificationService";
 
 const navLinks = [
   { label: "Home", path: "/" },
@@ -15,8 +17,13 @@ const navLinks = [
 
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState<BookingNotificationItem[]>([]);
   const location = useLocation();
+  const navigate = useNavigate();
   const { isAuthenticated, user, isAdmin, hasAnyClubMembership, getClubMemberships } = useAuth();
+  const desktopNotificationRef = useRef<HTMLDivElement | null>(null);
+  const mobileNotificationRef = useRef<HTMLDivElement | null>(null);
 
   // Get the dashboard link based on user type and club memberships
   const getDashboardLink = () => {
@@ -26,6 +33,178 @@ const Navbar = () => {
   };
 
   const dashboardLink = getDashboardLink();
+
+  const userId = user?.id ?? 0;
+
+  const refreshNotifications = useMemo(() => {
+    return () => {
+      if (!isAuthenticated || !userId) {
+        setNotifications([]);
+        return;
+      }
+
+      setNotifications(bookingNotificationService.getForUser(userId));
+    };
+  }, [isAuthenticated, userId]);
+
+  useEffect(() => {
+    refreshNotifications();
+  }, [refreshNotifications]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId) {
+      return;
+    }
+
+    const eventName = bookingNotificationService.changeEventName;
+    const handleChange = () => refreshNotifications();
+
+    window.addEventListener(eventName, handleChange);
+    return () => window.removeEventListener(eventName, handleChange);
+  }, [isAuthenticated, refreshNotifications, userId]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const checkUpcomingBookings = async () => {
+      try {
+        const bookings = await studyAreaBookingService.getMyBookings();
+        bookings.forEach((booking) => {
+          bookingNotificationService.addReminderIfDue(userId, booking);
+        });
+
+        if (!cancelled) {
+          refreshNotifications();
+        }
+      } catch {
+        // Keep navbar stable even if reminders cannot be refreshed.
+      }
+    };
+
+    void checkUpcomingBookings();
+    const interval = window.setInterval(() => {
+      void checkUpcomingBookings();
+    }, 60 * 1000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [isAuthenticated, refreshNotifications, userId]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!notificationOpen) {
+        return;
+      }
+
+      const target = event.target as Node;
+      const clickedDesktop = desktopNotificationRef.current?.contains(target) ?? false;
+      const clickedMobile = mobileNotificationRef.current?.contains(target) ?? false;
+
+      if (!clickedDesktop && !clickedMobile) {
+        setNotificationOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [notificationOpen]);
+
+  const unreadCount = notifications.filter((item) => !item.read).length;
+
+  const formatNotificationTime = (isoDate: string): string => {
+    const date = new Date(isoDate);
+    if (Number.isNaN(date.getTime())) {
+      return "";
+    }
+
+    return date.toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  };
+
+  const handleMarkAllRead = () => {
+    if (!userId) {
+      return;
+    }
+
+    bookingNotificationService.markAllAsRead(userId);
+  };
+
+  const handleClearAll = () => {
+    if (!userId) {
+      return;
+    }
+
+    bookingNotificationService.clearForUser(userId);
+  };
+
+  const handleNotificationClick = (item: BookingNotificationItem) => {
+    if (!userId) {
+      return;
+    }
+
+    bookingNotificationService.markAsRead(userId, item.id);
+    setNotificationOpen(false);
+    navigate(item.targetUrl || "/#study-place-booking");
+  };
+
+  const renderNotificationDropdown = () => (
+    <>
+      {notificationOpen && (
+        <div className="absolute right-0 mt-2 w-[340px] rounded-xl border border-border bg-card shadow-card-hover">
+          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+            <p className="text-sm font-semibold text-foreground">Booking Notifications</p>
+            <p className="text-xs text-muted-foreground">{notifications.length}</p>
+          </div>
+
+          <div className="max-h-72 overflow-y-auto">
+            {notifications.length === 0 ? (
+              <p className="px-3 py-5 text-center text-sm text-muted-foreground">No notifications yet.</p>
+            ) : (
+              notifications.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNotificationClick(item)}
+                  className={`border-b border-border/60 px-3 py-2 last:border-b-0 ${item.read ? "bg-card" : "bg-primary/5"}`}
+                >
+                  <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{item.message}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{formatNotificationTime(item.createdAt)}</p>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+            >
+              Mark all read
+            </button>
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+            >
+              Clear all
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-navy">
@@ -60,6 +239,23 @@ const Navbar = () => {
         <div className="hidden lg:flex items-center gap-2 shrink-0">
           {isAuthenticated ? (
             <>
+              <div className="relative" ref={desktopNotificationRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotificationOpen((prev) => !prev)}
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/40 text-navy-foreground hover:bg-primary/10"
+                  aria-label="Open booking notifications"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+                {renderNotificationDropdown()}
+              </div>
+
               <Button variant="outline" size="sm" asChild className="border-primary/50 text-primary hover:bg-primary/10">
                 <Link to={dashboardLink} className="flex items-center gap-2">
                   <LayoutDashboard className="h-4 w-4" />
@@ -80,13 +276,34 @@ const Navbar = () => {
           )}
         </div>
 
-        {/* Mobile Toggle */}
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="lg:hidden text-navy-foreground p-2 ml-auto"
-        >
-          {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
+        {/* Mobile Notification + Toggle */}
+        <div className="ml-auto flex items-center gap-2 lg:hidden">
+          {isAuthenticated && (
+            <div className="relative" ref={mobileNotificationRef}>
+              <button
+                type="button"
+                onClick={() => setNotificationOpen((prev) => !prev)}
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/40 text-navy-foreground hover:bg-primary/10"
+                aria-label="Open booking notifications"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+              {renderNotificationDropdown()}
+            </div>
+          )}
+
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="text-navy-foreground p-2"
+          >
+            {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer */}

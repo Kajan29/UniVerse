@@ -9,6 +9,8 @@ export interface RoomConfig {
   shape: RoomShape;
   color: string;
   entranceSide: EntranceSide;
+  availableFromMinutes: number;
+  availableToMinutes: number;
   furniture: FurnitureItem[];
   isActive: boolean;
   createdAt: string;

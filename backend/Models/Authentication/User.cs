@@ -41,6 +41,10 @@ public class User : BaseUser
     public string? StudentId { get; set; }
     
     public string? Bio { get; set; }
+
+    public DateTime? StudyAreaBookingRestrictedUntilUtc { get; set; }
+    public string? StudyAreaBookingRestrictionReason { get; set; }
+    public DateTime? StudyAreaRestrictionUpdatedAtUtc { get; set; }
     
     /// <summary>
     /// Club memberships for this user

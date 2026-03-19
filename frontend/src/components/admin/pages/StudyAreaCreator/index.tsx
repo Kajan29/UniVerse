@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, BookOpen, Download, Loader2, PanelRightClose, PanelRightOpen, Plus, Save, Sparkles } from 'lucide-react';
+import { AlertCircle, BookOpen, Clock3, Download, Loader2, PanelRightClose, PanelRightOpen, Plus, Save, Sparkles } from 'lucide-react';
 import { CreateRoomModal } from './CreateRoomModal';
 import { FurniturePanel } from './FurniturePanel';
 import { RoomCanvas } from './RoomCanvas';
@@ -9,6 +9,99 @@ import studyRoomService from '../../../../services/studyRoomService';
 import { cn } from '../../../../utils/cn';
 
 type SaveTone = 'idle' | 'saving' | 'saved' | 'error';
+
+type ClockDraft = {
+  hour: string;
+  minute: string;
+  period: 'AM' | 'PM';
+};
+
+type AvailabilityDraft = {
+  from: ClockDraft;
+  to: ClockDraft;
+};
+
+const HOUR_OPTIONS = Array.from({ length: 12 }, (_, index) => String(index + 1));
+const MINUTE_OPTIONS = ['00', '15', '30', '45'];
+const MAX_SELECTABLE_MINUTES = (23 * 60) + 45;
+
+const sanitizeAvailabilityMinutes = (fromRaw: number, toRaw: number): { from: number; to: number } => {
+  const fromParsed = Number.isFinite(fromRaw) ? fromRaw : 540;
+  const toParsed = Number.isFinite(toRaw) ? toRaw : 1020;
+
+  const from = Math.max(0, Math.min(1439, Math.floor(fromParsed)));
+  const to = Math.max(1, Math.min(1440, Math.floor(toParsed)));
+
+  if (to <= from) {
+    return { from: 540, to: 1020 };
+  }
+
+  return { from, to };
+};
+
+const formatMinutesAsTime = (minutes: number): string => {
+  const safeMinutes = Math.max(0, Math.min(1439, Number.isFinite(minutes) ? minutes : 0));
+  const hours = Math.floor(safeMinutes / 60);
+  const mins = safeMinutes % 60;
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+};
+
+const toClockDraft = (minutesRaw: number): ClockDraft => {
+  const minutes = Math.max(0, Math.min(1439, Number.isFinite(minutesRaw) ? Math.floor(minutesRaw) : 540));
+  const hour24 = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  const period: 'AM' | 'PM' = hour24 >= 12 ? 'PM' : 'AM';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+
+  const roundedMinute = MINUTE_OPTIONS.reduce((closest, candidate) => {
+    const closestDelta = Math.abs(Number(closest) - minute);
+    const candidateDelta = Math.abs(Number(candidate) - minute);
+    return candidateDelta < closestDelta ? candidate : closest;
+  }, MINUTE_OPTIONS[0]);
+
+  return {
+    hour: String(hour12),
+    minute: roundedMinute,
+    period,
+  };
+};
+
+const toMinutesFromClockDraft = (value: ClockDraft): number | null => {
+  const hour = Number(value.hour);
+  const minute = Number(value.minute);
+
+  if (!Number.isInteger(hour) || hour < 1 || hour > 12) {
+    return null;
+  }
+
+  if (!Number.isInteger(minute) || !MINUTE_OPTIONS.includes(String(minute).padStart(2, '0'))) {
+    return null;
+  }
+
+  if (value.period !== 'AM' && value.period !== 'PM') {
+    return null;
+  }
+
+  const hour24 = value.period === 'PM'
+    ? (hour % 12) + 12
+    : hour % 12;
+
+  return (hour24 * 60) + minute;
+};
+
+const formatMinutesToClockLabel = (minutesRaw: number): string => {
+  const normalized = Math.max(0, Math.min(MAX_SELECTABLE_MINUTES, Math.floor(minutesRaw)));
+  const hour24 = Math.floor(normalized / 60);
+  const minute = normalized % 60;
+  const period = hour24 >= 12 ? 'PM' : 'AM';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${String(minute).padStart(2, '0')} ${period}`;
+};
+
+const clampToQuarterStep = (minutesRaw: number): number => {
+  const clamped = Math.max(0, Math.min(MAX_SELECTABLE_MINUTES, Math.floor(minutesRaw)));
+  return Math.round(clamped / 15) * 15;
+};
 
 const getTemplateTypeColor = (type: string) => {
   switch (type) {
@@ -80,6 +173,11 @@ const StudyAreaCreatorPage = () => {
   const [templates, setTemplates] = useState<RoomDesignTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [templateMessage, setTemplateMessage] = useState('');
+  const [roomAvailabilityDraft, setRoomAvailabilityDraft] = useState<AvailabilityDraft>({
+    from: toClockDraft(540),
+    to: toClockDraft(1020),
+  });
+  const [roomAvailabilityError, setRoomAvailabilityError] = useState<string | null>(null);
   const [, setDragItem] = useState<DragItem | null>(null);
 
   const saveTimersRef = useRef<Record<string, number>>({});
@@ -105,11 +203,55 @@ const StudyAreaCreatorPage = () => {
     [activeRoom]
   );
 
+  const draftFromMinutes = useMemo(
+    () => toMinutesFromClockDraft(roomAvailabilityDraft.from) ?? 540,
+    [roomAvailabilityDraft.from]
+  );
+
+  const draftToMinutes = useMemo(
+    () => toMinutesFromClockDraft(roomAvailabilityDraft.to) ?? 1020,
+    [roomAvailabilityDraft.to]
+  );
+
+  const openTimeOptions = useMemo(() => {
+    const options: number[] = [];
+    for (let minutes = 0; minutes <= MAX_SELECTABLE_MINUTES; minutes += 15) {
+      if (minutes < draftToMinutes) {
+        options.push(minutes);
+      }
+    }
+    return options;
+  }, [draftToMinutes]);
+
+  const closeTimeOptions = useMemo(() => {
+    const options: number[] = [];
+    for (let minutes = 0; minutes <= MAX_SELECTABLE_MINUTES; minutes += 15) {
+      if (minutes > draftFromMinutes) {
+        options.push(minutes);
+      }
+    }
+    return options;
+  }, [draftFromMinutes]);
+
   useEffect(() => {
     setTemplates([]);
     setSelectedTemplateId('');
     setTemplateMessage('');
   }, [activeRoomId]);
+
+  useEffect(() => {
+    if (!activeRoom) {
+      return;
+    }
+
+    const normalizedWindow = sanitizeAvailabilityMinutes(activeRoom.availableFromMinutes, activeRoom.availableToMinutes);
+
+    setRoomAvailabilityDraft({
+      from: toClockDraft(normalizedWindow.from),
+      to: toClockDraft(normalizedWindow.to),
+    });
+    setRoomAvailabilityError(null);
+  }, [activeRoom]);
 
   useEffect(() => {
     const loadRooms = async () => {
@@ -298,6 +440,104 @@ const StudyAreaCreatorPage = () => {
     }
   }, [persistRoom, rooms]);
 
+  const saveActiveRoomAvailability = useCallback(async () => {
+    if (!activeRoom) {
+      return;
+    }
+
+    const fromMinutes = toMinutesFromClockDraft(roomAvailabilityDraft.from);
+    const toMinutes = toMinutesFromClockDraft(roomAvailabilityDraft.to);
+
+    if (fromMinutes === null || toMinutes === null) {
+      setRoomAvailabilityError('Please enter a valid open and close time.');
+      return;
+    }
+
+    if (toMinutes <= fromMinutes) {
+      setRoomAvailabilityError('Closing time must be later than opening time.');
+      return;
+    }
+
+    setRoomAvailabilityError(null);
+    setSaveTone('saving');
+    setSaveMessage(`Saving room availability for ${activeRoom.name}...`);
+
+    try {
+      await persistRoom(
+        {
+          ...activeRoom,
+          availableFromMinutes: fromMinutes,
+          availableToMinutes: toMinutes,
+          updatedAt: new Date().toISOString(),
+        },
+        `${activeRoom.name} availability updated.`
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save room availability.';
+      setRoomAvailabilityError(message);
+      setSaveTone('error');
+      setSaveMessage(message);
+    }
+  }, [activeRoom, persistRoom, roomAvailabilityDraft.from, roomAvailabilityDraft.to]);
+
+  const updateClockDraft = useCallback((type: 'from' | 'to', field: keyof ClockDraft, value: string) => {
+    setRoomAvailabilityDraft((prev) => ({
+      ...(() => {
+        const next: AvailabilityDraft = {
+          ...prev,
+          [type]: {
+            ...prev[type],
+            [field]: value,
+          },
+        };
+
+        const openMinutes = toMinutesFromClockDraft(next.from);
+        const closeMinutes = toMinutesFromClockDraft(next.to);
+
+        if (openMinutes !== null && closeMinutes !== null && closeMinutes <= openMinutes) {
+          if (type === 'from') {
+            const autoClose = clampToQuarterStep(openMinutes + 60);
+            next.to = toClockDraft(autoClose);
+          } else {
+            const autoOpen = clampToQuarterStep(closeMinutes - 60);
+            next.from = toClockDraft(autoOpen);
+          }
+        }
+
+        return next;
+      })(),
+    }));
+    setRoomAvailabilityError(null);
+  }, []);
+
+  const updateAvailabilityByDropdown = useCallback((type: 'from' | 'to', value: string) => {
+    const selectedMinutes = Number(value);
+    if (!Number.isInteger(selectedMinutes)) {
+      return;
+    }
+
+    setRoomAvailabilityDraft((prev) => {
+      const next: AvailabilityDraft = {
+        ...prev,
+        [type]: toClockDraft(selectedMinutes),
+      };
+
+      const openMinutes = toMinutesFromClockDraft(next.from);
+      const closeMinutes = toMinutesFromClockDraft(next.to);
+      if (openMinutes !== null && closeMinutes !== null && closeMinutes <= openMinutes) {
+        if (type === 'from') {
+          next.to = toClockDraft(clampToQuarterStep(openMinutes + 60));
+        } else {
+          next.from = toClockDraft(clampToQuarterStep(closeMinutes - 60));
+        }
+      }
+
+      return next;
+    });
+
+    setRoomAvailabilityError(null);
+  }, []);
+
   const handleExportActiveRoom = useCallback(() => {
     if (!activeRoom) return;
 
@@ -365,7 +605,7 @@ const StudyAreaCreatorPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex h-[calc(100vh-120px)] items-center justify-center rounded-2xl border border-border bg-card shadow-card">
+      <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-border bg-card shadow-card">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <Loader2 size={18} className="animate-spin" />
           Loading saved study rooms...
@@ -375,7 +615,7 @@ const StudyAreaCreatorPage = () => {
   }
 
   return (
-    <div className="h-[calc(100vh-120px)] min-h-0 flex flex-col gap-4 overflow-y-auto pr-1">
+    <div className="min-h-full flex flex-col gap-4 pb-3">
       <div className="rounded-2xl border border-border bg-card shadow-card">
         <div className="flex items-start justify-between px-5 py-5 flex-wrap gap-4 border-b border-border">
           <div className="flex items-start gap-4">
@@ -466,6 +706,9 @@ const StudyAreaCreatorPage = () => {
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{activeRoom.width / 100}m × {activeRoom.height / 100}m · {activeRoom.shape}</p>
             <p className="mt-1 text-xs text-muted-foreground">Entrance: {activeRoom.entranceSide}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Booking window: {formatMinutesAsTime(activeRoom.availableFromMinutes)} - {formatMinutesAsTime(activeRoom.availableToMinutes)}
+            </p>
           </div>
           <div className="rounded-xl p-4 border border-border bg-card shadow-card">
             <p className="text-xs text-muted-foreground">Current Tables</p>
@@ -476,8 +719,46 @@ const StudyAreaCreatorPage = () => {
             <p className="mt-1 text-xl font-bold text-green-500">{activeMetrics.chairs}</p>
           </div>
           <div className="rounded-xl p-4 border border-border bg-card shadow-card">
-            <p className="text-xs text-muted-foreground">Last Saved</p>
-            <p className="mt-1 text-sm font-semibold text-foreground">{new Date(activeRoom.updatedAt).toLocaleString()}</p>
+            <p className="text-xs text-muted-foreground">Room Booking Window</p>
+            <div className="mt-2 space-y-2">
+              <div className="rounded-lg border border-border bg-muted/60 px-2 py-2">
+                <p className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Clock3 size={12} /> Open</p>
+                <select
+                  value={String(draftFromMinutes)}
+                  onChange={(event) => updateAvailabilityByDropdown('from', event.target.value)}
+                  className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
+                >
+                  {openTimeOptions.map((minutes) => (
+                    <option key={`open-${minutes}`} value={minutes}>{formatMinutesToClockLabel(minutes)}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/60 px-2 py-2">
+                <p className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Clock3 size={12} /> Close</p>
+                <select
+                  value={String(draftToMinutes)}
+                  onChange={(event) => updateAvailabilityByDropdown('to', event.target.value)}
+                  className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
+                >
+                  {closeTimeOptions.map((minutes) => (
+                    <option key={`close-${minutes}`} value={minutes}>{formatMinutesToClockLabel(minutes)}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void saveActiveRoomAvailability()}
+              className="mt-2 w-full rounded-lg border border-primary/20 bg-primary/10 px-2 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
+            >
+              Save Booking Window
+            </button>
+            {roomAvailabilityError ? (
+              <p className="mt-1 text-[11px] text-red-600">{roomAvailabilityError}</p>
+            ) : (
+              <p className="mt-1 text-[11px] text-muted-foreground">Students can book only inside this room time range.</p>
+            )}
           </div>
         </div>
       )}

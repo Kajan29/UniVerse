@@ -3,6 +3,29 @@ import { Plus, X, Maximize2 } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
 import { EntranceSide, RoomConfig, RoomShape, ROOM_COLORS, ROOM_PRESETS } from './types';
 
+const formatMinutesAsTime = (minutes: number): string => {
+  const safeMinutes = Math.max(0, Math.min(1439, minutes));
+  const hours = Math.floor(safeMinutes / 60);
+  const mins = safeMinutes % 60;
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+};
+
+const parseTimeToMinutes = (value: string): number | null => {
+  const [hourPart, minutePart] = value.split(':');
+  const hour = Number(hourPart);
+  const minute = Number(minutePart);
+
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) {
+    return null;
+  }
+
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return null;
+  }
+
+  return (hour * 60) + minute;
+};
+
 interface CreateRoomModalProps {
   open: boolean;
   onClose: () => void;
@@ -64,6 +87,8 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
   const [customW, setCustomW] = useState(600);
   const [customH, setCustomH] = useState(400);
   const [useCustom, setUseCustom] = useState(false);
+  const [availableFrom, setAvailableFrom] = useState('09:00');
+  const [availableTo, setAvailableTo] = useState('17:00');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -78,13 +103,38 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
     setSubmitError(null);
 
     try {
-      await onCreate({ name: name.trim(), width: w, height: h, shape, color, entranceSide, isActive: true });
+      const availableFromMinutes = parseTimeToMinutes(availableFrom);
+      const availableToMinutes = parseTimeToMinutes(availableTo);
+
+      if (availableFromMinutes === null || availableToMinutes === null) {
+        setSubmitError('Please enter a valid room availability time range.');
+        return;
+      }
+
+      if (availableToMinutes <= availableFromMinutes) {
+        setSubmitError('Closing time must be later than opening time.');
+        return;
+      }
+
+      await onCreate({
+        name: name.trim(),
+        width: w,
+        height: h,
+        shape,
+        color,
+        entranceSide,
+        availableFromMinutes,
+        availableToMinutes,
+        isActive: true,
+      });
       setName('');
       setShape('rectangle');
       setEntranceSide('bottom');
       setColor(ROOM_COLORS[0]);
       setPresetIdx(1);
       setUseCustom(false);
+      setAvailableFrom(formatMinutesAsTime(540));
+      setAvailableTo(formatMinutesAsTime(1020));
       onClose();
     } catch (error) {
       const message = error instanceof Error
@@ -239,6 +289,33 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <label className="text-sm font-semibold text-foreground mb-1.5 block">Room Available Time</label>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10px] text-muted-foreground uppercase mb-1 block">Open</label>
+                <input
+                  type="time"
+                  value={availableFrom}
+                  onChange={(event) => setAvailableFrom(event.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-muted border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-muted-foreground uppercase mb-1 block">Close</label>
+                <input
+                  type="time"
+                  value={availableTo}
+                  onChange={(event) => setAvailableTo(event.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-muted border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                />
+              </div>
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Students can only book seats within this room time window.
+            </p>
           </div>
         </div>
 

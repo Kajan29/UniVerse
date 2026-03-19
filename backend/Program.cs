@@ -47,7 +47,7 @@ var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
 var dbName = Environment.GetEnvironmentVariable("DB_NAME");
 var dbUser = Environment.GetEnvironmentVariable("DB_USER");
 var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
-
+ 
 string connectionString;
 if (dbHost != null || dbUser != null || dbPassword != null)
 {
@@ -60,7 +60,7 @@ else
                        ?? "Server=localhost;Port=3306;Database=universe_db;User=root;Password=root;";
 }
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+builder.Services.AddDbContextPool<AppDbContext>(options =>
     options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 
 // ---- JWT Helper ----
@@ -89,6 +89,18 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
+
+// ---- CORS ----
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy.WithOrigins(builder.Configuration["FrontendUrl"] ?? "http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
 
 // ---- Repositories ----
 builder.Services.AddScoped<UserRepository>();
@@ -157,11 +169,20 @@ app.UseMiddleware<JwtMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 
-// ---- Database Seeding (on startup) ----
-using (var scope = app.Services.CreateScope())
+// ---- Database Seeding (start in background to avoid blocking startup) ----
+_ = Task.Run(async () =>
 {
-    var seeder = scope.ServiceProvider.GetRequiredService<IDatabaseSeederService>();
-    await seeder.SeedAsync();
-}
+    using var scope = app.Services.CreateScope();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("StartupSeeder");
+    try
+    {
+        var seeder = scope.ServiceProvider.GetRequiredService<IDatabaseSeederService>();
+        await seeder.SeedAsync();
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Background database seeding failed.");
+    }
+});
 
 app.Run();

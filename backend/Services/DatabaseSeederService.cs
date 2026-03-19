@@ -59,6 +59,37 @@ public class DatabaseSeederService : IDatabaseSeederService
             await _context.Database.EnsureCreatedAsync();
         }
 
+        try
+        {
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS StudySeatBookings (
+                    Id INT NOT NULL AUTO_INCREMENT,
+                    StudyRoomLayoutId INT NOT NULL,
+                    BookedByUserId INT NOT NULL,
+                    ChairId VARCHAR(80) NOT NULL,
+                    ChairLabel VARCHAR(120) NOT NULL,
+                    StartTimeUtc DATETIME(6) NOT NULL,
+                    EndTimeUtc DATETIME(6) NOT NULL,
+                    Status VARCHAR(20) NOT NULL,
+                    CreatedAtUtc DATETIME(6) NOT NULL,
+                    PRIMARY KEY (Id),
+                    INDEX IX_StudySeatBookings_RoomChairTime (StudyRoomLayoutId, ChairId, StartTimeUtc, EndTimeUtc),
+                    INDEX IX_StudySeatBookings_UserTime (BookedByUserId, StartTimeUtc),
+                    CONSTRAINT FK_StudySeatBookings_StudyRoomLayouts_StudyRoomLayoutId
+                        FOREIGN KEY (StudyRoomLayoutId) REFERENCES StudyRoomLayouts (Id)
+                        ON DELETE CASCADE,
+                    CONSTRAINT FK_StudySeatBookings_Users_BookedByUserId
+                        FOREIGN KEY (BookedByUserId) REFERENCES Users (Id)
+                        ON DELETE CASCADE
+                );
+            ");
+            _logger.LogInformation("StudySeatBookings table check completed.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to ensure StudySeatBookings table exists.");
+        }
+
         // Seed clubs first
         try
         {
