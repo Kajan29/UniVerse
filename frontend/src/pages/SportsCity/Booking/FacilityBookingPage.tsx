@@ -1,8 +1,80 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Container,
+  Divider,
+  Grid,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography
+} from '@mui/material';
+import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import EventAvailableRoundedIcon from '@mui/icons-material/EventAvailableRounded';
+import LocationOnRoundedIcon from '@mui/icons-material/LocationOnRounded';
+import SportsScoreRoundedIcon from '@mui/icons-material/SportsScoreRounded';
 import { Facility } from '../../../types';
 import api from '../../../services/api';
-import '../../../styles/SportsCity/FacilityBookingPage.css';
+import { SportsCityLayout } from '../../../components/SportsCity/SportsCityLayout';
+
+const palette = {
+  pageBg: '#06172b',
+  pageBgAlt: '#0a2340',
+  surface: 'rgba(11, 30, 54, 0.72)',
+  surfaceSoft: 'rgba(255, 255, 255, 0.06)',
+  border: 'rgba(255, 255, 255, 0.2)',
+  borderHover: 'rgba(255, 255, 255, 0.34)',
+  textPrimary: '#f8fbff',
+  textMuted: 'rgba(225, 235, 250, 0.78)',
+  primary: '#0e2746',
+  primaryDark: '#081a30',
+  heroDark: 'rgba(5, 16, 32, 0.85)',
+  heroMid: 'rgba(8, 33, 63, 0.75)',
+  heroLight: 'rgba(16, 58, 102, 0.52)',
+  accent: '#ff7a00',
+  accentDark: '#d96300'
+};
+
+const cardSx = {
+  borderRadius: 3,
+  border: `1px solid ${palette.border}`,
+  boxShadow: '0 14px 34px rgba(3, 12, 25, 0.45)',
+  backgroundColor: palette.surface,
+  backdropFilter: 'blur(10px)',
+  transition: 'transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease',
+  '&:hover': {
+    transform: 'translateY(-2px)',
+    boxShadow: '0 18px 36px rgba(3, 12, 25, 0.55)',
+    borderColor: palette.borderHover
+  }
+};
+
+const fieldSx = {
+  '& .MuiOutlinedInput-root': {
+    color: palette.textPrimary,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    '& fieldset': { borderColor: 'rgba(255,255,255,0.22)' },
+    '&:hover fieldset': { borderColor: 'rgba(255,255,255,0.36)' },
+    '&.Mui-focused fieldset': { borderColor: palette.accent }
+  },
+  '& .MuiInputLabel-root': {
+    color: 'rgba(223,233,248,0.82)'
+  },
+  '& .MuiInputLabel-root.Mui-focused': {
+    color: '#ffd3aa'
+  },
+  '& .MuiSvgIcon-root': {
+    color: 'rgba(223,233,248,0.82)'
+  }
+};
 
 const FacilityBookingPage: React.FC = () => {
   const { facilityId } = useParams<{ facilityId: string }>();
@@ -15,17 +87,13 @@ const FacilityBookingPage: React.FC = () => {
   const [studentName, setStudentName] = useState('');
   const [date, setDate] = useState('');
   const [timeSlot, setTimeSlot] = useState('');
-  const [duration, setDuration] = useState('1');
-  const [customStartHour, setCustomStartHour] = useState('08');
-  const [customStartMinute, setCustomStartMinute] = useState('00');
-  const [customEndHour, setCustomEndHour] = useState('09');
-  const [customEndMinute, setCustomEndMinute] = useState('00');
-
-  const hourOptions = Array.from({ length: 15 }, (_, i) => (i + 8).toString().padStart(2, '0'));
-  const minuteOptions = ['00', '30'];
-
-  const customTimeSlot = `${customStartHour}:${customStartMinute}-${customEndHour}:${customEndMinute}`;
-  const selectedTimeSlot = timeSlot === 'custom' ? customTimeSlot : timeSlot;
+  const duration = '1';
+  const slotOptions = Array.from({ length: 14 }, (_, index) => {
+    const hour = 8 + index;
+    const start = `${hour.toString().padStart(2, '0')}:00`;
+    const end = `${(hour + 1).toString().padStart(2, '0')}:00`;
+    return `${start}-${end}`;
+  });
 
   useEffect(() => {
     if (facilityId) {
@@ -61,37 +129,51 @@ const FacilityBookingPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="facility-booking-page">
-        <div className="facilities-loading">
-          <div className="spinner"></div>
-          <p>Loading facility...</p>
-        </div>
-      </div>
+      <SportsCityLayout>
+        <Box sx={{ minHeight: '70vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Stack spacing={2} alignItems="center">
+            <CircularProgress size={44} sx={{ color: palette.accent }} />
+            <Typography sx={{ color: palette.textMuted }}>Loading facility...</Typography>
+          </Stack>
+        </Box>
+      </SportsCityLayout>
     );
   }
 
   if (error || !facility) {
     return (
-      <div className="facility-booking-page">
-        <div className="facility-not-found">
-          <h2>{error || 'Facility not found'}</h2>
-          <button onClick={() => navigate('/sports-manage/facilities')} className="btn-back">
-            Back to Facilities
-          </button>
-        </div>
-      </div>
+      <SportsCityLayout>
+        <Container maxWidth="sm" sx={{ py: 8 }}>
+          <Alert
+            severity="error"
+            sx={{ bgcolor: '#2b1f24', color: '#ffd8dd', border: '1px solid #6e2a35' }}
+            action={
+              <Button color="inherit" size="small" onClick={() => navigate('/sports-manage/facilities')}>
+                Back
+              </Button>
+            }
+          >
+            {error || 'Facility not found'}
+          </Alert>
+        </Container>
+      </SportsCityLayout>
     );
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!slotOptions.includes(timeSlot)) {
+      alert('Only 1-hour booking allowed. Please select a valid slot.');
+      return;
+    }
     
     // TODO: Replace with actual API call
     console.log('Booking submitted:', {
       facilityId: facility.id,
       studentName,
       date,
-      timeSlot: selectedTimeSlot,
+      timeSlot,
       duration
     });
 
@@ -101,156 +183,215 @@ const FacilityBookingPage: React.FC = () => {
     setStudentName('');
     setDate('');
     setTimeSlot('');
-    setDuration('1');
-    setCustomStartHour('08');
-    setCustomStartMinute('00');
-    setCustomEndHour('09');
-    setCustomEndMinute('00');
   };
 
   const totalPrice = facility.pricePerHour * Number(duration);
   const imageUrl = facility.imageUrl || getDefaultImage(facility.sportType);
 
   return (
-    <div className="facility-booking-page">
-      <button onClick={() => navigate('/sports-manage/facilities')} className="btn-back-simple">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-        </svg>
-        Back to Facilities
-      </button>
+    <SportsCityLayout>
+      <Box
+        sx={{
+          minHeight: '100vh',
+          background: `radial-gradient(circle at 12% 18%, #16345d 0%, ${palette.pageBg} 48%), linear-gradient(180deg, ${palette.pageBgAlt} 0%, ${palette.pageBg} 100%)`,
+          py: { xs: 2.5, md: 4 }
+        }}
+      >
+        <Container maxWidth="xl">
+          <Stack spacing={3}>
+            <Button
+              startIcon={<ArrowBackRoundedIcon />}
+              variant="outlined"
+              onClick={() => navigate('/sports-manage/facilities')}
+              sx={{
+                alignSelf: 'flex-start',
+                borderColor: 'rgba(255,255,255,0.28)',
+                color: '#fef3e8',
+                textTransform: 'none',
+                backdropFilter: 'blur(6px)',
+                '&:hover': { borderColor: palette.accent, backgroundColor: 'rgba(255,255,255,0.05)' }
+              }}
+            >
+              Back to Facilities
+            </Button>
 
-      <div className="facility-booking-container">
-        <div className="facility-booking-info">
-          <img src={imageUrl} alt={facility.name} className="facility-booking-image" />
-          <div className="facility-booking-details">
-            <h1 className="facility-booking-title">{facility.name}</h1>
-            <p className="facility-booking-description">{facility.description}</p>
-            <div className="facility-booking-price">
-              <span className="price-label">Price:</span>
-              <span className="price-value">₹{facility.pricePerHour}/hour</span>
-            </div>
-          </div>
-        </div>
+            <Card
+              sx={{
+                borderRadius: 3,
+                border: `1px solid ${palette.primary}`,
+                background: `linear-gradient(128deg, ${palette.heroDark} 0%, ${palette.heroMid} 42%, ${palette.heroLight} 100%), url(${imageUrl}) center / cover`,
+                color: '#fff',
+                boxShadow: '0 18px 40px rgba(3, 12, 24, 0.58)',
+                overflow: 'hidden'
+              }}
+            >
+              <CardContent sx={{ p: { xs: 2.25, md: 3 } }}>
+                <Grid container spacing={2} alignItems="center">
+                  <Grid size={{ xs: 12, md: 8 }}>
+                    <Typography variant="overline" sx={{ color: 'rgba(255,255,255,0.8)', letterSpacing: 1.3, fontWeight: 700 }}>
+                      Facility Booking
+                    </Typography>
+                    <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.5 }}>
+                      {facility.name}
+                    </Typography>
+                    <Typography variant="body1" sx={{ mt: 1, color: 'rgba(255,255,255,0.9)', maxWidth: 760 }}>
+                      {facility.description || 'Book this facility for your next session.'}
+                    </Typography>
+                    <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 2 }}>
+                      <Chip
+                        icon={<SportsScoreRoundedIcon sx={{ color: '#dbeafe !important' }} />}
+                        label={facility.sportType}
+                        sx={{ bgcolor: palette.surfaceSoft, color: '#eff6ff', border: '1px solid rgba(255,255,255,0.3)' }}
+                      />
+                      <Chip
+                        icon={<LocationOnRoundedIcon sx={{ color: '#dbeafe !important' }} />}
+                        label={facility.location}
+                        sx={{ bgcolor: palette.surfaceSoft, color: '#eff6ff', border: '1px solid rgba(255,255,255,0.3)' }}
+                      />
+                      <Chip
+                        icon={<AccessTimeRoundedIcon sx={{ color: '#dbeafe !important' }} />}
+                        label="08:00 AM - 10:00 PM"
+                        sx={{ bgcolor: palette.surfaceSoft, color: '#eff6ff', border: '1px solid rgba(255,255,255,0.3)' }}
+                      />
+                    </Stack>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 4 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800 }}>₹{facility.pricePerHour}/hour</Typography>
+                    <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.85)' }}>Standard student rate</Typography>
+                  </Grid>
+                </Grid>
+              </CardContent>
+            </Card>
 
-        <div className="facility-booking-form-wrapper">
-          <h2 className="form-title">Book This Facility</h2>
-          <form onSubmit={handleSubmit} className="facility-booking-form">
-            <div className="form-group">
-              <label htmlFor="studentName">Student Name</label>
-              <input
-                type="text"
-                id="studentName"
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-                placeholder="Enter your name"
-                required
-              />
-            </div>
+            <Grid container spacing={2.5}>
+              <Grid size={{ xs: 12, lg: 5 }}>
+                <Card sx={cardSx}>
+                  <CardContent>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: palette.textPrimary, mb: 1.5 }}>
+                      Facility Preview
+                    </Typography>
+                    <Box
+                      component="img"
+                      src={imageUrl}
+                      alt={facility.name}
+                      sx={{ width: '100%', height: 280, objectFit: 'cover', borderRadius: 2, border: `1px solid ${palette.border}` }}
+                    />
+                    <Stack spacing={0.8} sx={{ mt: 1.5 }}>
+                      <Typography variant="body2" sx={{ color: palette.textMuted }}>
+                        Sport: <Box component="span" sx={{ color: palette.textPrimary, fontWeight: 700 }}>{facility.sportType}</Box>
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: palette.textMuted }}>
+                        Location: <Box component="span" sx={{ color: palette.textPrimary, fontWeight: 700 }}>{facility.location}</Box>
+                      </Typography>
+                    </Stack>
+                  </CardContent>
+                </Card>
+              </Grid>
 
-            <div className="form-group">
-              <label htmlFor="date">Date</label>
-              <input
-                type="date"
-                id="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                min={new Date().toISOString().split('T')[0]}
-                required
-              />
-            </div>
+              <Grid size={{ xs: 12, lg: 7 }}>
+                <Card sx={cardSx}>
+                  <CardContent>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: palette.textPrimary, mb: 1.5 }}>
+                      Book This Facility
+                    </Typography>
+                    <Divider sx={{ mb: 2, borderColor: palette.border }} />
+                    <Typography variant="body2" sx={{ color: palette.textMuted, mb: 2 }}>
+                      Only 1-hour booking allowed.
+                    </Typography>
 
-            <div className="form-group">
-              <label htmlFor="timeSlot">Time Slot</label>
-              <select
-                id="timeSlot"
-                value={timeSlot}
-                onChange={(e) => setTimeSlot(e.target.value)}
-                required
-              >
-                <option value="">Select a time slot</option>
-                <option value="06:00-08:00">06:00 AM - 08:00 AM</option>
-                <option value="08:00-10:00">08:00 AM - 10:00 AM</option>
-                <option value="10:00-12:00">10:00 AM - 12:00 PM</option>
-                <option value="12:00-14:00">12:00 PM - 02:00 PM</option>
-                <option value="14:00-16:00">02:00 PM - 04:00 PM</option>
-                <option value="16:00-18:00">04:00 PM - 06:00 PM</option>
-                <option value="18:00-20:00">06:00 PM - 08:00 PM</option>
-                <option value="custom">Custom Time (00 or 30 minutes)</option>
-              </select>
-            </div>
+                    <Box component="form" onSubmit={handleSubmit} sx={{ display: 'grid', gap: 2 }}>
+                      <TextField
+                        label="Student Name"
+                        value={studentName}
+                        onChange={(e) => setStudentName(e.target.value)}
+                        required
+                        fullWidth
+                        sx={fieldSx}
+                      />
 
-            {timeSlot === 'custom' && (
-              <div className="form-group">
-                <label>Custom Time (only :00 or :30)</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '8px', alignItems: 'center' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <select value={customStartHour} onChange={(e) => setCustomStartHour(e.target.value)}>
-                      {hourOptions.map(hour => (
-                        <option key={`start-hour-${hour}`} value={hour}>{hour}</option>
-                      ))}
-                    </select>
-                    <select value={customStartMinute} onChange={(e) => setCustomStartMinute(e.target.value)}>
-                      {minuteOptions.map(minute => (
-                        <option key={`start-minute-${minute}`} value={minute}>{minute}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <span>to</span>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <select value={customEndHour} onChange={(e) => setCustomEndHour(e.target.value)}>
-                      {hourOptions.map(hour => (
-                        <option key={`end-hour-${hour}`} value={hour}>{hour}</option>
-                      ))}
-                    </select>
-                    <select value={customEndMinute} onChange={(e) => setCustomEndMinute(e.target.value)}>
-                      {minuteOptions.map(minute => (
-                        <option key={`end-minute-${minute}`} value={minute}>{minute}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <small style={{ color: '#555' }}>Selected: {customTimeSlot}</small>
-              </div>
-            )}
+                      <TextField
+                        label="Date"
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        InputLabelProps={{ shrink: true }}
+                        inputProps={{ min: new Date().toISOString().split('T')[0] }}
+                        required
+                        fullWidth
+                        sx={fieldSx}
+                      />
 
-            <div className="form-group">
-              <label htmlFor="duration">Duration (hours)</label>
-              <select
-                id="duration"
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-                required
-              >
-                <option value="1">1 hour</option>
-                <option value="2">2 hours</option>
-                <option value="3">3 hours</option>
-                <option value="4">4 hours</option>
-              </select>
-            </div>
+                      <TextField
+                        select
+                        label="Time Slot"
+                        value={timeSlot}
+                        onChange={(e) => setTimeSlot(e.target.value)}
+                        required
+                        fullWidth
+                        sx={fieldSx}
+                      >
+                        <MenuItem value="">Select a time slot</MenuItem>
+                        {slotOptions.map((slot) => (
+                          <MenuItem key={slot} value={slot}>{slot}</MenuItem>
+                        ))}
+                      </TextField>
 
-            <div className="booking-summary">
-              <div className="summary-row">
-                <span>Duration:</span>
-                <span>{duration} hour(s)</span>
-              </div>
-              <div className="summary-row">
-                <span>Rate:</span>
-                <span>₹{facility.pricePerHour}/hour</span>
-              </div>
-              <div className="summary-row total">
-                <span>Total:</span>
-                <span>₹{totalPrice}</span>
-              </div>
-            </div>
+                      <TextField
+                        select
+                        label="Duration (hours)"
+                        value={duration}
+                        disabled
+                        required
+                        fullWidth
+                        sx={fieldSx}
+                      >
+                        <MenuItem value="1">1 hour</MenuItem>
+                      </TextField>
 
-            <button type="submit" className="btn-submit-booking">
-              Confirm Booking
-            </button>
-          </form>
-        </div>
-      </div>
-    </div>
+                      <Card sx={{ ...cardSx, boxShadow: 'none', borderStyle: 'dashed', backgroundColor: 'rgba(255,255,255,0.04)' }}>
+                        <CardContent sx={{ py: 1.5 }}>
+                          <Stack spacing={0.8}>
+                            <Stack direction="row" justifyContent="space-between">
+                              <Typography variant="body2" sx={{ color: palette.textMuted }}>Duration</Typography>
+                              <Typography variant="body2" sx={{ color: palette.textPrimary, fontWeight: 700 }}>{duration} hour(s)</Typography>
+                            </Stack>
+                            <Stack direction="row" justifyContent="space-between">
+                              <Typography variant="body2" sx={{ color: palette.textMuted }}>Rate</Typography>
+                              <Typography variant="body2" sx={{ color: palette.textPrimary, fontWeight: 700 }}>₹{facility.pricePerHour}/hour</Typography>
+                            </Stack>
+                            <Divider sx={{ borderColor: palette.border }} />
+                            <Stack direction="row" justifyContent="space-between">
+                              <Typography variant="subtitle2" sx={{ color: palette.textPrimary, fontWeight: 800 }}>Total</Typography>
+                              <Typography variant="subtitle2" sx={{ color: palette.accent, fontWeight: 800 }}>₹{totalPrice}</Typography>
+                            </Stack>
+                          </Stack>
+                        </CardContent>
+                      </Card>
+
+                      <Button
+                        type="submit"
+                        variant="contained"
+                        startIcon={<EventAvailableRoundedIcon />}
+                        sx={{
+                          bgcolor: palette.accent,
+                          color: '#fff',
+                          fontWeight: 800,
+                          textTransform: 'none',
+                          py: 1.2,
+                          '&:hover': { bgcolor: palette.accentDark }
+                        }}
+                      >
+                        Confirm Booking
+                      </Button>
+                    </Box>
+                  </CardContent>
+                </Card>
+              </Grid>
+            </Grid>
+          </Stack>
+        </Container>
+      </Box>
+    </SportsCityLayout>
   );
 };
 

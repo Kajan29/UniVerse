@@ -24,7 +24,7 @@ namespace UniVerse.Api.DTOs.SportsCity
         public string EndTime { get; set; } = null!;
 
         [Required]
-        [Range(1, 10)]
+        [Range(1, 1, ErrorMessage = "PointsUsed must be exactly 1 for one-hour bookings")]
         public int PointsUsed { get; set; }
 
         public List<int> ConnectedPlayerIds { get; set; } = new List<int>();

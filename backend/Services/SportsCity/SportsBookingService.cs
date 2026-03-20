@@ -49,16 +49,16 @@ namespace UniVerse.Api.Services.SportsCity
                 return (false, "Bookings are only allowed for today or tomorrow", null);
             }
 
-            // Validation 3: Parse HH:mm and allow custom 30-minute slots.
+            // Validation 3: Parse HH:mm and enforce full-hour boundaries.
             if (!TimeSpan.TryParseExact(dto.StartTime, @"hh\:mm", CultureInfo.InvariantCulture, out var startTime) ||
                 !TimeSpan.TryParseExact(dto.EndTime, @"hh\:mm", CultureInfo.InvariantCulture, out var endTime))
             {
                 return (false, "Invalid time format. Use HH:mm", null);
             }
 
-            if (!IsSupportedMinute(startTime) || !IsSupportedMinute(endTime))
+            if (!IsHourBoundary(startTime) || !IsHourBoundary(endTime))
             {
-                return (false, "Only :00 and :30 minute slots are allowed", null);
+                return (false, "Only 1-hour slots on :00 boundaries are allowed", null);
             }
 
             var openingTime = TimeSpan.FromHours(8);
@@ -73,6 +73,16 @@ namespace UniVerse.Api.Services.SportsCity
             if (endTime <= startTime)
             {
                 return (false, "End time must be after start time", null);
+            }
+
+            if (endTime - startTime != TimeSpan.FromHours(1))
+            {
+                return (false, "Only 1-hour booking allowed", null);
+            }
+
+            if (dto.PointsUsed != 1)
+            {
+                return (false, "Points used must be exactly 1 for a 1-hour booking", null);
             }
 
             // Validation 5: Check if facility exists
@@ -203,9 +213,9 @@ namespace UniVerse.Api.Services.SportsCity
             }
         }
 
-        private static bool IsSupportedMinute(TimeSpan time)
+        private static bool IsHourBoundary(TimeSpan time)
         {
-            return time.Minutes == 0 || time.Minutes == 30;
+            return time.Minutes == 0;
         }
 
         public async Task<List<SportsBookingDto>> GetStudentBookingsAsync(int studentId)
