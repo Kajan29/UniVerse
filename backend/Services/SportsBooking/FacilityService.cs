@@ -43,13 +43,22 @@ public class FacilityService : IFacilityService
             SportType = dto.SportType,
             Location = dto.Location,
             Description = dto.Description,
-            MaxPlayers = dto.MaxPlayers,
-            MaxBookingHours = dto.MaxBookingHours,
-            AdvanceDaysLimit = dto.AdvanceDaysLimit,
+            ImageUrl = dto.ImageUrl,
+            Capacity = dto.Capacity,
+            PricePerHour = dto.PricePerHour,
             MaintenanceStartTime = ParseTimeSpan(dto.MaintenanceStartTime),
             MaintenanceEndTime = ParseTimeSpan(dto.MaintenanceEndTime),
+            OpeningTime = ParseTimeSpan(dto.OpeningTime) ?? TimeSpan.FromHours(8),
+            ClosingTime = ParseTimeSpan(dto.ClosingTime) ?? TimeSpan.FromHours(22),
+            MinBookingDuration = dto.MinBookingDuration,
+            MaxBookingDuration = dto.MaxBookingDuration,
+            AdvanceBookingDaysLimit = dto.AdvanceBookingDaysLimit,
+            CancellationDeadlineHours = dto.CancellationDeadlineHours,
             Rules = dto.Rules,
-            PricePerHour = dto.PricePerHour,
+            Amenities = dto.Amenities,
+            ContactInfo = dto.ContactInfo,
+            MaxConsecutiveBookingsPerDay = dto.MaxConsecutiveBookingsPerDay,
+            RequiresApproval = dto.RequiresApproval,
             IsActive = true
         };
 
@@ -66,13 +75,22 @@ public class FacilityService : IFacilityService
         if (dto.SportType != null) facility.SportType = dto.SportType;
         if (dto.Location != null) facility.Location = dto.Location;
         if (dto.Description != null) facility.Description = dto.Description;
-        if (dto.MaxPlayers.HasValue) facility.MaxPlayers = dto.MaxPlayers.Value;
-        if (dto.MaxBookingHours.HasValue) facility.MaxBookingHours = dto.MaxBookingHours.Value;
-        if (dto.AdvanceDaysLimit.HasValue) facility.AdvanceDaysLimit = dto.AdvanceDaysLimit.Value;
+        if (dto.ImageUrl != null) facility.ImageUrl = dto.ImageUrl;
+        if (dto.Capacity.HasValue) facility.Capacity = dto.Capacity.Value;
+        if (dto.PricePerHour.HasValue) facility.PricePerHour = dto.PricePerHour.Value;
         if (dto.MaintenanceStartTime != null) facility.MaintenanceStartTime = ParseTimeSpan(dto.MaintenanceStartTime);
         if (dto.MaintenanceEndTime != null) facility.MaintenanceEndTime = ParseTimeSpan(dto.MaintenanceEndTime);
+        if (dto.OpeningTime != null) facility.OpeningTime = ParseTimeSpan(dto.OpeningTime) ?? facility.OpeningTime;
+        if (dto.ClosingTime != null) facility.ClosingTime = ParseTimeSpan(dto.ClosingTime) ?? facility.ClosingTime;
+        if (dto.MinBookingDuration.HasValue) facility.MinBookingDuration = dto.MinBookingDuration.Value;
+        if (dto.MaxBookingDuration.HasValue) facility.MaxBookingDuration = dto.MaxBookingDuration.Value;
+        if (dto.AdvanceBookingDaysLimit.HasValue) facility.AdvanceBookingDaysLimit = dto.AdvanceBookingDaysLimit.Value;
+        if (dto.CancellationDeadlineHours.HasValue) facility.CancellationDeadlineHours = dto.CancellationDeadlineHours.Value;
         if (dto.Rules != null) facility.Rules = dto.Rules;
-        if (dto.PricePerHour.HasValue) facility.PricePerHour = dto.PricePerHour.Value;
+        if (dto.Amenities != null) facility.Amenities = dto.Amenities;
+        if (dto.ContactInfo != null) facility.ContactInfo = dto.ContactInfo;
+        if (dto.MaxConsecutiveBookingsPerDay.HasValue) facility.MaxConsecutiveBookingsPerDay = dto.MaxConsecutiveBookingsPerDay.Value;
+        if (dto.RequiresApproval.HasValue) facility.RequiresApproval = dto.RequiresApproval.Value;
         if (dto.IsActive.HasValue) facility.IsActive = dto.IsActive.Value;
 
         var updated = await _facilityRepo.UpdateAsync(facility);
@@ -99,14 +117,23 @@ public class FacilityService : IFacilityService
             SportType = facility.SportType,
             Location = facility.Location,
             Description = facility.Description,
-            MaxPlayers = facility.MaxPlayers,
-            MaxBookingHours = facility.MaxBookingHours,
-            AdvanceDaysLimit = facility.AdvanceDaysLimit,
+            ImageUrl = facility.ImageUrl,
+            Capacity = facility.Capacity,
+            PricePerHour = facility.PricePerHour,
             MaintenanceStartTime = facility.MaintenanceStartTime?.ToString(@"hh\:mm"),
             MaintenanceEndTime = facility.MaintenanceEndTime?.ToString(@"hh\:mm"),
+            OpeningTime = facility.OpeningTime.ToString(@"hh\:mm"),
+            ClosingTime = facility.ClosingTime.ToString(@"hh\:mm"),
+            MinBookingDuration = facility.MinBookingDuration,
+            MaxBookingDuration = facility.MaxBookingDuration,
+            AdvanceBookingDaysLimit = facility.AdvanceBookingDaysLimit,
+            CancellationDeadlineHours = facility.CancellationDeadlineHours,
             IsActive = facility.IsActive,
             Rules = facility.Rules,
-            PricePerHour = facility.PricePerHour
+            Amenities = facility.Amenities,
+            ContactInfo = facility.ContactInfo,
+            MaxConsecutiveBookingsPerDay = facility.MaxConsecutiveBookingsPerDay,
+            RequiresApproval = facility.RequiresApproval
         };
     }
 

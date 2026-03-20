@@ -57,7 +57,7 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("EntityType");
 
-                    b.ToTable("ActivityLogs", (string)null);
+                    b.ToTable("activitylogs", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.Admin", b =>
@@ -153,7 +153,7 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Admins", (string)null);
+                    b.ToTable("admins", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.EmailOTP", b =>
@@ -201,7 +201,7 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("Email", "Purpose");
 
-                    b.ToTable("EmailOTPs", (string)null);
+                    b.ToTable("emailotps", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.LoginLog", b =>
@@ -251,7 +251,7 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("Email");
 
-                    b.ToTable("LoginLogs", (string)null);
+                    b.ToTable("loginlogs", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.RefreshToken", b =>
@@ -306,7 +306,7 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("Token")
                         .IsUnique();
 
-                    b.ToTable("RefreshTokens", (string)null);
+                    b.ToTable("refreshtokens", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.User", b =>
@@ -424,16 +424,6 @@ namespace UniVerse.Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
-                    b.Property<DateTime?>("StudyAreaBookingRestrictedUntilUtc")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("StudyAreaBookingRestrictionReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
-
-                    b.Property<DateTime?>("StudyAreaRestrictionUpdatedAtUtc")
-                        .HasColumnType("datetime(6)");
-
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -450,7 +440,7 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("Username")
                         .IsUnique();
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("users", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.Club", b =>
@@ -486,7 +476,7 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("ClubType")
                         .IsUnique();
 
-                    b.ToTable("Clubs", (string)null);
+                    b.ToTable("clubs", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.ClubMembership", b =>
@@ -531,7 +521,7 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("UserId", "ClubType")
                         .IsUnique();
 
-                    b.ToTable("ClubMemberships", (string)null);
+                    b.ToTable("clubmemberships", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.EventActivity", b =>
@@ -576,7 +566,7 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("EventFunctionId");
 
-                    b.ToTable("EventActivities", (string)null);
+                    b.ToTable("eventactivities", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.EventFunction", b =>
@@ -618,7 +608,7 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
-                    b.ToTable("EventFunctions", (string)null);
+                    b.ToTable("eventfunctions", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.EventMemberRequest", b =>
@@ -665,7 +655,7 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("UserId", "Status");
 
-                    b.ToTable("EventMemberRequests", (string)null);
+                    b.ToTable("eventmemberrequests", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerOpportunity", b =>
@@ -705,194 +695,342 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("EventActivityId");
 
-                    b.ToTable("EventVolunteerOpportunities", (string)null);
+                    b.ToTable("eventvolunteeropportunities", (string)null);
                 });
 
-            modelBuilder.Entity("UniVerse.Api.Models.StudyRoomLayout", b =>
+            modelBuilder.Entity("UniVerse.Api.Models.SportsBooking.Booking", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    b.Property<int>("AvailableFromMinutes")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(540);
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime(6)");
 
-                    b.Property<int>("AvailableToMinutes")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1020);
+                    b.Property<int?>("ApprovedByAdminId")
+                        .HasColumnType("int");
 
-                    b.Property<int>("ChairCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<DateTime>("BookingDate")
+                        .HasColumnType("datetime(6)");
 
-                    b.Property<string>("Color")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<int?>("CreatedByAdminId")
+                    b.Property<TimeSpan>("EndTime")
+                        .HasColumnType("time(6)");
+
+                    b.Property<int>("FacilityId")
                         .HasColumnType("int");
 
-                    b.Property<string>("EntranceSide")
+                    b.Property<int>("NumberOfPlayers")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Purpose")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
-                        .HasDefaultValue("bottom");
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
 
-                    b.Property<int>("Height")
+                    b.Property<TimeSpan>("StartTime")
+                        .HasColumnType("time(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("StudentId")
                         .HasColumnType("int");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByAdminId");
+
+                    b.HasIndex("StudentId", "BookingDate");
+
+                    b.HasIndex("FacilityId", "BookingDate", "Status");
+
+                    b.ToTable("bookings", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsBooking.Facility", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("AdvanceBookingDaysLimit")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Amenities")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("CancellationDeadlineHours")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("int");
+
+                    b.Property<TimeSpan>("ClosingTime")
+                        .HasColumnType("time(6)");
+
+                    b.Property<string>("ContactInfo")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("longtext");
 
                     b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("tinyint(1)")
-                        .HasDefaultValue(true);
+                        .HasColumnType("tinyint(1)");
 
-                    b.Property<string>("LayoutJson")
+                    b.Property<string>("Location")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<TimeSpan?>("MaintenanceEndTime")
+                        .HasColumnType("time(6)");
+
+                    b.Property<TimeSpan?>("MaintenanceStartTime")
+                        .HasColumnType("time(6)");
+
+                    b.Property<int>("MaxBookingDuration")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxConsecutiveBookingsPerDay")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinBookingDuration")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("varchar(120)");
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
 
-                    b.Property<int>("PlugTableCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<TimeSpan>("OpeningTime")
+                        .HasColumnType("time(6)");
 
-                    b.Property<string>("Shape")
+                    b.Property<decimal>("PricePerHour")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<bool>("RequiresApproval")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Rules")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("SportType")
                         .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("varchar(40)");
-
-                    b.Property<int>("TableCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<int>("Width")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedByAdminId");
-
-                    b.ToTable("StudyRoomLayouts", (string)null);
+                    b.ToTable("facilities", (string)null);
                 });
 
-            modelBuilder.Entity("UniVerse.Api.Models.StudySeatBooking", b =>
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.BookingConnectedPlayer", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
-
-                    b.Property<int>("BookedByUserId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ChairId")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("varchar(80)");
-
-                    b.Property<string>("ChairLabel")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("varchar(120)");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime>("EndTimeUtc")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime>("StartTimeUtc")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)")
-                        .HasDefaultValue("confirmed");
-
-                    b.Property<int>("StudyRoomLayoutId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("BookedByUserId", "StartTimeUtc");
-
-                    b.HasIndex("StudyRoomLayoutId", "ChairId", "StartTimeUtc", "EndTimeUtc");
-
-                    b.ToTable("StudySeatBookings", (string)null);
-                });
-
-            modelBuilder.Entity("UniVerse.Api.Models.StudySeatBookingReport", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    b.Property<string>("AdminAction")
-                        .HasMaxLength(30)
-                        .HasColumnType("varchar(30)");
-
-                    b.Property<string>("AdminNotes")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
 
                     b.Property<int>("BookingId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedAtUtc")
+                    b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("Details")
+                    b.Property<int>("PlayerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId");
+
+                    b.HasIndex("BookingId", "PlayerId")
+                        .IsUnique();
+
+                    b.ToTable("bookingconnectedplayers", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.SportsBooking", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ApprovedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("BookingDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EndTime")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("varchar(5)");
+
+                    b.Property<int>("FacilityId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PointsUsed")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("RejectedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
-                    b.Property<string>("Reason")
+                    b.Property<string>("StartTime")
                         .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("varchar(30)");
-
-                    b.Property<int>("ReportedByUserId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("ReviewedAtUtc")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int?>("ReviewedByAdminId")
-                        .HasColumnType("int");
+                        .HasMaxLength(5)
+                        .HasColumnType("varchar(5)");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)")
-                        .HasDefaultValue("pending");
+                        .HasDefaultValue("Pending");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReviewedByAdminId");
+                    b.HasIndex("ApprovedBy");
 
-                    b.HasIndex("BookingId", "Status");
+                    b.HasIndex("RejectedBy");
 
-                    b.HasIndex("ReportedByUserId", "CreatedAtUtc");
+                    b.HasIndex("StudentId", "BookingDate");
 
-                    b.ToTable("StudySeatBookingReports", (string)null);
+                    b.HasIndex("FacilityId", "BookingDate", "StartTime");
+
+                    b.ToTable("sportsbookings", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.StudentMonthlyPoints", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PointsUsed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalPoints")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(10);
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("studentmonthlypoints", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.StudentSportPoints", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MonthlyPoints")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(10);
+
+                    b.Property<string>("SportType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("UsedPoints")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "SportType", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("studentsportpoints", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.SupportTicket", b =>
@@ -1081,57 +1219,104 @@ namespace UniVerse.Api.Migrations
                     b.Navigation("EventActivity");
                 });
 
-            modelBuilder.Entity("UniVerse.Api.Models.StudyRoomLayout", b =>
+            modelBuilder.Entity("UniVerse.Api.Models.SportsBooking.Booking", b =>
                 {
-                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "CreatedByAdmin")
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "ApprovedByAdmin")
                         .WithMany()
-                        .HasForeignKey("CreatedByAdminId")
+                        .HasForeignKey("ApprovedByAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("CreatedByAdmin");
-                });
-
-            modelBuilder.Entity("UniVerse.Api.Models.StudySeatBooking", b =>
-                {
-                    b.HasOne("UniVerse.Api.Models.Authentication.User", "BookedByUser")
-                        .WithMany()
-                        .HasForeignKey("BookedByUserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                    b.HasOne("UniVerse.Api.Models.SportsBooking.Facility", "Facility")
+                        .WithMany("Bookings")
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("UniVerse.Api.Models.StudyRoomLayout", "StudyRoomLayout")
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "Student")
                         .WithMany()
-                        .HasForeignKey("StudyRoomLayoutId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("BookedByUser");
+                    b.Navigation("ApprovedByAdmin");
 
-                    b.Navigation("StudyRoomLayout");
+                    b.Navigation("Facility");
+
+                    b.Navigation("Student");
                 });
 
-            modelBuilder.Entity("UniVerse.Api.Models.StudySeatBookingReport", b =>
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.BookingConnectedPlayer", b =>
                 {
-                    b.HasOne("UniVerse.Api.Models.StudySeatBooking", "Booking")
-                        .WithMany("Reports")
+                    b.HasOne("UniVerse.Api.Models.SportsCity.SportsBooking", "Booking")
+                        .WithMany("ConnectedPlayers")
                         .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("UniVerse.Api.Models.Authentication.User", "ReportedByUser")
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "Player")
                         .WithMany()
-                        .HasForeignKey("ReportedByUserId")
+                        .HasForeignKey("PlayerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", null)
-                        .WithMany()
-                        .HasForeignKey("ReviewedByAdminId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.Navigation("Booking");
 
-                    b.Navigation("ReportedByUser");
+                    b.Navigation("Player");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.SportsBooking", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "ApprovedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ApprovedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("UniVerse.Api.Models.SportsBooking.Facility", "Facility")
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "RejectedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("RejectedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovedByAdmin");
+
+                    b.Navigation("Facility");
+
+                    b.Navigation("RejectedByAdmin");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.StudentMonthlyPoints", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.StudentSportPoints", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.SupportTicket", b =>
@@ -1178,9 +1363,14 @@ namespace UniVerse.Api.Migrations
                     b.Navigation("Activities");
                 });
 
-            modelBuilder.Entity("UniVerse.Api.Models.StudySeatBooking", b =>
+            modelBuilder.Entity("UniVerse.Api.Models.SportsBooking.Facility", b =>
                 {
-                    b.Navigation("Reports");
+                    b.Navigation("Bookings");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SportsCity.SportsBooking", b =>
+                {
+                    b.Navigation("ConnectedPlayers");
                 });
 #pragma warning restore 612, 618
         }

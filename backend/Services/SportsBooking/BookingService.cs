@@ -49,12 +49,12 @@ public class BookingService : IBookingService
         var duration = endTime - startTime;
 
         // Step 3: Validate booking duration
-        if (duration.TotalHours > facility.MaxBookingHours)
-            return (false, $"Booking duration cannot exceed {facility.MaxBookingHours} hours", null);
+        if (duration.TotalHours > facility.MaxBookingDuration)
+            return (false, $"Booking duration cannot exceed {facility.MaxBookingDuration} hours", null);
 
         // Step 4: Validate number of players
-        if (dto.NumberOfPlayers > facility.MaxPlayers)
-            return (false, $"Maximum {facility.MaxPlayers} players allowed", null);
+        if (dto.NumberOfPlayers > facility.Capacity)
+            return (false, $"Maximum {facility.Capacity} players allowed", null);
 
         if (dto.NumberOfPlayers <= 0)
             return (false, "At least 1 player required", null);
@@ -70,8 +70,8 @@ public class BookingService : IBookingService
 
         // Step 6: Check advance booking limit
         var daysDifference = (dto.BookingDate.Date - now.Date).Days;
-        if (daysDifference > facility.AdvanceDaysLimit)
-            return (false, $"Cannot book more than {facility.AdvanceDaysLimit} days in advance", null);
+        if (daysDifference > facility.AdvanceBookingDaysLimit)
+            return (false, $"Cannot book more than {facility.AdvanceBookingDaysLimit} days in advance", null);
 
         // Step 7: Check maintenance hours
         if (facility.MaintenanceStartTime.HasValue && facility.MaintenanceEndTime.HasValue)
@@ -121,13 +121,15 @@ public class BookingService : IBookingService
     public async Task<List<BookingDto>> GetStudentBookingsAsync(int studentId)
     {
         var bookings = await _bookingRepo.GetByStudentIdAsync(studentId);
-        return await Task.WhenAll(bookings.Select(MapToDto));
+        var result = await Task.WhenAll(bookings.Select(MapToDto));
+        return result.ToList();
     }
 
     public async Task<List<BookingDto>> GetUpcomingBookingsAsync(int studentId)
     {
         var bookings = await _bookingRepo.GetUpcomingBookingsAsync(studentId);
-        return await Task.WhenAll(bookings.Select(MapToDto));
+        var result = await Task.WhenAll(bookings.Select(MapToDto));
+        return result.ToList();
     }
 
     public async Task<BookingDto?> GetBookingByIdAsync(int id)
@@ -213,13 +215,15 @@ public class BookingService : IBookingService
     public async Task<List<BookingDto>> GetAllBookingsAsync()
     {
         var bookings = await _bookingRepo.GetAllAsync();
-        return await Task.WhenAll(bookings.Select(MapToDto));
+        var result = await Task.WhenAll(bookings.Select(MapToDto));
+        return result.ToList();
     }
 
     public async Task<List<BookingDto>> GetPendingBookingsAsync()
     {
         var bookings = await _bookingRepo.GetPendingBookingsAsync();
-        return await Task.WhenAll(bookings.Select(MapToDto));
+        var result = await Task.WhenAll(bookings.Select(MapToDto));
+        return result.ToList();
     }
 
     public async Task<(bool Success, string Message)> ApproveBookingAsync(int bookingId, int adminId, ApproveBookingDto dto)

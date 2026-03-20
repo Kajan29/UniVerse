@@ -144,6 +144,11 @@ builder.Services.AddScoped<UniVerse.Api.Repositories.SportsBooking.BookingReposi
 builder.Services.AddScoped<UniVerse.Api.Services.SportsBooking.IFacilityService, UniVerse.Api.Services.SportsBooking.FacilityService>();
 builder.Services.AddScoped<UniVerse.Api.Services.SportsBooking.IBookingService, UniVerse.Api.Services.SportsBooking.BookingService>();
 
+// Add Sports City Services
+builder.Services.AddScoped<IStudentPointsService, StudentPointsService>();
+builder.Services.AddScoped<IStudentSportPointsService, StudentSportPointsService>();
+builder.Services.AddScoped<IFacilityBookingService, FacilityBookingService>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>

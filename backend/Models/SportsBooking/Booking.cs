@@ -1,3 +1,5 @@
+using UniVerse.Api.Models.Authentication;
+
 namespace UniVerse.Api.Models.SportsBooking;
 
 public class Booking

@@ -10,14 +10,13 @@ import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
 
 // Club dashboards (separate folders)
-import MediaLayout from './pages/media-club/MediaLayout';
-import MediaDashboard from './pages/media-club/MediaDashboard';
-import GalleryManagement from './pages/media-club/GalleryManagement';
-import MemberAnalytics from './pages/media-club/MemberAnalytics';
-import HeroImageCustomizer from './pages/media-club/HeroImageCustomizer';
-import AIPosterGenerator from './pages/media-club/AIPosterGenerator';
+import MediaDashboard from './pages/media-club';
 import EventsDashboard from './pages/event-management';
+
+// SportsCity dashboard (position-based access)
 import SportsCityDashboard from './pages/SportsCity/Dashboard/AdminDashboard';
+import FacilitiesPage from './pages/SportsCity/Booking/FacilitiesPage';
+import NewFacilityBookingPage from './pages/SportsCity/Booking/NewFacilityBookingPage';
 
 // Landing pages
 import Index from './pages/Index';
@@ -28,16 +27,6 @@ import About from './pages/About';
 import Contact from './pages/Contact';
 import SupportTickets from './pages/SupportTickets';
 import NotFound from './pages/NotFound';
-
-import Students from './pages/Students';
-import Faculty from './pages/Faculty';
-import Courses from './pages/Courses';
-import Departments from './pages/Departments';
-import Attendance from './pages/Attendance';
-import Grades from './pages/Grades';
-import Library from './pages/Library';
-import Fees from './pages/Fees';
-import AdminDashboard from './pages/SportsCity/Dashboard/AdminDashboard';
 
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -78,32 +67,6 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
   // Check if user is admin
   if (!isAdmin()) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  return <>{children}</>;
-}
-
-// Club Leader route wrapper — redirects users who are not leaders of the specified club
-function ClubLeaderRoute({ children, clubType }: { children: React.ReactNode; clubType: string }) {
-  const { isAuthenticated, isLoading, isClubLeader, isAdmin } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="auth-page">
-        <div style={{ textAlign: 'center', color: '#fff' }}>
-          <span className="spinner" style={{ width: 32, height: 32 }} />
-          <p style={{ marginTop: 12, opacity: 0.6 }}>Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-
-  if (isAdmin()) return <>{children}</>;
-
-  if (!isClubLeader(clubType)) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -162,7 +125,6 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-
 function App() {
   return (
     <AuthProvider>
@@ -193,34 +155,14 @@ function App() {
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 
           {/* Role-based dashboards for club members */}
-<<<<<<< HEAD
-          {/* Media Club — nested layout with sidebar */}
-          <Route path="/media" element={<ClubLeaderRoute clubType="MediaClub"><MediaLayout /></ClubLeaderRoute>}>
-            <Route index element={<MediaDashboard />} />
-            <Route path="gallery" element={<GalleryManagement />} />
-            <Route path="analytics" element={<MemberAnalytics />} />
-            <Route path="hero" element={<HeroImageCustomizer />} />
-            <Route path="ai-poster" element={<AIPosterGenerator />} />
-          </Route>
-=======
           <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
-          <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCityDashboard /></ClubRoute>} />
->>>>>>> a990e75 (feat: Load environment variables and refactor SportsCity dashboard access)
+          <Route path="/sports-manage" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCityDashboard /></ClubRoute>} />
+          <Route path="/sports-manage/facilities" element={<ClubRoute clubType="SportsClub" leadershipOnly><FacilitiesPage /></ClubRoute>} />
+          <Route path="/sports-manage/booking/:facilityId" element={<ClubRoute clubType="SportsClub" leadershipOnly><NewFacilityBookingPage /></ClubRoute>} />
           <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement" leadershipOnly><EventsDashboard /></ClubRoute>} />
 
           {/* 404 page */}
           <Route path="*" element={<NotFound />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/students" element={<Students />} />
-          <Route path="/faculty" element={<Faculty />} />
-          <Route path="/courses" element={<Courses />} />
-          <Route path="/departments" element={<Departments />} />
-          <Route path="/attendance" element={<Attendance />} />
-          <Route path="/grades" element={<Grades />} />
-          <Route path="/library" element={<Library />} />
-          <Route path="/fees" element={<Fees />} />
-          <Route path="/sports/admin" element={<AdminDashboard />} />
         </Routes>
       </Router>
     </AuthProvider>
