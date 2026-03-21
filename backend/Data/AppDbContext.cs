@@ -537,6 +537,42 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.EventId, e.UserId }).IsUnique();
         });
+
+        modelBuilder.Entity<SupportTicket>(entity =>
+        {
+            entity.ToTable("SupportTickets");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.TicketCode).IsUnique();
+            entity.HasIndex(e => new { e.Status, e.Priority, e.CreatedAtUtc });
+            entity.HasIndex(e => new { e.UserId, e.CreatedAtUtc });
+            entity.Property(e => e.TicketCode).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.RequesterName).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.RequesterEmail).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.RequesterPhoneNumber).HasMaxLength(20);
+            entity.Property(e => e.Subject).IsRequired().HasMaxLength(160);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(40);
+            entity.Property(e => e.Priority).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.Description).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue(SupportTicketStatuses.Open);
+            entity.Property(e => e.Source).IsRequired().HasMaxLength(40).HasDefaultValue("contact-page");
+            entity.Property(e => e.AdminResponse).HasMaxLength(2000);
+            entity.Property(e => e.ResolutionSummary).HasMaxLength(2000);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.AssignedAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.AssignedAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.UpdatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
     }
 }
 

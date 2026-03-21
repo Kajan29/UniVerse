@@ -17,6 +17,7 @@ using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
 using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.SportsCouncil;
+using UniVerse.Api.Services.SupportTickets;
 
 // Load .env file if present
 Env.Load();
