@@ -28,7 +28,6 @@ function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const [resetToken, setResetToken] = useState('');
 
   // ---- Send OTP / Forgot password request ----
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -95,10 +94,16 @@ function ForgotPassword() {
       return;
     }
 
-    // The OTP serves as the reset token
-    setResetToken(otpCode);
-    setSuccessMsg('');
-    setStep('reset');
+    setLoading(true);
+    try {
+      await authService.verifyResetOtp(email, otpCode);
+      setSuccessMsg('Verification successful. You can now reset your password.');
+      setStep('reset');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Invalid verification code.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // ---- Reset password ----
@@ -118,7 +123,7 @@ function ForgotPassword() {
 
     setLoading(true);
     try {
-      await authService.resetPassword(resetToken, newPassword);
+      await authService.resetPassword(email, otp.join(''), newPassword);
       setStep('success');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to reset password. Please try again.');

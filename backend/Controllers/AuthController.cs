@@ -173,6 +173,58 @@ public class AuthController : ControllerBase
         return Ok(new { message = result.Message });
     }
 
+    [Authorize]
+    [HttpPost("change-password/request-otp")]
+    public async Task<IActionResult> RequestPasswordChangeOtp()
+    {
+        var userId = GetUserId();
+        var userType = GetUserType();
+        if (userId == 0 || string.IsNullOrEmpty(userType))
+            return Unauthorized(new { message = "Invalid token claims" });
+
+        var result = await _authService.RequestPasswordChangeOtpAsync(userId, userType);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
+    [Authorize]
+    [HttpPost("change-password/verify-otp")]
+    public async Task<IActionResult> VerifyPasswordChangeOtp([FromBody] VerifyPasswordChangeOtpDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        var userId = GetUserId();
+        var userType = GetUserType();
+        if (userId == 0 || string.IsNullOrEmpty(userType))
+            return Unauthorized(new { message = "Invalid token claims" });
+
+        var result = await _authService.VerifyPasswordChangeOtpAsync(userId, userType, dto.OtpCode);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
+    [Authorize]
+    [HttpPost("change-password/with-otp")]
+    public async Task<IActionResult> ChangePasswordWithOtp([FromBody] ChangePasswordWithOtpDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        var userId = GetUserId();
+        var userType = GetUserType();
+        if (userId == 0 || string.IsNullOrEmpty(userType))
+            return Unauthorized(new { message = "Invalid token claims" });
+
+        var result = await _authService.ChangePasswordWithOtpAsync(userId, userType, dto);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
     {
@@ -182,11 +234,15 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("verify-reset-otp")]
-    public Task<IActionResult> VerifyResetOTP([FromBody] VerifyResetOTPDto dto)
+    public async Task<IActionResult> VerifyResetOTP([FromBody] VerifyResetOTPDto dto)
     {
-        if (!ModelState.IsValid) return Task.FromResult<IActionResult>(BadRequest(ModelState));
-        // Placeholder — OTP verification could be added similarly to admin flow
-        return Task.FromResult<IActionResult>(Ok(new { message = "OTP verified successfully." }));
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        var result = await _authService.VerifyResetOtpAsync(dto.Email, dto.OtpCode);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
     }
 
     [HttpPost("reset-password")]

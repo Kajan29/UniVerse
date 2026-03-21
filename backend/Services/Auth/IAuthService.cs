@@ -9,7 +9,11 @@ public interface IAuthService
     Task<ServiceResult<AuthResponseDto>> RefreshTokenAsync(string refreshToken);
     Task<bool> RevokeTokenAsync(string refreshToken);
     Task<ServiceResult> ChangePasswordAsync(int userId, string userType, ChangePasswordDto dto);
+    Task<ServiceResult> RequestPasswordChangeOtpAsync(int userId, string userType);
+    Task<ServiceResult> VerifyPasswordChangeOtpAsync(int userId, string userType, string otpCode);
+    Task<ServiceResult> ChangePasswordWithOtpAsync(int userId, string userType, ChangePasswordWithOtpDto dto);
     Task<ServiceResult> ForgotPasswordAsync(string email);
+    Task<ServiceResult> VerifyResetOtpAsync(string email, string otpCode);
     Task<ServiceResult> ResetPasswordAsync(ResetPasswordDto dto);
     Task<ServiceResult> VerifyEmailAsync(string token);
     Task<ServiceResult> ResendVerificationEmailAsync(string email);

@@ -1,4 +1,5 @@
 using UniVerse.Api.DTOs.Auth;
+using UniVerse.Api.Data;
 using UniVerse.Api.Helpers;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
@@ -17,12 +18,14 @@ public class AuthService : IAuthService
     private readonly JwtHelper _jwtHelper;
     private readonly IEmailService _emailService;
     private readonly ILogger<AuthService> _logger;
+    private readonly AppDbContext _context;
 
     public AuthService(
         UserRepository userRepo,
         AdminRepository adminRepo,
         RefreshTokenRepository refreshTokenRepo,
         LoginLogRepository loginLogRepo,
+        AppDbContext context,
         JwtHelper jwtHelper,
         IEmailService emailService,
         ILogger<AuthService> logger)
@@ -31,6 +34,7 @@ public class AuthService : IAuthService
         _adminRepo = adminRepo;
         _refreshTokenRepo = refreshTokenRepo;
         _loginLogRepo = loginLogRepo;
+        _context = context;
         _jwtHelper = jwtHelper;
         _emailService = emailService;
         _logger = logger;
@@ -334,6 +338,112 @@ public class AuthService : IAuthService
         return ServiceResult.Ok("Password changed successfully.");
     }
 
+    public async Task<ServiceResult> RequestPasswordChangeOtpAsync(int userId, string userType)
+    {
+        var baseUser = await GetBaseUserAsync(userId, userType);
+        if (baseUser == null)
+            return ServiceResult.Fail("User not found.");
+
+        var otpCode = new Random().Next(100000, 999999).ToString();
+        const string purpose = "profile-password-change";
+
+        var existingOtps = _context.EmailOTPs
+            .Where(o => o.Email == baseUser.Email && o.Purpose == purpose && !o.IsVerified)
+            .ToList();
+        _context.EmailOTPs.RemoveRange(existingOtps);
+
+        _context.EmailOTPs.Add(new EmailOTP
+        {
+            Email = baseUser.Email,
+            OtpCode = otpCode,
+            Purpose = purpose,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _emailService.SendPasswordResetOTPAsync(baseUser.Email, otpCode, baseUser.FirstName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send profile password change OTP to {Email}", baseUser.Email);
+        }
+
+        return ServiceResult.Ok("Verification code sent to your email.");
+    }
+
+    public async Task<ServiceResult> VerifyPasswordChangeOtpAsync(int userId, string userType, string otpCode)
+    {
+        var baseUser = await GetBaseUserAsync(userId, userType);
+        if (baseUser == null)
+            return ServiceResult.Fail("User not found.");
+
+        const string purpose = "profile-password-change";
+        var otp = _context.EmailOTPs
+            .Where(o => o.Email == baseUser.Email && o.OtpCode == otpCode && o.Purpose == purpose && !o.IsVerified)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefault();
+
+        if (otp == null)
+            return ServiceResult.Fail("Invalid verification code.");
+
+        if (otp.IsExpired())
+            return ServiceResult.Fail("Verification code has expired. Please request a new one.");
+
+        if (otp.Attempts >= otp.MaxAttempts)
+            return ServiceResult.Fail("Too many attempts. Please request a new verification code.");
+
+        otp.Attempts++;
+        await _context.SaveChangesAsync();
+
+        return ServiceResult.Ok("Verification code verified successfully.");
+    }
+
+    public async Task<ServiceResult> ChangePasswordWithOtpAsync(int userId, string userType, ChangePasswordWithOtpDto dto)
+    {
+        var baseUser = await GetBaseUserAsync(userId, userType);
+        if (baseUser == null)
+            return ServiceResult.Fail("User not found.");
+
+        const string purpose = "profile-password-change";
+        var otp = _context.EmailOTPs
+            .Where(o => o.Email == baseUser.Email && o.OtpCode == dto.OtpCode && o.Purpose == purpose && !o.IsVerified)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefault();
+
+        if (otp == null)
+            return ServiceResult.Fail("Invalid verification code.");
+
+        if (otp.IsExpired())
+            return ServiceResult.Fail("Verification code has expired. Please request a new one.");
+
+        baseUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        baseUser.MustChangePassword = false;
+        baseUser.UpdatedAt = DateTime.UtcNow;
+
+        if (userType == "User")
+            await _userRepo.UpdateAsync((User)baseUser);
+        else
+            await _adminRepo.UpdateAsync((AdminModel)baseUser);
+
+        otp.IsVerified = true;
+        otp.VerifiedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _emailService.SendPasswordChangedNotificationAsync(baseUser.Email, baseUser.FirstName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send password changed notification to {Email}", baseUser.Email);
+        }
+
+        return ServiceResult.Ok("Password changed successfully.");
+    }
+
     public async Task<ServiceResult> ForgotPasswordAsync(string email)
     {
         BaseUser? baseUser = null;
@@ -351,8 +461,23 @@ public class AuthService : IAuthService
             return ServiceResult.Ok("If the email exists, a reset code has been sent.");
 
         var otp = new Random().Next(100000, 999999).ToString();
+        const string purpose = "password_reset";
 
-        // Store OTP (create EmailOTP record)
+        var existingOtps = _context.EmailOTPs
+            .Where(o => o.Email == email && o.Purpose == purpose && !o.IsVerified)
+            .ToList();
+        _context.EmailOTPs.RemoveRange(existingOtps);
+
+        _context.EmailOTPs.Add(new EmailOTP
+        {
+            Email = email,
+            OtpCode = otp,
+            Purpose = purpose,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
         _logger.LogInformation("Password reset OTP generated for {Email}", email);
         
         try
@@ -365,6 +490,30 @@ public class AuthService : IAuthService
         }
 
         return ServiceResult.Ok("If the email exists, a reset code has been sent.");
+    }
+
+    public async Task<ServiceResult> VerifyResetOtpAsync(string email, string otpCode)
+    {
+        const string purpose = "password_reset";
+
+        var otp = _context.EmailOTPs
+            .Where(o => o.Email == email && o.OtpCode == otpCode && o.Purpose == purpose && !o.IsVerified)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefault();
+
+        if (otp == null)
+            return ServiceResult.Fail("Invalid verification code.");
+
+        if (otp.IsExpired())
+            return ServiceResult.Fail("Verification code has expired. Please request a new one.");
+
+        if (otp.Attempts >= otp.MaxAttempts)
+            return ServiceResult.Fail("Too many attempts. Please request a new verification code.");
+
+        otp.Attempts++;
+        await _context.SaveChangesAsync();
+
+        return ServiceResult.Ok("OTP verified successfully.");
     }
 
     public async Task<ServiceResult> ResetPasswordAsync(ResetPasswordDto dto)
@@ -384,6 +533,21 @@ public class AuthService : IAuthService
         if (baseUser == null)
             return ServiceResult.Fail("Invalid reset request.");
 
+        const string purpose = "password_reset";
+        var otp = _context.EmailOTPs
+            .Where(o => o.Email == dto.Email && o.OtpCode == dto.OtpCode && o.Purpose == purpose && !o.IsVerified)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefault();
+
+        if (otp == null)
+            return ServiceResult.Fail("Invalid reset request.");
+
+        if (otp.IsExpired())
+            return ServiceResult.Fail("Verification code has expired. Please request a new one.");
+
+        if (otp.Attempts >= otp.MaxAttempts)
+            return ServiceResult.Fail("Too many attempts. Please request a new verification code.");
+
         baseUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
         baseUser.MustChangePassword = false;
         baseUser.UpdatedAt = DateTime.UtcNow;
@@ -392,6 +556,10 @@ public class AuthService : IAuthService
             await _userRepo.UpdateAsync((User)baseUser);
         else
             await _adminRepo.UpdateAsync((AdminModel)baseUser);
+
+        otp.IsVerified = true;
+        otp.VerifiedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
 
         // Revoke all tokens for security
         await _refreshTokenRepo.RevokeAllUserTokensAsync(baseUser.Id, userType);
@@ -469,5 +637,15 @@ public class AuthService : IAuthService
             Success = success,
             FailureReason = reason
         });
+    }
+
+    private async Task<BaseUser?> GetBaseUserAsync(int userId, string userType)
+    {
+        return userType switch
+        {
+            "User" => await _userRepo.GetByIdAsync(userId),
+            "Admin" => await _adminRepo.GetByIdAsync(userId),
+            _ => null
+        };
     }
 }

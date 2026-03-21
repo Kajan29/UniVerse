@@ -34,13 +34,33 @@ export const authService = {
     return response.data;
   },
 
+  requestPasswordChangeOtp: async () => {
+    const response = await api.post('/auth/change-password/request-otp');
+    return response.data;
+  },
+
+  verifyPasswordChangeOtp: async (otpCode: string) => {
+    const response = await api.post('/auth/change-password/verify-otp', { otpCode });
+    return response.data;
+  },
+
+  changePasswordWithOtp: async (otpCode: string, newPassword: string, confirmPassword: string) => {
+    const response = await api.post('/auth/change-password/with-otp', { otpCode, newPassword, confirmPassword });
+    return response.data;
+  },
+
   forgotPassword: async (email: string) => {
     const response = await api.post('/auth/forgot-password', { email });
     return response.data;
   },
 
-  resetPassword: async (token: string, newPassword: string) => {
-    const response = await api.post('/auth/reset-password', { token, newPassword });
+  verifyResetOtp: async (email: string, otpCode: string) => {
+    const response = await api.post('/auth/verify-reset-otp', { email, otpCode });
+    return response.data;
+  },
+
+  resetPassword: async (email: string, otpCode: string, newPassword: string) => {
+    const response = await api.post('/auth/reset-password', { email, otpCode, newPassword });
     return response.data;
   },
 

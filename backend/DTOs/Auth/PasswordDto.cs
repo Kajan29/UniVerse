@@ -34,6 +34,28 @@ public class ChangePasswordDto
     public string NewPassword { get; set; } = string.Empty;
 }
 
+public class VerifyPasswordChangeOtpDto
+{
+    [Required]
+    [StringLength(6, MinimumLength = 6)]
+    public string OtpCode { get; set; } = string.Empty;
+}
+
+public class ChangePasswordWithOtpDto
+{
+    [Required]
+    [StringLength(6, MinimumLength = 6)]
+    public string OtpCode { get; set; } = string.Empty;
+
+    [Required]
+    [MinLength(8)]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required]
+    [Compare("NewPassword")]
+    public string ConfirmPassword { get; set; } = string.Empty;
+}
+
 public class VerifyResetOTPDto
 {
     [Required]

@@ -59,12 +59,18 @@ export const SupportTicketsPage = () => {
     resolutionSummary: "",
     assignToMe: true,
   });
+  const [isDirty, setIsDirty] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
 
   const selectedTicket = useMemo(
     () => tickets.find((ticket) => ticket.id === selectedId) ?? null,
     [selectedId, tickets],
   );
+
+  const updateActionForm = (updater: (prev: typeof actionForm) => typeof actionForm) => {
+    setIsDirty(true);
+    setActionForm(updater);
+  };
 
   const loadData = async () => {
     try {
@@ -102,6 +108,10 @@ export const SupportTicketsPage = () => {
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
+      if (isDirty) {
+        return;
+      }
+
       // Avoid interrupting active form edits.
       const activeTag = document.activeElement?.tagName?.toLowerCase();
       if (activeTag === "input" || activeTag === "textarea" || activeTag === "select") {
@@ -114,7 +124,7 @@ export const SupportTicketsPage = () => {
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [filters.status, filters.priority, filters.category]);
+  }, [filters.status, filters.priority, filters.category, isDirty]);
 
   useEffect(() => {
     if (!selectedTicket) return;
@@ -126,7 +136,8 @@ export const SupportTicketsPage = () => {
       resolutionSummary: selectedTicket.resolutionSummary || "",
       assignToMe: !selectedTicket.assignedAdminId,
     });
-  }, [selectedTicket]);
+    setIsDirty(false);
+  }, [selectedTicket?.id]);
 
   const handleSearchSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -152,6 +163,14 @@ export const SupportTicketsPage = () => {
       setTickets((prev) => prev.map((ticket) => (ticket.id === updated.id ? updated : ticket)));
       setSummary(await supportTicketService.getAdminSummary());
       setSelectedId(updated.id);
+      setActionForm({
+        status: updated.status,
+        priority: updated.priority,
+        adminResponse: updated.adminResponse || "",
+        resolutionSummary: updated.resolutionSummary || "",
+        assignToMe: !updated.assignedAdminId,
+      });
+      setIsDirty(false);
       setSuccess(`Ticket ${updated.ticketCode} was updated successfully.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update support ticket.");
@@ -173,6 +192,7 @@ export const SupportTicketsPage = () => {
         extraContext: actionForm.resolutionSummary.trim() || undefined,
       });
 
+      setIsDirty(true);
       setActionForm((prev) => ({
         ...prev,
         adminResponse: response.suggestedResponse,
@@ -406,10 +426,13 @@ export const SupportTicketsPage = () => {
                   </div>
                 </div>
 
-                <div className="space-y-4 rounded-2xl border border-border bg-background p-5">
+                <div className="space-y-4 rounded-2xl border border-border bg-background p-5 lg:sticky lg:top-6 lg:self-start">
                   <div>
                     <h3 className="text-lg font-semibold text-foreground">Admin Action</h3>
                     <p className="text-sm text-muted-foreground">Updating this ticket also notifies the requester by email.</p>
+                    {isDirty && (
+                      <p className="mt-2 text-xs font-medium text-amber-700">Unsaved draft detected. Auto-refresh is paused.</p>
+                    )}
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -419,7 +442,7 @@ export const SupportTicketsPage = () => {
                       </label>
                       <select
                         value={actionForm.status}
-                        onChange={(event) => setActionForm((prev) => ({ ...prev, status: event.target.value as SupportTicketStatus }))}
+                        onChange={(event) => updateActionForm((prev) => ({ ...prev, status: event.target.value as SupportTicketStatus }))}
                         className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
                       >
                         {supportTicketStatusOptions.map((option) => (
@@ -436,7 +459,7 @@ export const SupportTicketsPage = () => {
                       </label>
                       <select
                         value={actionForm.priority}
-                        onChange={(event) => setActionForm((prev) => ({ ...prev, priority: event.target.value as SupportTicketPriority }))}
+                        onChange={(event) => updateActionForm((prev) => ({ ...prev, priority: event.target.value as SupportTicketPriority }))}
                         className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
                       >
                         {supportTicketPriorityOptions.map((option) => (
@@ -465,7 +488,7 @@ export const SupportTicketsPage = () => {
                     </div>
                     <textarea
                       value={actionForm.adminResponse}
-                      onChange={(event) => setActionForm((prev) => ({ ...prev, adminResponse: event.target.value }))}
+                      onChange={(event) => updateActionForm((prev) => ({ ...prev, adminResponse: event.target.value }))}
                       rows={6}
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                       placeholder="Explain what the admin team has checked, what is happening next, or what the student should do."
@@ -478,7 +501,7 @@ export const SupportTicketsPage = () => {
                     </label>
                     <textarea
                       value={actionForm.resolutionSummary}
-                      onChange={(event) => setActionForm((prev) => ({ ...prev, resolutionSummary: event.target.value }))}
+                      onChange={(event) => updateActionForm((prev) => ({ ...prev, resolutionSummary: event.target.value }))}
                       rows={5}
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                       placeholder="Record the final fix, outcome, or policy decision."
@@ -489,7 +512,7 @@ export const SupportTicketsPage = () => {
                     <input
                       type="checkbox"
                       checked={actionForm.assignToMe}
-                      onChange={(event) => setActionForm((prev) => ({ ...prev, assignToMe: event.target.checked }))}
+                      onChange={(event) => updateActionForm((prev) => ({ ...prev, assignToMe: event.target.checked }))}
                     />
                     Assign this ticket to me if it is still unowned.
                   </label>

@@ -52,6 +52,19 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
   return fallback;
 };
 
+const clampString = (value: string | undefined, maxLength: number): string | undefined => {
+  if (!value) {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  return trimmed.length > maxLength ? trimmed.slice(0, maxLength) : trimmed;
+};
+
 export const supportTicketService = {
   async createTicket(payload: CreateSupportTicketPayload): Promise<SupportTicket> {
     try {
@@ -110,7 +123,17 @@ export const supportTicketService = {
     payload?: GenerateSupportTicketAiResponsePayload,
   ): Promise<SupportTicketAiResponse> {
     try {
-      const response = await api.post<SupportTicketAiResponse>(`/admin/support-tickets/${ticketId}/generate-response`, payload ?? {});
+      const normalizedPayload = payload
+        ? {
+            tone: clampString(payload.tone, 60),
+            extraContext: clampString(payload.extraContext, 1200),
+          }
+        : undefined;
+
+      const response = await api.post<SupportTicketAiResponse>(
+        `/admin/support-tickets/${ticketId}/generate-response`,
+        normalizedPayload ?? {},
+      );
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error, "Failed to generate AI response."));

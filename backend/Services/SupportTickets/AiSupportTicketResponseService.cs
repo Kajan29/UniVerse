@@ -34,7 +34,8 @@ public class AiSupportTicketResponseService : IAiSupportTicketResponseService
 
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            throw new InvalidOperationException("Gemini API key not configured.");
+            _logger.LogWarning("Gemini API key is not configured. Using fallback support ticket response for ticket {TicketCode}.", ticket.TicketCode);
+            return BuildFallbackReply(ticket, tone, extraContext);
         }
 
         var prompt = BuildPrompt(ticket, tone, extraContext);
@@ -70,13 +71,14 @@ public class AiSupportTicketResponseService : IAiSupportTicketResponseService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogWarning("Gemini API failed for ticket {TicketCode}. Status: {StatusCode}", ticket.TicketCode, response.StatusCode);
-            throw new InvalidOperationException("Failed to generate AI response at the moment.");
+            return BuildFallbackReply(ticket, tone, extraContext);
         }
 
         var text = ExtractGeminiText(body);
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw new InvalidOperationException("AI did not return a usable response.");
+            _logger.LogWarning("Gemini returned an empty response for ticket {TicketCode}. Using fallback.", ticket.TicketCode);
+            return BuildFallbackReply(ticket, tone, extraContext);
         }
 
         return text.Trim();
@@ -151,5 +153,38 @@ public class AiSupportTicketResponseService : IAiSupportTicketResponseService
         }
 
         return string.Empty;
+    }
+
+    private static string BuildFallbackReply(SupportTicket ticket, string? tone, string? extraContext)
+    {
+        var effectiveTone = string.IsNullOrWhiteSpace(tone)
+            ? "professional and empathetic"
+            : tone.Trim();
+
+        var hasExtraContext = !string.IsNullOrWhiteSpace(extraContext);
+        var studentName = string.IsNullOrWhiteSpace(ticket.RequesterName) ? "there" : ticket.RequesterName.Trim();
+
+        var lines = new List<string>
+        {
+            $"Hi {studentName},",
+            string.Empty,
+            $"Thank you for your message about \"{ticket.Subject}\". We understand how this is affecting you, and we are currently reviewing the issue with our support team.",
+            string.Empty,
+            $"Based on your ticket details, we will continue handling this with a {effectiveTone} approach and keep your request prioritized as {ticket.Priority}.",
+        };
+
+        if (hasExtraContext)
+        {
+            lines.Add("We have also noted the additional context you provided and included it in our follow-up.");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add("Our next update will include either a confirmed fix or specific next steps, and we will share that as soon as possible.");
+        lines.Add("If you have any screenshots, timestamps, or error details, please reply with them so we can resolve this faster.");
+        lines.Add(string.Empty);
+        lines.Add("Best regards,");
+        lines.Add("UniVerse Support Team");
+
+        return string.Join(Environment.NewLine, lines);
     }
 }
