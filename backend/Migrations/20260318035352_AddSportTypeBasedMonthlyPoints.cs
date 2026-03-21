@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace UniVerse.Api.Migrations.AppDb
+namespace UniVerse.Api.Migrations
 {
     /// <inheritdoc />
     public partial class AddSportTypeBasedMonthlyPoints : Migration

@@ -8,7 +8,7 @@ using UniVerse.Api.Data;
 
 #nullable disable
 
-namespace UniVerse.Api.Migrations.AppDb
+namespace UniVerse.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     [Migration("20260318035352_AddSportTypeBasedMonthlyPoints")]

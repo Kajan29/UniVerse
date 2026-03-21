@@ -48,11 +48,18 @@ public class SportsCouncilRepository : ISportsCouncilRepository
         }
         catch
         {
-            // Legacy deployments may only have sportsbookings; keep dashboard available.
-            var totalBookings = await _appDbContext.SportsBookings.AsNoTracking().CountAsync();
-            var pendingApprovals = await _appDbContext.SportsBookings.AsNoTracking().CountAsync(b => b.Status == "Pending");
+            try
+            {
+                // Legacy deployments may only have sportsbookings; keep dashboard available.
+                var totalBookings = await _appDbContext.SportsBookings.AsNoTracking().CountAsync();
+                var pendingApprovals = await _appDbContext.SportsBookings.AsNoTracking().CountAsync(b => b.Status == "Pending");
 
-            return (totalBookings, pendingApprovals, 0m);
+                return (totalBookings, pendingApprovals, 0m);
+            }
+            catch
+            {
+                return (0, 0, 0m);
+            }
         }
     }
 
@@ -231,20 +238,35 @@ public class SportsCouncilRepository : ISportsCouncilRepository
         }
         catch
         {
-            var sportsBookings = await _appDbContext.SportsBookings
-                .Where(b => b.BookingDate >= DateTime.UtcNow.AddMonths(-6))
-                .AsNoTracking()
-                .ToListAsync();
+            try
+            {
+                var sportsBookings = await _appDbContext.SportsBookings
+                    .Where(b => b.BookingDate >= DateTime.UtcNow.AddMonths(-6))
+                    .AsNoTracking()
+                    .ToListAsync();
 
-            return await BuildTrendPointsAsync(sportsBookings.Select(b => (b.BookingDate, b.FacilityId)).ToList());
+                return await BuildTrendPointsAsync(sportsBookings.Select(b => (b.BookingDate, b.FacilityId)).ToList());
+            }
+            catch
+            {
+                return new List<BookingTrendPointDto>();
+            }
         }
     }
 
     private async Task<List<BookingTrendPointDto>> BuildTrendPointsAsync(List<(DateTime BookingDate, int FacilityId)> rows)
     {
-        var facilityById = await _appDbContext.Facilities
-            .AsNoTracking()
-            .ToDictionaryAsync(f => f.Id, f => f.SportType ?? string.Empty);
+        Dictionary<int, string> facilityById;
+        try
+        {
+            facilityById = await _appDbContext.Facilities
+                .AsNoTracking()
+                .ToDictionaryAsync(f => f.Id, f => f.SportType ?? string.Empty);
+        }
+        catch
+        {
+            facilityById = new Dictionary<int, string>();
+        }
 
         return rows
             .GroupBy(b => new { b.BookingDate.Year, b.BookingDate.Month })
@@ -312,8 +334,26 @@ public class SportsCouncilRepository : ISportsCouncilRepository
         => await _sportsDbContext.Players.AsNoTracking().ToListAsync();
 
     public async Task<List<CouncilEvent>> GetEventsAsync()
-        => await _appDbContext.Set<CouncilEvent>().AsNoTracking().OrderBy(e => e.Date).ToListAsync();
+    {
+        try
+        {
+            return await _appDbContext.Set<CouncilEvent>().AsNoTracking().OrderBy(e => e.Date).ToListAsync();
+        }
+        catch (Exception ex) when (IsOptionalCouncilTableError(ex))
+        {
+            return new List<CouncilEvent>();
+        }
+    }
 
     public async Task<List<EventParticipant>> GetEventParticipantsAsync()
-        => await _appDbContext.Set<EventParticipant>().AsNoTracking().ToListAsync();
+    {
+        try
+        {
+            return await _appDbContext.Set<EventParticipant>().AsNoTracking().ToListAsync();
+        }
+        catch (Exception ex) when (IsOptionalCouncilTableError(ex))
+        {
+            return new List<EventParticipant>();
+        }
+    }
 }

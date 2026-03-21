@@ -39,18 +39,18 @@ function Login() {
       if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
         navigate('/admin/dashboard');
       } else {
-        switch (user.role) {
-          case 'MediaClub':
-            navigate('/media-club/dashboard');
-            break;
-          case 'SportsClub':
-            navigate('/sports-club/dashboard');
-            break;
-          case 'EventManagement':
-            navigate('/event-management/dashboard');
-            break;
-          default:
-            navigate('/dashboard');
+        const memberships = user.clubMemberships || [];
+        const hasSportsLeadership = memberships.some((m) => {
+          const club = (m.clubType || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+          const position = (m.position || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+          const isLeader = m.isLeadership || ['president', 'vicepresident', 'secretary', 'treasurer'].includes(position);
+          return club === 'sportsclub' && isLeader;
+        });
+
+        if (hasSportsLeadership) {
+          navigate('/sports-manage');
+        } else {
+          navigate('/dashboard');
         }
       }
     } catch (err: any) {
