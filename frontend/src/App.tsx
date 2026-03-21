@@ -14,9 +14,7 @@ import MediaDashboard from './pages/media-club';
 import EventsDashboard from './pages/event-management';
 
 // SportsCity dashboard (position-based access)
-import SportsCityDashboard from './pages/SportsCity/Dashboard/AdminDashboard';
-import FacilitiesPage from './pages/SportsCity/Booking/FacilitiesPage';
-import NewFacilityBookingPage from './pages/SportsCity/Booking/NewFacilityBookingPage';
+import SportsCouncilModule from './pages/SportsCity/Council';
 
 // Landing pages
 import Index from './pages/Index';
@@ -156,9 +154,7 @@ function App() {
 
           {/* Role-based dashboards for club members */}
           <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
-          <Route path="/sports-manage" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCityDashboard /></ClubRoute>} />
-          <Route path="/sports-manage/facilities" element={<ClubRoute clubType="SportsClub" leadershipOnly><FacilitiesPage /></ClubRoute>} />
-          <Route path="/sports-manage/booking/:facilityId" element={<ClubRoute clubType="SportsClub" leadershipOnly><NewFacilityBookingPage /></ClubRoute>} />
+          <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCouncilModule /></ClubRoute>} />
           <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement" leadershipOnly><EventsDashboard /></ClubRoute>} />
 
           {/* 404 page */}

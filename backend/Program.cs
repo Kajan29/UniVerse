@@ -15,6 +15,8 @@ using UniVerse.Api.Services.Email;
 using UniVerse.Api.Services.EventManagement;
 using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
+using UniVerse.Api.Repositories.SportsCouncil;
+using UniVerse.Api.Services.SportsCouncil;
 
 // Load .env file if present
 Env.Load();
@@ -110,6 +112,7 @@ builder.Services.AddScoped<AdminRepository>();
 builder.Services.AddScoped<RefreshTokenRepository>();
 builder.Services.AddScoped<LoginLogRepository>();
 builder.Services.AddScoped<ActivityLogRepository>();
+builder.Services.AddScoped<ISportsCouncilRepository, SportsCouncilRepository>();
 
 // ---- Services ----
 builder.Services.AddScoped<IEmailService, EmailService>();
@@ -148,6 +151,7 @@ builder.Services.AddScoped<UniVerse.Api.Services.SportsBooking.IBookingService, 
 builder.Services.AddScoped<IStudentPointsService, StudentPointsService>();
 builder.Services.AddScoped<IStudentSportPointsService, StudentSportPointsService>();
 builder.Services.AddScoped<IFacilityBookingService, FacilityBookingService>();
+builder.Services.AddScoped<ISportsCouncilService, SportsCouncilService>();
 
 builder.Services.AddCors(options =>
 {

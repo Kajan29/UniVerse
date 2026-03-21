@@ -3,6 +3,7 @@ using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Models.SportsBooking;
 using UniVerse.Api.Models.SportsCity;
+using UniVerse.Api.Models.SportsCouncil;
 
 namespace UniVerse.Api.Data;
 
@@ -41,6 +42,15 @@ public class AppDbContext : DbContext
     public DbSet<StudentSportPoints> StudentSportPoints { get; set; }
     public DbSet<SportsBooking> SportsBookings { get; set; }
     public DbSet<BookingConnectedPlayer> BookingConnectedPlayers { get; set; }
+
+    // Sports Council tables
+    public DbSet<CouncilRoleEntity> CouncilRoles { get; set; }
+    public DbSet<CouncilTask> CouncilTasks { get; set; }
+    public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
+    public DbSet<PointsLogRecord> PointsLogs { get; set; }
+    public DbSet<TeamMember> TeamMembers { get; set; }
+    public DbSet<CouncilEvent> CouncilEvents { get; set; }
+    public DbSet<EventParticipant> EventParticipants { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -470,6 +480,62 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.PlayerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CouncilRoleEntity>(entity =>
+        {
+            entity.ToTable("roles");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.RoleName).IsUnique();
+            entity.Property(e => e.RoleName).IsRequired().HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<CouncilTask>(entity =>
+        {
+            entity.ToTable("tasks");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(2000);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(50);
+            entity.HasIndex(e => new { e.AssignedTo, e.Status });
+        });
+
+        modelBuilder.Entity<AttendanceRecord>(entity =>
+        {
+            entity.ToTable("attendance");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+            entity.HasIndex(e => new { e.UserId, e.Date }).IsUnique();
+        });
+
+        modelBuilder.Entity<PointsLogRecord>(entity =>
+        {
+            entity.ToTable("pointslog");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Reason).IsRequired().HasMaxLength(500);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<TeamMember>(entity =>
+        {
+            entity.ToTable("teammembers");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.TeamId, e.UserId }).IsUnique();
+        });
+
+        modelBuilder.Entity<CouncilEvent>(entity =>
+        {
+            entity.ToTable("events");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Location).IsRequired().HasMaxLength(250);
+        });
+
+        modelBuilder.Entity<EventParticipant>(entity =>
+        {
+            entity.ToTable("eventparticipants");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.EventId, e.UserId }).IsUnique();
         });
     }
 }

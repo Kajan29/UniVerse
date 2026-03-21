@@ -26,7 +26,7 @@ public class User : BaseUser
     /// User role: NormalStudent (no clubs), ClubMember (has club memberships)
     /// </summary>
     public string Role { get; set; } = UserRoles.NormalStudent;
-    
+
     /// <summary>
     /// Legacy field - kept for backward compatibility
     /// Use ClubMemberships collection instead

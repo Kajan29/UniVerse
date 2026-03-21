@@ -182,8 +182,8 @@ public class BookingController : ControllerBase
         }
     }
 
-    // PUT: api/bookings/{id}/approve (Admin only)
-    [HttpPut("{id}/approve")]
+    // PUT: api/bookings/admin/{id}/approve (Admin-only legacy endpoint)
+    [HttpPut("admin/{id}/approve")]
     [Authorize(Roles = "admin,superadmin")]
     public async Task<IActionResult> ApproveBooking(int id, [FromBody] ApproveBookingDto dto)
     {
