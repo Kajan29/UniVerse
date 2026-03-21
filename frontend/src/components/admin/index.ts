@@ -12,6 +12,7 @@ export {
   EventManagementPage, 
   BookingsPage, 
   AdminProfilePage,
+  SupportTicketsPage,
   ClubManagementPage,
   StudyAreaCreatorPage 
 } from './pages';

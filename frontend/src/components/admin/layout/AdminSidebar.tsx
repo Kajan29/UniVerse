@@ -12,6 +12,7 @@ import {
   ChevronRight,
   GraduationCap,
   Building2,
+  LifeBuoy,
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
@@ -31,6 +32,7 @@ const navItems = [
   { id: "sports", label: "Sports Management", icon: Trophy },
   { id: "media", label: "Media Club", icon: Camera },
   { id: "events", label: "Event Management", icon: CalendarDays },
+  { id: "tickets", label: "Support Tickets", icon: LifeBuoy },
   { id: "bookings", label: "Study Area Bookings", icon: BookOpen },
   { id: "study-area", label: "Study Area Creator", icon: BookOpen },
   { id: "reports", label: "Reports & Analytics", icon: BarChart3 },

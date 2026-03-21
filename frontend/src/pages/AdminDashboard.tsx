@@ -9,6 +9,7 @@ import {
   EventManagementPage, 
   BookingsPage, 
   AdminProfilePage,
+  SupportTicketsPage,
   ClubManagementPage,
   StudyAreaCreatorPage 
 } from "../components/admin";
@@ -22,6 +23,7 @@ const pageComponents: Record<string, React.ComponentType> = {
   sports: SportsManagementPage,
   media: MediaClubPage,
   events: EventManagementPage,
+  tickets: SupportTicketsPage,
   bookings: BookingsPage,
   "study-area": StudyAreaCreatorPage,
   profile: AdminProfilePage,
@@ -34,6 +36,7 @@ const pageTitles: Record<string, string> = {
   sports: "Sports Management",
   media: "Media Club",
   events: "Event Management",
+  tickets: "Support Ticket Management",
   bookings: "Study Area Booking Management",
   "study-area": "Study Area Creator",
   reports: "Reports & Analytics",

@@ -13,6 +13,7 @@ using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
 using UniVerse.Api.Services.EventManagement;
+using UniVerse.Api.Services.SupportTickets;
 
 // Load .env file if present
 Env.Load();
@@ -119,6 +120,7 @@ builder.Services.AddScoped<IClubManagementService, ClubManagementService>();
 builder.Services.AddScoped<IEventManagementService, EventManagementService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 builder.Services.AddHttpClient<IStudyRoomTemplateService, StudyRoomTemplateService>();
+builder.Services.AddHttpClient<IAiSupportTicketResponseService, AiSupportTicketResponseService>();
 
 // ---- Controllers ----
 builder.Services.AddControllers();

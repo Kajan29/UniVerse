@@ -25,6 +25,7 @@ import Gallery from './pages/Gallery';
 import Events from './pages/Events';
 import About from './pages/About';
 import Contact from './pages/Contact';
+import SupportTickets from './pages/SupportTickets';
 import NotFound from './pages/NotFound';
 
 // Protected route wrapper — redirects unauthenticated users to login
@@ -174,6 +175,7 @@ function App() {
 
           {/* User dashboard */}
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/my-tickets" element={<ProtectedRoute><SupportTickets /></ProtectedRoute>} />
 
           {/* Profile page */}
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

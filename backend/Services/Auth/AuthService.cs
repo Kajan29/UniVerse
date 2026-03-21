@@ -164,6 +164,7 @@ public class AuthService : IAuthService
             Username = username,
             FirstName = baseUser.FirstName,
             LastName = baseUser.LastName,
+            PhoneNumber = userType == "User" ? ((User)baseUser).PhoneNumber : null,
             IsFirstLogin = baseUser.MustChangePassword,
             Role = role,
             ClubMemberships = clubMemberships
@@ -227,6 +228,7 @@ public class AuthService : IAuthService
             Username = user.Username,
             FirstName = user.FirstName,
             LastName = user.LastName,
+            PhoneNumber = user.PhoneNumber,
             IsFirstLogin = false,
             Role = user.Role
         });
@@ -287,6 +289,7 @@ public class AuthService : IAuthService
             Username = username,
             FirstName = baseUser.FirstName,
             LastName = baseUser.LastName,
+            PhoneNumber = storedToken.UserType == "User" ? ((User)baseUser).PhoneNumber : null,
             IsFirstLogin = baseUser.MustChangePassword,
             Role = role
         });

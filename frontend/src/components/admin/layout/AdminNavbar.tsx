@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bell, Search, Sun, Moon, ChevronDown, User, Settings, LogOut } from "lucide-react";
 import { cn } from "../../../utils/cn";
-import { mockNotifications } from "../../../data/adminMockData";
 import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { supportTicketService } from "@/services/supportTicketService";
 
 interface NavbarProps {
   darkMode: boolean;
@@ -15,16 +15,65 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [ticketNotifications, setTicketNotifications] = useState<Array<{
+    id: number;
+    ticketCode: string;
+    subject: string;
+    requesterName: string;
+    createdAtUtc: string;
+  }>>([]);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const unreadCount = mockNotifications.filter((n) => !n.read).length;
+  const storageKey = useMemo(() => `admin-ticket-notification-seen-${user?.id ?? "default"}`, [user?.id]);
+  const [lastSeenAt, setLastSeenAt] = useState(() => localStorage.getItem(storageKey) || new Date(0).toISOString());
+
+  useEffect(() => {
+    const saved = localStorage.getItem(storageKey) || new Date(0).toISOString();
+    setLastSeenAt(saved);
+  }, [storageKey]);
+
+  useEffect(() => {
+    const refreshTicketNotifications = async () => {
+      try {
+        const latestTickets = await supportTicketService.getAdminTickets({ status: "open" });
+        const newest = latestTickets
+          .slice(0, 8)
+          .map((item) => ({
+            id: item.id,
+            ticketCode: item.ticketCode,
+            subject: item.subject,
+            requesterName: item.requesterName,
+            createdAtUtc: item.createdAtUtc,
+          }));
+
+        setTicketNotifications(newest);
+      } catch {
+        // Keep navbar resilient even if API briefly fails.
+      }
+    };
+
+    void refreshTicketNotifications();
+    const intervalId = window.setInterval(refreshTicketNotifications, 10000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  const unreadCount = ticketNotifications.filter((item) => new Date(item.createdAtUtc) > new Date(lastSeenAt)).length;
 
   const notifTypeColor: Record<string, string> = {
     info: "bg-blue-500",
     warning: "bg-yellow-500",
     error: "bg-red-500",
     success: "bg-green-500",
+  };
+
+  const markNotificationsRead = () => {
+    const nowIso = new Date().toISOString();
+    setLastSeenAt(nowIso);
+    localStorage.setItem(storageKey, nowIso);
   };
 
   const handleLogout = () => {
@@ -76,6 +125,9 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
             onClick={() => {
               setShowNotifications(!showNotifications);
               setShowProfile(false);
+              if (!showNotifications) {
+                markNotificationsRead();
+              }
             }}
             className="w-9 h-9 rounded-xl bg-muted hover:bg-muted/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-all duration-200 relative"
             aria-label="Notifications"
@@ -96,26 +148,46 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
                 <span className="text-xs text-muted-foreground">{unreadCount} unread</span>
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-border">
-                {mockNotifications.map((notif) => (
+                {ticketNotifications.length === 0 && (
+                  <div className="p-4 text-sm text-muted-foreground">No new support ticket notifications.</div>
+                )}
+                {ticketNotifications.map((notif) => {
+                  const isUnread = new Date(notif.createdAtUtc) > new Date(lastSeenAt);
+
+                  return (
                   <div
                     key={notif.id}
                     className={cn(
                       "flex gap-3 p-4 hover:bg-muted/50 cursor-pointer transition-colors",
-                      !notif.read && "bg-primary/5"
+                      isUnread && "bg-primary/5"
                     )}
+                    onClick={() => {
+                      if (onNavigate) {
+                        onNavigate("tickets");
+                      }
+                      setShowNotifications(false);
+                    }}
                   >
-                    <div className={cn("w-2 h-2 rounded-full mt-1.5 flex-shrink-0", notifTypeColor[notif.type])} />
+                    <div className={cn("w-2 h-2 rounded-full mt-1.5 flex-shrink-0", isUnread ? notifTypeColor.warning : notifTypeColor.info)} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">{notif.title}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5 truncate">{notif.message}</p>
-                      <p className="text-[10px] text-muted-foreground mt-1">{notif.time}</p>
+                      <p className="text-sm font-medium text-foreground">{notif.ticketCode} • New Support Ticket</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 truncate">{notif.requesterName}: {notif.subject}</p>
+                      <p className="text-[10px] text-muted-foreground mt-1">{new Date(notif.createdAtUtc).toLocaleString()}</p>
                     </div>
                   </div>
-                ))}
+                );})}
               </div>
               <div className="p-3 border-t border-border">
-                <button className="w-full text-center text-xs font-medium text-primary hover:underline">
-                  View all notifications
+                <button
+                  className="w-full text-center text-xs font-medium text-primary hover:underline"
+                  onClick={() => {
+                    if (onNavigate) {
+                      onNavigate("tickets");
+                    }
+                    setShowNotifications(false);
+                  }}
+                >
+                  Open Support Tickets
                 </button>
               </div>
             </div>
