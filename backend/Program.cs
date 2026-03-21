@@ -17,15 +17,11 @@ using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
 using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.SportsCouncil;
-using UniVerse.Api.Services.SupportTickets;
 
 // Load .env file if present
 Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
-
-// ---- Load .env file ----
-DotNetEnv.Env.Load();
 
 // ---- Configuration (env-first, falls back to appsettings) ----
 var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET")
@@ -218,10 +214,9 @@ app.UseMiddleware<JwtMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 
-// ---- Database Seeding (start in background to avoid blocking startup) ----
-_ = Task.Run(async () =>
+// ---- Database Seeding (run before accepting requests) ----
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
     var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("StartupSeeder");
     try
     {
@@ -230,8 +225,9 @@ _ = Task.Run(async () =>
     }
     catch (Exception ex)
     {
-        logger.LogError(ex, "Background database seeding failed.");
+        logger.LogError(ex, "Database seeding failed during startup.");
+        throw;
     }
-});
+}
 
 app.Run();

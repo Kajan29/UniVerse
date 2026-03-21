@@ -90,6 +90,187 @@ public class DatabaseSeederService : IDatabaseSeederService
             _logger.LogWarning(ex, "Failed to ensure StudySeatBookings table exists.");
         }
 
+        try
+        {
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `facilities` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `Name` varchar(100) NOT NULL,
+                    `SportType` varchar(50) NOT NULL,
+                    `Location` varchar(200) NOT NULL,
+                    `Description` varchar(1000) NULL,
+                    `Rules` varchar(2000) NULL,
+                    `ImageUrl` longtext NULL,
+                    `PricePerHour` decimal(10,2) NOT NULL,
+                    `Capacity` int NOT NULL,
+                    `IsActive` tinyint(1) NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    `UpdatedAt` datetime(6) NOT NULL,
+                    `MaintenanceStartTime` datetime(6) NULL,
+                    `MaintenanceEndTime` datetime(6) NULL,
+                    `MaxBookingDuration` int NOT NULL,
+                    `AdvanceBookingDaysLimit` int NOT NULL,
+                    `Amenities` longtext NULL,
+                    `CancellationDeadlineHours` int NOT NULL,
+                    `ContactInfo` longtext NULL,
+                    `MinBookingDuration` int NOT NULL,
+                    `MaxConsecutiveBookingsPerDay` int NOT NULL,
+                    `RequiresApproval` tinyint(1) NOT NULL,
+                    `OpeningTime` time(6) NOT NULL,
+                    `ClosingTime` time(6) NOT NULL,
+                    PRIMARY KEY (`Id`)
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `bookings` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `StudentId` int NOT NULL,
+                    `FacilityId` int NOT NULL,
+                    `BookingDate` datetime(6) NOT NULL,
+                    `StartTime` varchar(5) NOT NULL,
+                    `EndTime` varchar(5) NOT NULL,
+                    `NumberOfPlayers` int NOT NULL,
+                    `Purpose` varchar(500) NULL,
+                    `Status` varchar(20) NOT NULL,
+                    `TotalAmount` decimal(10,2) NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    `UpdatedAt` datetime(6) NOT NULL,
+                    `ApprovedAt` datetime(6) NULL,
+                    `ApprovedByAdminId` int NULL,
+                    `CancelledAt` datetime(6) NULL,
+                    `CancellationReason` varchar(500) NULL,
+                    PRIMARY KEY (`Id`),
+                    INDEX `IX_bookings_StudentId_BookingDate` (`StudentId`, `BookingDate`),
+                    INDEX `IX_bookings_FacilityId_BookingDate_Status` (`FacilityId`, `BookingDate`, `Status`),
+                    CONSTRAINT `FK_bookings_users_StudentId` FOREIGN KEY (`StudentId`) REFERENCES `users` (`Id`) ON DELETE RESTRICT,
+                    CONSTRAINT `FK_bookings_facilities_FacilityId` FOREIGN KEY (`FacilityId`) REFERENCES `facilities` (`Id`) ON DELETE RESTRICT,
+                    CONSTRAINT `FK_bookings_admins_ApprovedByAdminId` FOREIGN KEY (`ApprovedByAdminId`) REFERENCES `admins` (`Id`) ON DELETE SET NULL
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `sportsbookings` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `StudentId` int NOT NULL,
+                    `FacilityId` int NOT NULL,
+                    `BookingDate` datetime(6) NOT NULL,
+                    `StartTime` varchar(5) NOT NULL,
+                    `EndTime` varchar(5) NOT NULL,
+                    `Status` varchar(20) NOT NULL,
+                    `PointsUsed` int NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    `UpdatedAt` datetime(6) NOT NULL,
+                    `ApprovedAt` datetime(6) NULL,
+                    `ApprovedBy` int NULL,
+                    `RejectedAt` datetime(6) NULL,
+                    `RejectedBy` int NULL,
+                    `RejectionReason` varchar(500) NULL,
+                    PRIMARY KEY (`Id`),
+                    INDEX `IX_sportsbookings_StudentId_BookingDate` (`StudentId`, `BookingDate`),
+                    INDEX `IX_sportsbookings_FacilityId_BookingDate_StartTime` (`FacilityId`, `BookingDate`, `StartTime`),
+                    CONSTRAINT `FK_sportsbookings_users_StudentId` FOREIGN KEY (`StudentId`) REFERENCES `users` (`Id`) ON DELETE RESTRICT,
+                    CONSTRAINT `FK_sportsbookings_facilities_FacilityId` FOREIGN KEY (`FacilityId`) REFERENCES `facilities` (`Id`) ON DELETE RESTRICT,
+                    CONSTRAINT `FK_sportsbookings_admins_ApprovedBy` FOREIGN KEY (`ApprovedBy`) REFERENCES `admins` (`Id`) ON DELETE SET NULL,
+                    CONSTRAINT `FK_sportsbookings_admins_RejectedBy` FOREIGN KEY (`RejectedBy`) REFERENCES `admins` (`Id`) ON DELETE SET NULL
+                );
+            ");
+            _logger.LogInformation("Sports booking table checks completed.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to ensure sports booking tables exist.");
+        }
+
+        try
+        {
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `roles` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `RoleName` varchar(100) NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    UNIQUE KEY `IX_roles_RoleName` (`RoleName`)
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `tasks` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `Title` varchar(200) NOT NULL,
+                    `Description` varchar(2000) NULL,
+                    `AssignedTo` int NOT NULL,
+                    `Deadline` datetime(6) NOT NULL,
+                    `Status` varchar(50) NOT NULL,
+                    `CreatedBy` int NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    INDEX `IX_tasks_AssignedTo_Status` (`AssignedTo`, `Status`)
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `attendance` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `UserId` int NOT NULL,
+                    `Date` datetime(6) NOT NULL,
+                    `Status` varchar(20) NOT NULL,
+                    `RecordedBy` int NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    UNIQUE KEY `IX_attendance_UserId_Date` (`UserId`, `Date`)
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `pointslog` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `UserId` int NOT NULL,
+                    `Points` int NOT NULL,
+                    `Reason` varchar(500) NOT NULL,
+                    `CreatedBy` int NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    INDEX `IX_pointslog_UserId_CreatedAt` (`UserId`, `CreatedAt`)
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `events` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `Name` varchar(200) NOT NULL,
+                    `Date` datetime(6) NOT NULL,
+                    `Location` varchar(250) NOT NULL,
+                    PRIMARY KEY (`Id`)
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `eventparticipants` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `EventId` int NOT NULL,
+                    `UserId` int NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    UNIQUE KEY `IX_eventparticipants_EventId_UserId` (`EventId`, `UserId`)
+                );
+            ");
+
+            await _context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `teammembers` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `TeamId` int NOT NULL,
+                    `UserId` int NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    UNIQUE KEY `IX_teammembers_TeamId_UserId` (`TeamId`, `UserId`)
+                );
+            ");
+
+            _logger.LogInformation("Sports council table checks completed.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to ensure sports council tables exist.");
+        }
+
         // Seed clubs first
         try
         {

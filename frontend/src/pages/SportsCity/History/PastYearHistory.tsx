@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import api from "../../../services/api";
 import { Player, Team } from "../../../types";
-import "../../../styles/SportsCity/PastYearHistory.css";
 
 const PastYearHistory: React.FC = () => {
   const [players, setPlayers] = useState<Player[]>([]);
@@ -20,11 +19,12 @@ const PastYearHistory: React.FC = () => {
   };
 
   return (
-    <div className="history-container">
-      <h2>Past Year History ({new Date().getFullYear() - 1})</h2>
+    <div className="mt-5">
+      <h2 className="sports-history-title">Past Year History ({new Date().getFullYear() - 1})</h2>
 
-      <h3>Teams</h3>
-      <table>
+      <h3 className="sports-subsection-title">Teams</h3>
+      <div className="sports-section sports-table-wrap">
+      <table className="sports-table sports-table-head-indigo sports-table-zebra-indigo">
         <thead>
           <tr>
             <th>Name</th>
@@ -42,9 +42,11 @@ const PastYearHistory: React.FC = () => {
           ))}
         </tbody>
       </table>
+      </div>
 
-      <h3>Players</h3>
-      <table>
+      <h3 className="sports-subsection-title">Players</h3>
+      <div className="sports-table-wrap">
+      <table className="sports-table sports-table-head-indigo sports-table-zebra-indigo">
         <thead>
           <tr>
             <th>Name</th>
@@ -64,6 +66,7 @@ const PastYearHistory: React.FC = () => {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 };

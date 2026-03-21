@@ -13,6 +13,7 @@ public class SportsCouncilRepository : ISportsCouncilRepository
 {
     private readonly AppDbContext _appDbContext;
     private readonly SportsDbContext _sportsDbContext;
+    private bool _councilTablesEnsured;
 
     public SportsCouncilRepository(AppDbContext appDbContext, SportsDbContext sportsDbContext)
     {
@@ -96,6 +97,7 @@ public class SportsCouncilRepository : ISportsCouncilRepository
 
     public async Task<PointsLogRecord> AddPointsAsync(PointsLogRecord pointsLog)
     {
+        await EnsureCouncilTablesAsync();
         _appDbContext.Set<PointsLogRecord>().Add(pointsLog);
         await _appDbContext.SaveChangesAsync();
         return pointsLog;
@@ -103,6 +105,7 @@ public class SportsCouncilRepository : ISportsCouncilRepository
 
     public async Task<List<PointsLogRecord>> GetPointsByUserAsync(int userId)
     {
+        await EnsureCouncilTablesAsync();
         try
         {
             return await _appDbContext.Set<PointsLogRecord>()
@@ -118,6 +121,7 @@ public class SportsCouncilRepository : ISportsCouncilRepository
 
     public async Task<List<PointsLogRecord>> GetAllPointsAsync()
     {
+        await EnsureCouncilTablesAsync();
         try
         {
             return await _appDbContext.Set<PointsLogRecord>().AsNoTracking().ToListAsync();
@@ -130,19 +134,33 @@ public class SportsCouncilRepository : ISportsCouncilRepository
 
     public async Task<AttendanceRecord> AddAttendanceAsync(AttendanceRecord attendance)
     {
+        await EnsureCouncilTablesAsync();
         _appDbContext.Set<AttendanceRecord>().Add(attendance);
         await _appDbContext.SaveChangesAsync();
         return attendance;
     }
 
     public async Task<bool> AttendanceExistsAsync(int userId, DateTime date)
-        => await _appDbContext.Set<AttendanceRecord>().AnyAsync(a => a.UserId == userId && a.Date.Date == date.Date);
+    {
+        await EnsureCouncilTablesAsync();
+        return await _appDbContext.Set<AttendanceRecord>().AnyAsync(a => a.UserId == userId && a.Date.Date == date.Date);
+    }
 
     public async Task<List<AttendanceRecord>> GetAttendanceByUserAsync(int userId)
-        => await _appDbContext.Set<AttendanceRecord>()
-            .Where(a => a.UserId == userId)
-            .OrderByDescending(a => a.Date)
-            .ToListAsync();
+    {
+        await EnsureCouncilTablesAsync();
+        try
+        {
+            return await _appDbContext.Set<AttendanceRecord>()
+                .Where(a => a.UserId == userId)
+                .OrderByDescending(a => a.Date)
+                .ToListAsync();
+        }
+        catch (Exception ex) when (IsOptionalCouncilTableError(ex))
+        {
+            return new List<AttendanceRecord>();
+        }
+    }
 
     public async Task<List<Booking>> GetBookingsAsync()
     {
@@ -335,6 +353,7 @@ public class SportsCouncilRepository : ISportsCouncilRepository
 
     public async Task<List<CouncilEvent>> GetEventsAsync()
     {
+        await EnsureCouncilTablesAsync();
         try
         {
             return await _appDbContext.Set<CouncilEvent>().AsNoTracking().OrderBy(e => e.Date).ToListAsync();
@@ -347,6 +366,7 @@ public class SportsCouncilRepository : ISportsCouncilRepository
 
     public async Task<List<EventParticipant>> GetEventParticipantsAsync()
     {
+        await EnsureCouncilTablesAsync();
         try
         {
             return await _appDbContext.Set<EventParticipant>().AsNoTracking().ToListAsync();
@@ -354,6 +374,67 @@ public class SportsCouncilRepository : ISportsCouncilRepository
         catch (Exception ex) when (IsOptionalCouncilTableError(ex))
         {
             return new List<EventParticipant>();
+        }
+    }
+
+    private async Task EnsureCouncilTablesAsync()
+    {
+        if (_councilTablesEnsured)
+            return;
+
+        try
+        {
+            await _appDbContext.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `attendance` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `UserId` int NOT NULL,
+                    `Date` datetime(6) NOT NULL,
+                    `Status` varchar(20) NOT NULL,
+                    `RecordedBy` int NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    UNIQUE KEY `IX_attendance_UserId_Date` (`UserId`, `Date`)
+                );
+            ");
+
+            await _appDbContext.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `pointslog` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `UserId` int NOT NULL,
+                    `Points` int NOT NULL,
+                    `Reason` varchar(500) NOT NULL,
+                    `CreatedBy` int NOT NULL,
+                    `CreatedAt` datetime(6) NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    INDEX `IX_pointslog_UserId_CreatedAt` (`UserId`, `CreatedAt`)
+                );
+            ");
+
+            await _appDbContext.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `events` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `Name` varchar(200) NOT NULL,
+                    `Date` datetime(6) NOT NULL,
+                    `Location` varchar(250) NOT NULL,
+                    PRIMARY KEY (`Id`)
+                );
+            ");
+
+            await _appDbContext.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS `eventparticipants` (
+                    `Id` int NOT NULL AUTO_INCREMENT,
+                    `EventId` int NOT NULL,
+                    `UserId` int NOT NULL,
+                    PRIMARY KEY (`Id`),
+                    UNIQUE KEY `IX_eventparticipants_EventId_UserId` (`EventId`, `UserId`)
+                );
+            ");
+
+            _councilTablesEnsured = true;
+        }
+        catch
+        {
+            // Let normal query flow handle errors/fallbacks if DB is unavailable.
         }
     }
 }

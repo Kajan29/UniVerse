@@ -113,7 +113,7 @@ public class BookingService : IBookingService
         };
 
         var created = await _bookingRepo.CreateAsync(booking);
-        var bookingDto = await MapToDto(created);
+        var bookingDto = MapToDto(created);
 
         return (true, "Booking created successfully. Waiting for admin approval.", bookingDto);
     }
@@ -121,21 +121,19 @@ public class BookingService : IBookingService
     public async Task<List<BookingDto>> GetStudentBookingsAsync(int studentId)
     {
         var bookings = await _bookingRepo.GetByStudentIdAsync(studentId);
-        var result = await Task.WhenAll(bookings.Select(MapToDto));
-        return result.ToList();
+        return bookings.Select(MapToDto).ToList();
     }
 
     public async Task<List<BookingDto>> GetUpcomingBookingsAsync(int studentId)
     {
         var bookings = await _bookingRepo.GetUpcomingBookingsAsync(studentId);
-        var result = await Task.WhenAll(bookings.Select(MapToDto));
-        return result.ToList();
+        return bookings.Select(MapToDto).ToList();
     }
 
     public async Task<BookingDto?> GetBookingByIdAsync(int id)
     {
         var booking = await _bookingRepo.GetByIdAsync(id);
-        return booking == null ? null : await MapToDto(booking);
+        return booking == null ? null : MapToDto(booking);
     }
 
     public async Task<(bool Success, string Message)> CancelBookingAsync(int bookingId, int studentId, CancelBookingDto dto)
@@ -215,15 +213,13 @@ public class BookingService : IBookingService
     public async Task<List<BookingDto>> GetAllBookingsAsync()
     {
         var bookings = await _bookingRepo.GetAllAsync();
-        var result = await Task.WhenAll(bookings.Select(MapToDto));
-        return result.ToList();
+        return bookings.Select(MapToDto).ToList();
     }
 
     public async Task<List<BookingDto>> GetPendingBookingsAsync()
     {
         var bookings = await _bookingRepo.GetPendingBookingsAsync();
-        var result = await Task.WhenAll(bookings.Select(MapToDto));
-        return result.ToList();
+        return bookings.Select(MapToDto).ToList();
     }
 
     public async Task<(bool Success, string Message)> ApproveBookingAsync(int bookingId, int adminId, ApproveBookingDto dto)
@@ -254,7 +250,7 @@ public class BookingService : IBookingService
         return (true, dto.Approve ? "Booking approved successfully" : "Booking rejected");
     }
 
-    private async Task<BookingDto> MapToDto(Booking booking)
+    private static BookingDto MapToDto(Booking booking)
     {
         return new BookingDto
         {

@@ -7,7 +7,6 @@ import PlayerList from "../Players/PlayerList";
 import BookingForm from "../Booking/BookingForm";
 import PastYearHistory from "../History/PastYearHistory";
 import { SportsCityLayout } from "../../../components/SportsCity/SportsCityLayout";
-import "../../../styles/SportsCity/AdminDashboard.css";
 
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -27,18 +26,18 @@ const AdminDashboard: React.FC = () => {
 
   return (
     <SportsCityLayout>
-      <div className="dashboard-container">
-        <div className="dashboard-header">
-          <h1>Admin / Council Dashboard</h1>
+      <div className="sports-dashboard-shell">
+        <div className="sports-dashboard-header">
+          <h1 className="sports-dashboard-title">Admin / Council Dashboard</h1>
           <button 
-            className="btn-facilities-booking"
+            className="sports-facilities-btn"
             onClick={() => navigate('/sports-manage/facilities')}
           >
             <svg 
               fill="none" 
               stroke="currentColor" 
               viewBox="0 0 24 24"
-              style={{ width: '20px', height: '20px', marginRight: '8px' }}
+              className="mr-2 h-5 w-5"
             >
               <path 
                 strokeLinecap="round" 

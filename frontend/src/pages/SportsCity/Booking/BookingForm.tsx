@@ -20,9 +20,10 @@ const BookingForm: React.FC<BookingFormProps> = ({ onBookingSuccess }) => {
   };
 
   return (
-    <form className="booking-form" onSubmit={handleBooking}>
-      <h2>Book Court / Sport</h2>
+    <form className="sports-booking-form" onSubmit={handleBooking}>
+      <h2 className="sports-booking-form-title">Book Court / Sport</h2>
       <input
+        className="sports-booking-input"
         type="text"
         placeholder="Student Name"
         value={studentName}
@@ -30,6 +31,7 @@ const BookingForm: React.FC<BookingFormProps> = ({ onBookingSuccess }) => {
         required
       />
       <input
+        className="sports-booking-input"
         type="number"
         placeholder="Sport ID"
         value={sportId}
@@ -37,12 +39,18 @@ const BookingForm: React.FC<BookingFormProps> = ({ onBookingSuccess }) => {
         required
       />
       <input
+        className="sports-booking-input sports-booking-input-date"
         type="date"
         value={date}
         onChange={(e) => setDate(e.target.value)}
         required
       />
-      <button type="submit">Book</button>
+      <button
+        className="sports-booking-submit"
+        type="submit"
+      >
+        Book
+      </button>
     </form>
   );
 };

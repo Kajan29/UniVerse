@@ -1,7 +1,6 @@
 import React from "react";
 import { Team } from "../../../types";
 import api from "../../../services/api";
-import "../../../styles/SportsCity/TeamList.css";
 
 interface Props {
   teams: Team[];
@@ -15,9 +14,10 @@ const TeamList: React.FC<Props> = ({ teams, refresh }) => {
   };
 
   return (
-    <div className="team-list-container">
-      <h2>Teams</h2>
-      <table className="team-table">
+    <div className="sports-section">
+      <h2 className="sports-section-title">Teams</h2>
+      <div className="sports-table-wrap">
+      <table className="sports-table sports-table-head-violet sports-table-zebra-violet">
         <thead>
           <tr>
             <th>Name</th>
@@ -35,12 +35,20 @@ const TeamList: React.FC<Props> = ({ teams, refresh }) => {
               <td>{t.isApproved ? "Yes" : "No"}</td>
               <td>{t.totalPoints}</td>
               <td>
-                {!t.isApproved && <button onClick={() => approveTeam(t.id)}>Approve</button>}
+                {!t.isApproved && (
+                  <button
+                    className="sports-action-btn sports-action-btn-blue"
+                    onClick={() => approveTeam(t.id)}
+                  >
+                    Approve
+                  </button>
+                )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 };

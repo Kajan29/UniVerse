@@ -2,7 +2,6 @@ import React from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { SportsCityLayout } from '../../../components/SportsCity/SportsCityLayout';
 import { resolveCouncilRole } from './roleAccess';
-import '../../../styles/SportsCity/Council.css';
 
 interface CouncilPageShellProps {
   title: string;
