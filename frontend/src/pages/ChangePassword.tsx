@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
-import { GraduationCap, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { GraduationCap, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, ShieldCheck, Home } from 'lucide-react';
 
 function ChangePassword() {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
+  const [imageLoaded, setImageLoaded] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -18,6 +19,12 @@ function ChangePassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setImageLoaded(true);
+    img.src = '/images/login.jpg';
+  }, []);
 
   const validatePassword = (password: string): string | null => {
     if (password.length < 8) {
@@ -90,17 +97,39 @@ function ChangePassword() {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center px-4">
-        <div className="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md text-center">
-          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 className="w-12 h-12 text-green-600" />
-          </div>
-          <h2 className="text-3xl font-bold text-gray-900 mb-3">Password Changed Successfully!</h2>
-          <p className="text-gray-600 mb-6">
-            Your password has been updated. Redirecting to dashboard...
-          </p>
-          <div className="flex justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      <div className="min-h-screen flex overflow-hidden">
+        <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600">
+          <div 
+            className="absolute inset-0"
+            style={{
+              backgroundImage: `url('/images/login.jpg')`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center 30%',
+              backgroundAttachment: 'fixed',
+              opacity: imageLoaded ? 1 : 0.85,
+              transition: 'opacity 0.8s ease-out',
+            }}
+          />
+          <div className="absolute inset-0 animate-pulse-overlay" style={{
+            background: 'linear-gradient(135deg, rgba(20, 40, 30, 0.25) 0%, rgba(30, 50, 40, 0.35) 30%, rgba(25, 45, 35, 0.35) 60%, rgba(20, 40, 30, 0.25) 100%)',
+            zIndex: 5
+          }} />
+        </div>
+        
+        <div className="flex-1 flex items-center justify-center p-6 sm:p-12 bg-slate-50 dark:bg-slate-900">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10 text-center w-full max-w-md animate-slide-up">
+            <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-gradient-to-br from-green-500 to-green-600">
+              <CheckCircle2 className="w-10 h-10 text-white" />
+            </div>
+            <h3 className="text-2xl font-semibold text-slate-900 dark:text-white mb-2">
+              Password Changed!
+            </h3>
+            <p className="text-slate-500 dark:text-slate-400 mb-8">
+              Your password has been successfully updated. Redirecting to dashboard...
+            </p>
+            <div className="flex justify-center">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            </div>
           </div>
         </div>
       </div>
@@ -108,167 +137,238 @@ function ChangePassword() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center px-4">
-      <div className="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-2xl mb-4">
-            <ShieldCheck className="w-8 h-8 text-white" />
-          </div>
-          <h2 className="text-3xl font-bold text-gray-900 mb-2">Change Password</h2>
-          <p className="text-gray-600">
-            {user?.isFirstLogin 
-              ? 'Please set a new password to secure your account'
-              : 'Update your password to keep your account secure'}
-          </p>
+    <div className="min-h-screen flex overflow-hidden">
+      {/* Left Panel - Image with Overlay and Branding */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600">
+        {/* Background Image - Always Visible */}
+        <div 
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `url('/images/login.jpg')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center 30%',
+            backgroundAttachment: 'fixed',
+            opacity: imageLoaded ? 1 : 0.85,
+            transition: 'opacity 0.8s ease-out',
+          }}
+        />
+        
+        {/* Gradient Overlay with Animation */}
+        <div className="absolute inset-0 animate-pulse-overlay" style={{
+          background: 'linear-gradient(135deg, rgba(20, 40, 30, 0.25) 0%, rgba(30, 50, 40, 0.35) 30%, rgba(25, 45, 35, 0.35) 60%, rgba(20, 40, 30, 0.25) 100%)',
+          zIndex: 5
+        }} />
+        
+        {/* Decorative animated elements */}
+        <div className="absolute inset-0 opacity-20 z-0">
+          <div className="animate-float-circle absolute top-20 left-20 w-64 h-64 rounded-full border border-white/30" />
+          <div className="animate-float-circle absolute bottom-32 right-16 w-96 h-96 rounded-full border border-white/20" style={{animationDelay: '0.5s'}} />
+          <div className="animate-float-circle absolute top-1/2 left-1/3 w-48 h-48 rounded-full border border-white/15" style={{animationDelay: '1s'}} />
         </div>
 
-        {/* Alert messages */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-red-800">{error}</p>
+        {/* Content - Animated from left */}
+        <div className="relative z-10 max-w-lg animate-slide-in-left">
+          {/* Logo */}
+          <div className="flex items-center gap-4 mb-10 animate-fade-in" style={{animationDelay: '0.2s'}}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary shadow-lg animate-soft-bounce">
+              <GraduationCap className="w-9 h-9 text-white" />
+            </div>
+            <div>
+              <h1 className="text-4xl font-extrabold tracking-tight text-white"><span className="text-primary">U</span>NIVERSE</h1>
+              <p className="text-white/70 text-sm font-medium tracking-widest uppercase">Management System</p>
+            </div>
           </div>
-        )}
 
-        {user?.isFirstLogin && (
-          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-blue-800">
-              This is your first login. You must change your password to continue.
+          {/* Tagline */}
+          <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in" style={{animationDelay: '0.4s'}}>
+            Secure Your<br />
+            <span className="text-primary">Account</span>
+          </h2>
+
+          <p className="text-white/60 text-lg leading-relaxed mb-10 animate-fade-in" style={{animationDelay: '0.6s'}}>
+            Keep your university account safe by regularly updating your password with a strong, unique combination.
+          </p>
+
+          {/* Features */}
+          <div className="space-y-4">
+            {[
+              { icon: '🔒', text: 'Strong password protection', delay: '0.8s' },
+              { icon: '✓', text: 'Quick and easy process', delay: '1s' },
+              { icon: '⚡', text: 'Instant activation', delay: '1.2s' },
+            ].map((item, i) => (
+              <div key={i} className="flex items-center gap-3 text-white/70 animate-fade-in" style={{animationDelay: item.delay}}>
+                <span className="text-xl">{item.icon}</span>
+                <span>{item.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Right Panel - Form */}
+      <div className="flex-1 flex flex-col p-6 sm:p-12 bg-slate-50 dark:bg-slate-900">
+        {/* Back to Home Button */}
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-primary transition-colors mb-6 w-fit"
+        >
+          <Home className="w-4 h-4" />
+          Back to Dashboard
+        </button>
+
+        <div className="flex-1 flex items-center justify-center">
+          <div className="w-full max-w-md">
+            {/* Mobile Logo */}
+            <div className="lg:hidden flex items-center gap-3 mb-10 justify-center">
+              <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-primary">
+                <GraduationCap className="w-7 h-7 text-white" />
+              </div>
+              <span className="text-2xl font-extrabold text-navy"><span className="text-primary">U</span>NIVERSE</span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10 animate-slide-up">
+              {/* Header */}
+              <div className="mb-8">
+                <h3 className="text-2xl font-semibold text-slate-900 dark:text-white mb-2">
+                  Change Password
+                </h3>
+                <p className="text-slate-500 dark:text-slate-400">
+                  {user?.isFirstLogin 
+                    ? 'Please set a new password to secure your account'
+                    : 'Update your password to keep your account secure'}
+                </p>
+              </div>
+
+              {/* Alert messages */}
+              {error && (
+                <div className="mb-6 p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                </div>
+              )}
+
+              {user?.isFirstLogin && (
+                <div className="mb-6 p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-blue-600 dark:text-blue-400">
+                    This is your first login. You must change your password to continue.
+                  </p>
+                </div>
+              )}
+
+              {/* Form */}
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Current Password */}
+                <div className="space-y-2">
+                  <label htmlFor="currentPassword" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Current Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                    <input
+                      id="currentPassword"
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                      placeholder="Enter current password"
+                      disabled={loading}
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showCurrentPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* New Password */}
+                <div className="space-y-2">
+                  <label htmlFor="newPassword" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                    <input
+                      id="newPassword"
+                      type={showNewPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                      placeholder="At least 8 characters"
+                      disabled={loading}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Must be 8+ characters with uppercase, lowercase, number & special character
+                  </p>
+                </div>
+
+                {/* Confirm Password */}
+                <div className="space-y-2">
+                  <label htmlFor="confirmPassword" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Confirm New Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                    <input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                      placeholder="Confirm new password"
+                      disabled={loading}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed bg-primary hover:bg-primary-dark"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Changing Password...
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-5 h-5" />
+                      Change Password
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            {/* Footer */}
+            <p className="text-center text-xs text-slate-400 mt-8">
+              © {new Date().getFullYear()} UniVerse. All rights reserved.
             </p>
           </div>
-        )}
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Current Password */}
-          <div>
-            <label htmlFor="currentPassword" className="block text-sm font-semibold text-gray-700 mb-2">
-              Current Password
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-gray-400" />
-              </div>
-              <input
-                id="currentPassword"
-                type={showCurrentPassword ? 'text' : 'password'}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full pl-12 pr-12 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
-                placeholder="Enter current password"
-                disabled={loading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                className="absolute inset-y-0 right-0 pr-4 flex items-center"
-              >
-                {showCurrentPassword ? (
-                  <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                ) : (
-                  <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* New Password */}
-          <div>
-            <label htmlFor="newPassword" className="block text-sm font-semibold text-gray-700 mb-2">
-              New Password
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-gray-400" />
-              </div>
-              <input
-                id="newPassword"
-                type={showNewPassword ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full pl-12 pr-12 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
-                placeholder="Enter new password"
-                disabled={loading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPassword(!showNewPassword)}
-                className="absolute inset-y-0 right-0 pr-4 flex items-center"
-              >
-                {showNewPassword ? (
-                  <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                ) : (
-                  <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                )}
-              </button>
-            </div>
-            <p className="mt-2 text-xs text-gray-500">
-              Must be at least 8 characters with uppercase, lowercase, number, and special character
-            </p>
-          </div>
-
-          {/* Confirm Password */}
-          <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-semibold text-gray-700 mb-2">
-              Confirm New Password
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-gray-400" />
-              </div>
-              <input
-                id="confirmPassword"
-                type={showConfirmPassword ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full pl-12 pr-12 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
-                placeholder="Confirm new password"
-                disabled={loading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute inset-y-0 right-0 pr-4 flex items-center"
-              >
-                {showConfirmPassword ? (
-                  <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                ) : (
-                  <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 px-4 rounded-xl font-semibold hover:from-purple-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Changing Password...
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="w-5 h-5" />
-                Change Password
-              </>
-            )}
-          </button>
-        </form>
-
-        {/* Footer */}
-        <div className="mt-6 text-center">
-          <button
-            onClick={() => navigate(-1)}
-            className="text-sm text-gray-600 hover:text-gray-900 font-medium transition-colors"
-          >
-            Go Back
-          </button>
         </div>
       </div>
     </div>

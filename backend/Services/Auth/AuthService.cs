@@ -95,20 +95,25 @@ public class AuthService : IAuthService
             return ServiceResult<AuthResponseDto>.Fail("Account is deactivated. Contact admin.");
         }
 
-        // Check account lockout
+        // Check account lockout - but allow password verification to unlock if correct
+        bool lockWasActive = false;
         if (baseUser.AccountLocked)
         {
             if (baseUser.AccountLockedUntil.HasValue && baseUser.AccountLockedUntil > DateTime.UtcNow)
             {
-                await LogLogin(baseUser.Id, baseUser.Email, userType, ipAddress, userAgent, false, "Account locked");
-                return ServiceResult<AuthResponseDto>.Fail("Account is locked. Try again later or contact admin.");
+                lockWasActive = true;
+                // Don't immediately reject - let password verification decide
             }
-            // Lock expired, reset
-            baseUser.AccountLocked = false;
-            baseUser.AccountLockedUntil = null;
-            baseUser.FailedLoginAttempts = 0;
+            else
+            {
+                // Lock expired, reset and allow login attempt
+                baseUser.AccountLocked = false;
+                baseUser.AccountLockedUntil = null;
+                baseUser.FailedLoginAttempts = 0;
+            }
         }
 
+        // Verify password - if correct, unlock account even if it was locked
         if (!BCrypt.Net.BCrypt.Verify(dto.Password, baseUser.PasswordHash))
         {
             baseUser.FailedLoginAttempts++;
@@ -121,15 +126,30 @@ public class AuthService : IAuthService
             else await _adminRepo.UpdateAsync((AdminModel)baseUser);
 
             await LogLogin(baseUser.Id, baseUser.Email, userType, ipAddress, userAgent, false, "Wrong password");
+            
+            // If account was already locked, tell user to wait
+            if (lockWasActive)
+            {
+                var minutesRemaining = baseUser.AccountLockedUntil.HasValue 
+                    ? (int)Math.Ceiling((baseUser.AccountLockedUntil.Value - DateTime.UtcNow).TotalMinutes)
+                    : 30;
+                return ServiceResult<AuthResponseDto>.Fail($"Account is locked due to multiple failed attempts. Try again in {minutesRemaining} minutes.");
+            }
+            
             return ServiceResult<AuthResponseDto>.Fail("Invalid email/username or password.");
         }
 
-        // Reset failed attempts on successful login
-        if (baseUser.FailedLoginAttempts > 0)
+        // Correct password! Reset failed attempts and unlock account
+        if (baseUser.FailedLoginAttempts > 0 || baseUser.AccountLocked)
         {
             baseUser.FailedLoginAttempts = 0;
             baseUser.AccountLocked = false;
             baseUser.AccountLockedUntil = null;
+            
+            if (lockWasActive)
+            {
+                _logger.LogInformation($"Account {baseUser.Email} unlocked with correct password after being locked");
+            }
         }
 
         // Generate tokens

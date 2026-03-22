@@ -110,11 +110,36 @@ export default {
           "0%": { opacity: "0", transform: "translateY(12px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
+        "slide-in-left": {
+          "0%": { opacity: "0", transform: "translateX(-50px)" },
+          "100%": { opacity: "1", transform: "translateX(0)" },
+        },
+        "image-zoom": {
+          "0%": { opacity: "0", transform: "scale(1.1)", filter: "blur(5px)" },
+          "100%": { opacity: "1", transform: "scale(1)", filter: "blur(0)" },
+        },
+        "soft-bounce": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-10px)" },
+        },
+        "float-circle": {
+          "0%, 100%": { transform: "translateY(0px)", opacity: "0.2" },
+          "50%": { transform: "translateY(-20px)", opacity: "0.35" },
+        },
+        "pulse-overlay": {
+          "0%, 100%": { opacity: "0.5" },
+          "50%": { opacity: "0.6" },
+        },
       },
       animation: {
         "fade-in": "fade-in 0.5s ease-out both",
         "scale-in": "scale-in 0.2s ease-out both",
         "slide-up": "slide-up 0.4s ease-out both",
+        "slide-in-left": "slide-in-left 0.8s ease-out forwards",
+        "image-zoom": "image-zoom 1s ease-out forwards",
+        "soft-bounce": "soft-bounce 3s ease-in-out infinite",
+        "float-circle": "float-circle 4s ease-in-out infinite",
+        "pulse-overlay": "pulse-overlay 4s ease-in-out infinite",
       },
     },
   },

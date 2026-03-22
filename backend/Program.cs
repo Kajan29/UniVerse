@@ -15,8 +15,9 @@ using UniVerse.Api.Services.Email;
 using UniVerse.Api.Services.EventManagement;
 using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
-using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.SportsCouncil;
+using UniVerse.Api.Repositories.SportsCouncil;
+using UniVerse.Api.Services.Security;
 
 // Load .env file if present
 Env.Load();
@@ -115,6 +116,8 @@ builder.Services.AddScoped<ISportsCouncilRepository, SportsCouncilRepository>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IEmailValidationService, EmailValidationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ISecurityService, SecurityService>();
+builder.Services.AddScoped<ILoginAttemptTrackingService, LoginAttemptTrackingService>();
 builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IClubManagementService, ClubManagementService>();
@@ -199,6 +202,7 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 // ---- Middleware Pipeline ----
+app.UseMiddleware<RateLimitingMiddleware>();
 app.UseMiddleware<ErrorHandlerMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 

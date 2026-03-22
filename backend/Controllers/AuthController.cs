@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniVerse.Api.DTOs.Auth;
+using UniVerse.Api.Middleware;
 using UniVerse.Api.Services.Auth;
+using UniVerse.Api.Services.Security;
 
 namespace UniVerse.Api.Controllers;
 
@@ -10,13 +12,19 @@ namespace UniVerse.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly ISecurityService _securityService;
+    private readonly ILoginAttemptTrackingService _loginAttemptTracking;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IAuthService authService,
+        ISecurityService securityService,
+        ILoginAttemptTrackingService loginAttemptTracking,
         ILogger<AuthController> logger)
     {
         _authService = authService;
+        _securityService = securityService;
+        _loginAttemptTracking = loginAttemptTracking;
         _logger = logger;
     }
 
@@ -38,6 +46,114 @@ public class AuthController : ControllerBase
         return Ok(new
         {
             message = result.Message,
+            data = new
+            {
+                accessToken = result.Data.AccessToken,
+                userType = result.Data.UserType,
+                userId = result.Data.UserId,
+                email = result.Data.Email,
+                username = result.Data.Username,
+                firstName = result.Data.FirstName,
+                lastName = result.Data.LastName,
+                phoneNumber = result.Data.PhoneNumber,
+                isFirstLogin = result.Data.IsFirstLogin,
+                role = result.Data.Role,
+                clubMemberships = result.Data.ClubMemberships
+            }
+        });
+    }
+
+    [HttpPost("enhanced-login")]
+    public async Task<IActionResult> EnhancedLogin([FromBody] EnhancedLoginDto dto)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var ua = HttpContext.Request.Headers["User-Agent"].ToString();
+
+        // Check if CAPTCHA is required for this IP/identifier combination
+        bool captchaRequired = _loginAttemptTracking.ShouldRequireCaptcha(ip ?? "unknown", dto.Identifier);
+        int remainingAttempts = _loginAttemptTracking.GetRemainingAttempts(ip ?? "unknown");
+        bool accountLocked = false;
+        string? lockedMessage = null;
+
+        // If CAPTCHA is required but not provided, ask user to solve it
+        if (captchaRequired && dto.Captcha == null)
+        {
+            var challenge = _securityService.GenerateMathChallengeCapcha();
+            return BadRequest(new
+            {
+                success = false,
+                message = "Too many failed login attempts. CAPTCHA verification required.",
+                captchaRequired = true,
+                attemptsMade = 3 - Math.Max(0, remainingAttempts),
+                captchaRequiredAfterAttempts = 2,
+                remainingAttemptsBeforeLockout = Math.Max(0, 5 - (3 - Math.Max(0, remainingAttempts))),
+                challengeToken = challenge.ChallengeToken,
+                challengeImage = challenge.ChallengeImage,
+                instruction = "Too many failed login attempts. Please solve the math problem to continue."
+            });
+        }
+
+        // If CAPTCHA is provided, verify it
+        if (captchaRequired && dto.Captcha != null)
+        {
+            if (!_securityService.VerifyCaptcha(dto.Captcha.ChallengeToken, dto.Captcha.Answer))
+            {
+                return BadRequest(new
+                {
+                    success = false,
+                    message = "CAPTCHA verification failed. Please try again.",
+                    captchaRequired = true,
+                    errors = new { captcha = "Incorrect answer. Please solve the problem again." }
+                });
+            }
+        }
+
+        // Perform actual login
+        var result = await _authService.LoginAsync(new LoginDto
+        {
+            Identifier = dto.Identifier,
+            Password = dto.Password,
+            UserType = dto.UserType
+        }, ip, ua);
+
+        if (!result.Success)
+        {
+            // Record failed attempt for tracking
+            _loginAttemptTracking.ShouldRequireCaptcha(ip ?? "unknown", dto.Identifier);
+
+            // Check if account is locked due to failed attempts
+            var userIdentifier = dto.Identifier;
+            if (result.Message.Contains("Account is locked"))
+            {
+                accountLocked = true;
+                lockedMessage = result.Message;
+            }
+
+            var newRemainingAttempts = _loginAttemptTracking.GetRemainingAttempts(ip ?? "unknown");
+
+            return Unauthorized(new
+            {
+                success = false,
+                message = accountLocked ? lockedMessage : result.Message,
+                captchaRequired = newRemainingAttempts <= 0,
+                remainingAttemptsBeforeCaptcha = Math.Max(0, newRemainingAttempts),
+                accountLocked = accountLocked
+            });
+        }
+
+        // Clear failed attempts on successful login
+        _loginAttemptTracking.ClearFailedAttempts(ip ?? "unknown");
+
+        // Set refresh token in cookie
+        SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+        return Ok(new
+        {
+            success = true,
+            message = result.Message,
+            captchaRequired = false,
             data = new
             {
                 accessToken = result.Data.AccessToken,
@@ -276,6 +392,193 @@ public class AuthController : ControllerBase
         return Ok(new { message = result.Message });
     }
 
+    // ============ SECURITY & VALIDATION ============
+
+    [HttpPost("get-captcha")]
+    public IActionResult GetCaptcha([FromServices] ISecurityService securityService)
+    {
+        var challenge = securityService.GenerateMathChallengeCapcha();
+        return Ok(new
+        {
+            challengeToken = challenge.ChallengeToken,
+            challengeImage = challenge.ChallengeImage,
+            challengeType = challenge.ChallengeType,
+            expiresAt = challenge.ExpiresAt,
+            instruction = "Solve the math problem shown in the image above."
+        });
+    }
+
+    [HttpPost("validate-password")]
+    public IActionResult ValidatePassword([FromBody] PasswordValidationRequest request, [FromServices] ISecurityService securityService)
+    {
+        if (string.IsNullOrEmpty(request.Password))
+            return BadRequest(new { message = "Password is required." });
+
+        var validation = securityService.ValidatePassword(request.Password);
+
+        return Ok(new
+        {
+            isValid = validation.IsValid,
+            issues = validation.Issues,
+            strengthRating = validation.StrengthRating,
+            strengthPercentage = validation.StrengthPercentage,
+            message = validation.IsValid 
+                ? "Password is strong and secure." 
+                : "Password does not meet security requirements. Fix the issues below."
+        });
+    }
+
+    [HttpPost("validate-email")]
+    public IActionResult ValidateEmail([FromBody] EmailValidationRequest request, [FromServices] ISecurityService securityService)
+    {
+        if (string.IsNullOrEmpty(request.Email))
+            return BadRequest(new { message = "Email is required." });
+
+        var validation = securityService.ValidateEmail(request.Email);
+
+        return Ok(new
+        {
+            isValid = validation.IsValid,
+            issue = validation.Issue,
+            suggestion = validation.Suggestion
+        });
+    }
+
+    [HttpPost("login-with-captcha")]
+    public async Task<IActionResult> LoginWithCaptcha([FromBody] LoginWithCaptchaDto dto, [FromServices] ISecurityService securityService)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var ua = HttpContext.Request.Headers["User-Agent"].ToString();
+
+        // Check if CAPTCHA is required based on failed attempts
+        // In production, track this per IP address
+        if (dto.Captcha != null && !securityService.VerifyCaptcha(dto.Captcha.ChallengeToken, dto.Captcha.Answer))
+        {
+            return BadRequest(new 
+            { 
+                message = "CAPTCHA verification failed. Please try again.",
+                errors = new { captcha = "Incorrect answer. Please solve the problem again." }
+            });
+        }
+
+        var result = await _authService.LoginAsync(new LoginDto 
+        { 
+            Identifier = dto.Identifier, 
+            Password = dto.Password,
+            UserType = dto.UserType 
+        }, ip, ua);
+
+        if (!result.Success)
+        {
+            // Record failed attempt for rate limiting
+            if (ip != null)
+                RateLimitingMiddleware.RecordFailedLoginAttempt(ip);
+
+            return Unauthorized(new { message = result.Message });
+        }
+
+        // Clear failed attempts on successful login
+        if (ip != null)
+            RateLimitingMiddleware.ClearFailedLoginAttempts(ip);
+
+        SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+        return Ok(new
+        {
+            message = result.Message,
+            data = new
+            {
+                accessToken = result.Data.AccessToken,
+                userType = result.Data.UserType,
+                userId = result.Data.UserId,
+                email = result.Data.Email,
+                username = result.Data.Username,
+                firstName = result.Data.FirstName,
+                lastName = result.Data.LastName,
+                phoneNumber = result.Data.PhoneNumber,
+                isFirstLogin = result.Data.IsFirstLogin,
+                role = result.Data.Role,
+                clubMemberships = result.Data.ClubMemberships
+            }
+        });
+    }
+
+    [HttpPost("register-with-captcha")]
+    public async Task<IActionResult> RegisterWithCaptcha([FromBody] RegisterWithCaptchaDto dto, [FromServices] ISecurityService securityService)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        // Validate CAPTCHA
+        if (!securityService.VerifyCaptcha(dto.Captcha.ChallengeToken, dto.Captcha.Answer))
+        {
+            return BadRequest(new
+            {
+                message = "CAPTCHA verification failed.",
+                errors = new { captcha = "Incorrect answer. Please try again." }
+            });
+        }
+
+        // Validate email
+        var emailValidation = securityService.ValidateEmail(dto.Email);
+        if (!emailValidation.IsValid)
+        {
+            return BadRequest(new
+            {
+                message = "Email validation failed.",
+                errors = new { email = emailValidation.Issue, suggestion = emailValidation.Suggestion }
+            });
+        }
+
+        // Validate password
+        var passwordValidation = securityService.ValidatePassword(dto.Password);
+        if (!passwordValidation.IsValid)
+        {
+            return BadRequest(new
+            {
+                message = "Password does not meet security requirements.",
+                errors = new { password = string.Join(" ", passwordValidation.Issues) }
+            });
+        }
+
+        // Perform registration
+        var registerDto = new RegisterDto
+        {
+            Email = dto.Email,
+            Username = dto.Username,
+            Password = dto.Password,
+            FirstName = dto.FirstName,
+            LastName = dto.LastName,
+            Role = dto.Role,
+            Department = dto.Department,
+            PhoneNumber = dto.PhoneNumber
+        };
+
+        var result = await _authService.RegisterAsync(registerDto);
+
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        SetRefreshTokenCookie(result.Data!.RefreshToken);
+
+        return Ok(new
+        {
+            message = result.Message,
+            data = new
+            {
+                accessToken = result.Data.AccessToken,
+                userType = result.Data.UserType,
+                userId = result.Data.UserId,
+                email = result.Data.Email,
+                username = result.Data.Username,
+                firstName = result.Data.FirstName,
+                lastName = result.Data.LastName,
+                role = result.Data.Role
+            }
+        });
+    }
+
     // ============ CURRENT USER ============
 
     [Authorize]
@@ -335,4 +638,14 @@ public class RefreshTokenRequest
 public class VerifyEmailRequest
 {
     public string Token { get; set; } = string.Empty;
+}
+
+public class PasswordValidationRequest
+{
+    public string Password { get; set; } = string.Empty;
+}
+
+public class EmailValidationRequest
+{
+    public string Email { get; set; } = string.Empty;
 }

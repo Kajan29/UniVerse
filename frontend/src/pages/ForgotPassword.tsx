@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { GraduationCap, ArrowLeft, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2, KeyRound, ShieldCheck } from 'lucide-react';
@@ -7,6 +7,7 @@ type Step = 'email' | 'otp' | 'reset' | 'success';
 
 function ForgotPassword() {
   const navigate = useNavigate();
+  const [imageLoaded, setImageLoaded] = useState(false);
 
   // Step management
   const [step, setStep] = useState<Step>('email');
@@ -28,6 +29,12 @@ function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setImageLoaded(true);
+    img.src = '/images/login.jpg';
+  }, []);
 
   // ---- Send OTP / Forgot password request ----
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -169,49 +176,67 @@ function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left Panel - Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center p-12" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)' }}>
-        {/* Decorative circles */}
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute top-20 left-20 w-64 h-64 rounded-full border border-white/30" />
-          <div className="absolute bottom-32 right-16 w-96 h-96 rounded-full border border-white/20" />
-          <div className="absolute top-1/2 left-1/3 w-48 h-48 rounded-full border border-white/15" />
-          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, transparent 70%)' }} />
-          <div className="absolute -top-10 -right-10 w-60 h-60 rounded-full" style={{ background: 'radial-gradient(circle, rgba(139, 92, 246, 0.15) 0%, transparent 70%)' }} />
+    <div className="min-h-screen flex overflow-hidden">
+      {/* Left Panel - Image with Overlay and Branding */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600">
+        {/* Background Image - Always Visible */}
+        <div 
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `url('/images/login.jpg')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center 30%',
+            backgroundAttachment: 'fixed',
+            opacity: imageLoaded ? 1 : 0.85,
+            transition: 'opacity 0.8s ease-out',
+          }}
+        />
+        
+        {/* Gradient Overlay with Animation */}
+        <div className="absolute inset-0 animate-pulse-overlay" style={{
+          background: 'linear-gradient(135deg, rgba(20, 40, 30, 0.25) 0%, rgba(30, 50, 40, 0.35) 30%, rgba(25, 45, 35, 0.35) 60%, rgba(20, 40, 30, 0.25) 100%)',
+          zIndex: 5
+        }} />
+        
+        {/* Decorative animated elements */}
+        <div className="absolute inset-0 opacity-20 z-0">
+          <div className="animate-float-circle absolute top-20 left-20 w-64 h-64 rounded-full border border-white/30" />
+          <div className="animate-float-circle absolute bottom-32 right-16 w-96 h-96 rounded-full border border-white/20" style={{animationDelay: '0.5s'}} />
+          <div className="animate-float-circle absolute top-1/2 left-1/3 w-48 h-48 rounded-full border border-white/15" style={{animationDelay: '1s'}} />
         </div>
 
-        <div className="relative z-10 max-w-lg">
+        {/* Content - Animated from left */}
+        <div className="relative z-10 max-w-lg animate-slide-in-left">
           {/* Logo */}
-          <div className="flex items-center gap-4 mb-10">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+          <div className="flex items-center gap-4 mb-10 animate-fade-in" style={{animationDelay: '0.2s'}}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary shadow-lg animate-soft-bounce">
               <GraduationCap className="w-9 h-9 text-white" />
             </div>
             <div>
-              <h1 className="text-4xl font-extrabold tracking-tight" style={{ background: 'linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</h1>
-              <p className="text-white/50 text-sm font-medium tracking-widest uppercase">Management System</p>
+              <h1 className="text-4xl font-extrabold tracking-tight text-white"><span className="text-primary">U</span>NIVERSE</h1>
+              <p className="text-white/70 text-sm font-medium tracking-widest uppercase">Management System</p>
             </div>
           </div>
 
           {/* Tagline */}
-          <h2 className="text-4xl font-semibold text-white leading-tight mb-6">
+          <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in" style={{animationDelay: '0.4s'}}>
             Secure Account<br />
-            <span style={{ color: '#a78bfa' }}>Recovery</span>
+            <span className="text-primary">Recovery</span>
           </h2>
 
-          <p className="text-white/60 text-lg leading-relaxed mb-10">
+          <p className="text-white/60 text-lg leading-relaxed mb-10 animate-fade-in" style={{animationDelay: '0.6s'}}>
             Don't worry, we'll help you get back into your account. Follow the simple steps to reset your password securely.
           </p>
 
           {/* Steps preview */}
           <div className="space-y-4">
             {[
-              { icon: Mail, text: 'Enter your email address', active: step === 'email' },
-              { icon: KeyRound, text: 'Verify with OTP code', active: step === 'otp' },
-              { icon: ShieldCheck, text: 'Create new password', active: step === 'reset' || step === 'success' },
+              { icon: Mail, text: 'Enter your email address', delay: '0.8s' },
+              { icon: KeyRound, text: 'Verify with OTP code', delay: '1s' },
+              { icon: ShieldCheck, text: 'Create new password', delay: '1.2s' },
             ].map((item, i) => (
-              <div key={i} className={`flex items-center gap-3 transition-all ${item.active ? 'text-white' : 'text-white/40'}`}>
-                <item.icon className={`w-5 h-5 ${item.active ? 'text-indigo-400' : ''}`} />
+              <div key={i} className="flex items-center gap-3 text-white/70 animate-fade-in" style={{animationDelay: item.delay}}>
+                <item.icon className="w-5 h-5" />
                 <span>{item.text}</span>
               </div>
             ))}
@@ -224,10 +249,10 @@ function ForgotPassword() {
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
           <div className="lg:hidden flex items-center gap-3 mb-10 justify-center">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-primary">
               <GraduationCap className="w-7 h-7 text-white" />
             </div>
-            <span className="text-2xl font-extrabold" style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</span>
+            <span className="text-2xl font-extrabold text-navy"><span className="text-primary">U</span>NIVERSE</span>
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10">
@@ -249,7 +274,7 @@ function ForgotPassword() {
                   <div
                     key={i}
                     className={`h-1 flex-1 rounded-full transition-all duration-300 ${
-                      i <= stepIndex ? 'bg-indigo-500' : 'bg-slate-200 dark:bg-slate-700'
+                      i <= stepIndex ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'
                     }`}
                   />
                 ))}
@@ -297,7 +322,7 @@ function ForgotPassword() {
                         placeholder="you@university.edu"
                         value={email}
                         onChange={(e) => { setEmail(e.target.value); setError(''); }}
-                        className="w-full h-12 pl-12 pr-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                        className="w-full h-12 pl-12 pr-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                         autoFocus
                       />
                     </div>
@@ -306,8 +331,7 @@ function ForgotPassword() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                    className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed bg-primary hover:bg-primary-dark"
                   >
                     {loading ? (
                       <>
@@ -324,7 +348,7 @@ function ForgotPassword() {
                   Remember your password?{' '}
                   <button
                     onClick={() => navigate('/login')}
-                    className="text-indigo-500 hover:text-indigo-600 font-medium transition-colors"
+                    className="text-primary hover:text-primary-dark font-medium transition-colors"
                   >
                     Sign In
                   </button>
@@ -361,7 +385,7 @@ function ForgotPassword() {
                         onChange={(e) => handleOtpChange(idx, e.target.value)}
                         onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                         autoFocus={idx === 0}
-                        className="w-12 h-14 sm:w-14 sm:h-16 text-center text-2xl font-semibold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                        className="w-12 h-14 sm:w-14 sm:h-16 text-center text-2xl font-semibold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                       />
                     ))}
                   </div>
@@ -369,8 +393,7 @@ function ForgotPassword() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                    className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed bg-primary hover:bg-primary-dark"
                   >
                     Verify Code
                   </button>
@@ -381,7 +404,7 @@ function ForgotPassword() {
                   <button
                     onClick={handleResendOtp}
                     disabled={loading}
-                    className="text-indigo-500 hover:text-indigo-600 font-medium transition-colors disabled:opacity-50"
+                    className="text-primary hover:text-primary-dark font-medium transition-colors disabled:opacity-50"
                   >
                     Resend
                   </button>
@@ -414,7 +437,7 @@ function ForgotPassword() {
                         placeholder="At least 8 characters"
                         value={newPassword}
                         onChange={(e) => { setNewPassword(e.target.value); setError(''); }}
-                        className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                        className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                         autoFocus
                       />
                       <button
@@ -457,7 +480,7 @@ function ForgotPassword() {
                         placeholder="Re-enter your password"
                         value={confirmPassword}
                         onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }}
-                        className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+                        className="w-full h-12 pl-12 pr-12 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                       />
                       <button
                         type="button"
@@ -473,8 +496,7 @@ function ForgotPassword() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                    className="w-full h-12 rounded-xl font-semibold text-white flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed bg-primary hover:bg-primary-dark"
                   >
                     {loading ? (
                       <>
@@ -492,7 +514,7 @@ function ForgotPassword() {
             {/* ========== SUCCESS ========== */}
             {step === 'success' && (
               <div className="text-center py-6">
-                <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #22c55e, #16a34a)' }}>
+                <div className="w-20 h-20 rounded-full mx-auto mb-6 flex items-center justify-center bg-green-500">
                   <CheckCircle2 className="w-10 h-10 text-white" />
                 </div>
                 <h3 className="text-2xl font-semibold text-slate-900 dark:text-white mb-2">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { GraduationCap, ArrowRight, ArrowLeft, Eye, EyeOff, Mail, Lock, AlertCircle, Loader2, Home } from 'lucide-react';
@@ -11,8 +11,16 @@ function Login() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Preload the login image
+    const img = new Image();
+    img.onload = () => setImageLoaded(true);
+    img.src = '/images/login.jpg';
+  }, []);
 
   const handleEmailNext = (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,48 +70,66 @@ function Login() {
   };
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left Panel - Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center p-12 bg-navy">
-        {/* Decorative circles */}
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute top-20 left-20 w-64 h-64 rounded-full border border-white/30" />
-          <div className="absolute bottom-32 right-16 w-96 h-96 rounded-full border border-white/20" />
-          <div className="absolute top-1/2 left-1/3 w-48 h-48 rounded-full border border-white/15" />
-          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255, 102, 25, 0.2) 0%, transparent 70%)' }} />
-          <div className="absolute -top-10 -right-10 w-60 h-60 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255, 140, 60, 0.15) 0%, transparent 70%)' }} />
+    <div className="min-h-screen flex overflow-hidden">
+      {/* Left Panel - Image with Overlay and Branding */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600">
+        {/* Background Image - Always Visible */}
+        <div 
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `url('/images/login.jpg')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center 30%',
+            backgroundAttachment: 'fixed',
+            opacity: imageLoaded ? 1 : 0.85,
+            transition: 'opacity 0.8s ease-out',
+          }}
+        />
+        
+        {/* Gradient Overlay with Animation - Enhanced for Campus Photo */}
+        <div className="absolute inset-0 animate-pulse-overlay" style={{
+          background: 'linear-gradient(135deg, rgba(20, 40, 30, 0.25) 0%, rgba(30, 50, 40, 0.35) 30%, rgba(25, 45, 35, 0.35) 60%, rgba(20, 40, 30, 0.25) 100%)',
+          zIndex: 5
+        }} />
+        
+        {/* Decorative animated elements */}
+        <div className="absolute inset-0 opacity-20 z-0">
+          <div className="animate-float-circle absolute top-20 left-20 w-64 h-64 rounded-full border border-white/30" />
+          <div className="animate-float-circle absolute bottom-32 right-16 w-96 h-96 rounded-full border border-white/20" style={{animationDelay: '0.5s'}} />
+          <div className="animate-float-circle absolute top-1/2 left-1/3 w-48 h-48 rounded-full border border-white/15" style={{animationDelay: '1s'}} />
         </div>
 
-        <div className="relative z-10 max-w-lg">
+        {/* Content - Animated from left */}
+        <div className="relative z-10 max-w-lg animate-slide-in-left">
           {/* Logo */}
-          <div className="flex items-center gap-4 mb-10">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary">
+          <div className="flex items-center gap-4 mb-10 animate-fade-in" style={{animationDelay: '0.2s'}}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary shadow-lg animate-soft-bounce">
               <GraduationCap className="w-9 h-9 text-white" />
             </div>
             <div>
               <h1 className="text-4xl font-extrabold tracking-tight text-white"><span className="text-primary">U</span>NIVERSE</h1>
-              <p className="text-white/50 text-sm font-medium tracking-widest uppercase">Management System</p>
+              <p className="text-white/70 text-sm font-medium tracking-widest uppercase">Management System</p>
             </div>
           </div>
 
           {/* Tagline */}
-          <h2 className="text-4xl font-semibold text-white leading-tight mb-6">
+          <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in" style={{animationDelay: '0.4s'}}>
             Empowering Education,<br />
             <span className="text-primary">One Click</span> at a Time.
           </h2>
 
-          <p className="text-white/60 text-lg leading-relaxed mb-10">
+          <p className="text-white/60 text-lg leading-relaxed mb-10 animate-fade-in" style={{animationDelay: '0.6s'}}>
             Streamline your university operations with our comprehensive management platform designed for administrators, faculty, and students.
           </p>
 
-          {/* Features */}
+          {/* Features - Staggered animation */}
           <div className="space-y-4">
             {[
-              { icon: '📚', text: 'Complete Student Management' },
-              { icon: '📊', text: 'Real-time Analytics & Reports' },
-              { icon: '🔐', text: 'Secure Role-based Access' },
+              { icon: '📚', text: 'Complete Student Management', delay: '0.8s' },
+              { icon: '📊', text: 'Real-time Analytics & Reports', delay: '1s' },
+              { icon: '🔐', text: 'Secure Role-based Access', delay: '1.2s' },
             ].map((item, i) => (
-              <div key={i} className="flex items-center gap-3 text-white/70">
+              <div key={i} className="flex items-center gap-3 text-white/70 animate-fade-in" style={{animationDelay: item.delay}}>
                 <span className="text-xl">{item.icon}</span>
                 <span>{item.text}</span>
               </div>
@@ -133,7 +159,7 @@ function Login() {
             <span className="text-2xl font-extrabold text-navy"><span className="text-primary">U</span>NIVERSE</span>
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10 animate-slide-up">
             {/* Header */}
             <div className="mb-8">
               <h3 className="text-2xl font-semibold text-slate-900 dark:text-white mb-2">
