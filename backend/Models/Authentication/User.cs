@@ -42,6 +42,16 @@ public class User : BaseUser
     
     public string? Bio { get; set; }
 
+    /// <summary>
+    /// URL to user's profile image stored in Cloudinary
+    /// </summary>
+    public string? ProfileImageUrl { get; set; }
+
+    /// <summary>
+    /// Cloudinary public ID for the profile image (used for deletion)
+    /// </summary>
+    public string? ProfileImagePublicId { get; set; }
+
     public DateTime? StudyAreaBookingRestrictedUntilUtc { get; set; }
     public string? StudyAreaBookingRestrictionReason { get; set; }
     public DateTime? StudyAreaRestrictionUpdatedAtUtc { get; set; }

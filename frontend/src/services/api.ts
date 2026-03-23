@@ -21,6 +21,12 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    const requestUrl = String(originalRequest?.url || '');
+    const isAuthRequest = requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register') || requestUrl.includes('/auth/forgot-password') || requestUrl.includes('/auth/verify-reset-otp') || requestUrl.includes('/auth/reset-password');
+
+    if (isAuthRequest) {
+      return Promise.reject(error);
+    }
 
     // If 401 and not already retried, try refreshing
     if (error.response?.status === 401 && !originalRequest._retry) {

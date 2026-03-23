@@ -9,9 +9,14 @@ namespace UniVerse.Api.Services.Auth;
 public interface ILoginAttemptTrackingService
 {
     /// <summary>
-    /// Record a failed login attempt and check if CAPTCHA is required
+    /// Record a failed login attempt for the IP/identifier pair.
     /// </summary>
-    bool ShouldRequireCaptcha(string ipAddress, string identifier);
+    void RecordFailedAttempt(string ipAddress, string identifier);
+
+    /// <summary>
+    /// Check if CAPTCHA is required based on recent failed attempts.
+    /// </summary>
+    bool IsCaptchaRequired(string ipAddress);
 
     /// <summary>
     /// Clear failed attempts for an IP after successful login
@@ -47,7 +52,7 @@ public class LoginAttemptTrackingService : ILoginAttemptTrackingService
         _logger = logger;
     }
 
-    public bool ShouldRequireCaptcha(string ipAddress, string identifier)
+    public void RecordFailedAttempt(string ipAddress, string identifier)
     {
         if (string.IsNullOrEmpty(ipAddress)) 
             ipAddress = "unknown";
@@ -68,14 +73,34 @@ public class LoginAttemptTrackingService : ILoginAttemptTrackingService
             });
 
         var recentFailedAttempts = attempts.Count(x => x.Timestamp > trackingStart);
-        var requiresCaptcha = recentFailedAttempts >= CAPTCHA_REQUIRED_AFTER_ATTEMPTS;
-
-        if (requiresCaptcha)
+        if (recentFailedAttempts >= CAPTCHA_REQUIRED_AFTER_ATTEMPTS)
         {
             _logger.LogWarning(
                 $"CAPTCHA Required: IP {ipAddress} has {recentFailedAttempts} failed attempts. " +
                 $"Last attempt: {identifier}");
         }
+    }
+
+    public bool IsCaptchaRequired(string ipAddress)
+    {
+        if (string.IsNullOrEmpty(ipAddress))
+            ipAddress = "unknown";
+
+        if (ipAddress == "::1")
+            ipAddress = "127.0.0.1";
+
+        var now = DateTime.UtcNow;
+        var trackingStart = now.AddMinutes(-TRACKING_WINDOW_MINUTES);
+
+        if (!FailedAttemptsByIp.TryGetValue(ipAddress, out var attempts))
+        {
+            return false;
+        }
+
+        attempts.RemoveAll(x => x.Timestamp < trackingStart);
+
+        var recentFailedAttempts = attempts.Count;
+        var requiresCaptcha = recentFailedAttempts >= CAPTCHA_REQUIRED_AFTER_ATTEMPTS;
 
         return requiresCaptcha;
     }

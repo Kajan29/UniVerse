@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.DTOs.Auth;
 using UniVerse.Api.Data;
 using UniVerse.Api.Helpers;
@@ -49,32 +50,23 @@ public class AuthService : IAuthService
         List<ClubMembershipResponse> clubMemberships = new();
 
         var identifier = dto.Identifier.Trim();
+        var lookupIdentifier = identifier.Contains('@')
+            ? identifier.ToLowerInvariant()
+            : identifier;
 
-        // Auto-detect: try User table first (with club memberships), then Admin table
-        var user = await _userRepo.GetByEmailOrUsernameWithMembershipsAsync(identifier);
+        // Auto-detect: try User table first, then Admin table.
+        // Fetch memberships only after successful password verification to reduce login query cost.
+        var user = await _userRepo.GetByEmailOrUsernameAsync(lookupIdentifier);
         if (user != null)
         {
             baseUser = user;
             userType = "User";
             role = user.Role;
             username = user.Username;
-            
-            // Map club memberships
-            clubMemberships = user.ClubMemberships
-                .Where(m => m.IsActive)
-                .Select(m => new ClubMembershipResponse
-                {
-                    ClubType = m.ClubType,
-                    ClubDisplayName = Clubs.GetDisplayName(m.ClubType),
-                    Position = m.Position,
-                    PositionDisplayName = ClubPositions.GetDisplayName(m.Position),
-                    IsLeadership = ClubPositions.IsLeadershipPosition(m.Position)
-                })
-                .ToList();
         }
         else
         {
-            var admin = await _adminRepo.GetByEmailAsync(identifier);
+            var admin = await _adminRepo.GetByEmailAsync(lookupIdentifier);
             if (admin != null)
             {
                 baseUser = admin;
@@ -139,6 +131,8 @@ public class AuthService : IAuthService
             return ServiceResult<AuthResponseDto>.Fail("Invalid email/username or password.");
         }
 
+        var loginMessage = "Login successful.";
+
         // Correct password! Reset failed attempts and unlock account
         if (baseUser.FailedLoginAttempts > 0 || baseUser.AccountLocked)
         {
@@ -148,17 +142,23 @@ public class AuthService : IAuthService
             
             if (lockWasActive)
             {
+                // Force credential rotation after recovering a locked account.
+                baseUser.MustChangePassword = true;
+                loginMessage = "Login successful. For security reasons, please change your password and login again.";
                 _logger.LogInformation($"Account {baseUser.Email} unlocked with correct password after being locked");
             }
         }
+
+        // Revoke old active refresh tokens to avoid duplicate active sessions for the same account.
+        await RevokeActiveRefreshTokensAsync(baseUser.Id, userType);
 
         // Generate tokens
         var accessToken = _jwtHelper.GenerateAccessToken(baseUser.Id, baseUser.Email, userType, role);
         var refreshTokenStr = _jwtHelper.GenerateRefreshToken();
         var jti = _jwtHelper.GetJtiFromToken(accessToken);
 
-        // Persist refresh token
-        await _refreshTokenRepo.CreateAsync(new RefreshToken
+        // Persist refresh token and successful login log in a single SaveChanges call.
+        _context.RefreshTokens.Add(new RefreshToken
         {
             Token = refreshTokenStr,
             JwtId = jti ?? "",
@@ -172,11 +172,41 @@ public class AuthService : IAuthService
         baseUser.IsFirstLogin = false;
 
         if (userType == "User")
-            await _userRepo.UpdateAsync((User)baseUser);
-        else
-            await _adminRepo.UpdateAsync((AdminModel)baseUser);
+        {
+            baseUser.UpdatedAt = DateTime.UtcNow;
+            var memberships = await _context.ClubMemberships
+                .Where(m => m.UserId == baseUser.Id && m.IsActive)
+                .ToListAsync();
 
-        await LogLogin(baseUser.Id, baseUser.Email, userType, ipAddress, userAgent, true, null);
+            clubMemberships = memberships
+                .Select(m => new ClubMembershipResponse
+                {
+                    ClubType = m.ClubType,
+                    ClubDisplayName = Clubs.GetDisplayName(m.ClubType),
+                    Position = m.Position,
+                    PositionDisplayName = ClubPositions.GetDisplayName(m.Position),
+                    IsLeadership = ClubPositions.IsLeadershipPosition(m.Position)
+                })
+                .ToList();
+        }
+        else
+        {
+            baseUser.UpdatedAt = DateTime.UtcNow;
+        }
+
+        _context.LoginLogs.Add(new LoginLog
+        {
+            UserId = baseUser.Id,
+            Email = baseUser.Email,
+            UserType = userType,
+            IpAddress = ipAddress ?? "",
+            UserAgent = userAgent ?? "",
+            DeviceInfo = userAgent ?? "",
+            Success = true,
+            FailureReason = null
+        });
+
+        await _context.SaveChangesAsync();
 
         return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto
         {
@@ -189,14 +219,41 @@ public class AuthService : IAuthService
             FirstName = baseUser.FirstName,
             LastName = baseUser.LastName,
             PhoneNumber = userType == "User" ? ((User)baseUser).PhoneNumber : null,
+            ProfileImageUrl = userType == "User" ? ((User)baseUser).ProfileImageUrl : null,
             IsFirstLogin = baseUser.MustChangePassword,
             Role = role,
             ClubMemberships = clubMemberships
-        });
+        }, loginMessage);
+    }
+
+    private async Task RevokeActiveRefreshTokensAsync(int userId, string userType)
+    {
+        var activeTokens = await _context.RefreshTokens
+            .Where(rt => rt.UserId == userId
+                && rt.UserType == userType
+                && !rt.IsRevoked
+                && !rt.IsUsed
+                && rt.ExpiresAt > DateTime.UtcNow)
+            .ToListAsync();
+
+        if (activeTokens.Count == 0)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var token in activeTokens)
+        {
+            token.IsRevoked = true;
+            token.RevokedAt = now;
+        }
     }
 
     public async Task<ServiceResult<AuthResponseDto>> RegisterAsync(RegisterDto dto)
     {
+        dto.Email = dto.Email.Trim().ToLowerInvariant();
+        dto.Username = dto.Username.Trim();
+
         // Validate role
         if (!UserRoles.IsValidRole(dto.Role))
             return ServiceResult<AuthResponseDto>.Fail($"Invalid role. Must be one of: {string.Join(", ", UserRoles.AllRoles)}");
@@ -466,6 +523,8 @@ public class AuthService : IAuthService
 
     public async Task<ServiceResult> ForgotPasswordAsync(string email)
     {
+        email = email.Trim().ToLowerInvariant();
+
         BaseUser? baseUser = null;
 
         var user = await _userRepo.GetByEmailAsync(email);
@@ -514,6 +573,8 @@ public class AuthService : IAuthService
 
     public async Task<ServiceResult> VerifyResetOtpAsync(string email, string otpCode)
     {
+        email = email.Trim().ToLowerInvariant();
+
         const string purpose = "password_reset";
 
         var otp = _context.EmailOTPs
@@ -538,6 +599,8 @@ public class AuthService : IAuthService
 
     public async Task<ServiceResult> ResetPasswordAsync(ResetPasswordDto dto)
     {
+        dto.Email = dto.Email.Trim().ToLowerInvariant();
+
         // Find user by email
         BaseUser? baseUser = null;
         string userType = "";
@@ -618,6 +681,8 @@ public class AuthService : IAuthService
 
     public async Task<ServiceResult> ResendVerificationEmailAsync(string email)
     {
+        email = email.Trim().ToLowerInvariant();
+
         var user = await _userRepo.GetByEmailAsync(email);
         if (user == null)
             return ServiceResult.Ok("If the email exists, a verification email has been sent.");

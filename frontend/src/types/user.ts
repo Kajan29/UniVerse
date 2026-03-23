@@ -16,7 +16,13 @@ export interface User {
   role: string; // NormalStudent, ClubMember, admin, superadmin
   isFirstLogin: boolean;
   phoneNumber?: string;
+  address?: string;
+  dateOfBirth?: string;
+  gender?: string;
   department?: string;
+  studentId?: string;
+  bio?: string;
+  profileImageUrl?: string;
   createdAt?: string;
   lastLoginAt?: string;
   clubMemberships?: ClubMembershipInfo[];
@@ -51,6 +57,7 @@ export interface AuthResponse {
   firstName: string;
   lastName: string;
   phoneNumber?: string;
+  profileImageUrl?: string;
   isFirstLogin: boolean;
   role: string;
   clubMemberships?: ClubMembershipInfo[];

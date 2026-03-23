@@ -19,6 +19,7 @@ using UniVerse.Api.Services.SportsCity;
 using UniVerse.Api.Services.SportsCouncil;
 using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.Security;
+using UniVerse.Api.Services.Profile;
 
 // Load .env file if present
 Env.Load();
@@ -93,18 +94,6 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-// ---- CORS ----
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowFrontend", policy =>
-    {
-        policy.WithOrigins(builder.Configuration["FrontendUrl"] ?? "http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
-    });
-});
-
 // ---- Repositories ----
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<AdminRepository>();
@@ -123,20 +112,28 @@ builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IClubManagementService, ClubManagementService>();
 builder.Services.AddScoped<IEventManagementService, EventManagementService>();
+
+var cloudName = Environment.GetEnvironmentVariable("CLOUDINARY_CLOUD_NAME")
+                ?? builder.Configuration["Cloudinary:CloudName"];
+var apiKey = Environment.GetEnvironmentVariable("CLOUDINARY_API_KEY")
+             ?? builder.Configuration["Cloudinary:ApiKey"];
+var apiSecret = Environment.GetEnvironmentVariable("CLOUDINARY_API_SECRET")
+                ?? builder.Configuration["Cloudinary:ApiSecret"];
+
+if (string.IsNullOrWhiteSpace(cloudName) || string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(apiSecret))
+{
+    throw new InvalidOperationException("Cloudinary is required. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env.");
+}
+
 builder.Services.Configure<CloudinarySettings>(options =>
 {
-    options.CloudName = Environment.GetEnvironmentVariable("CLOUDINARY_CLOUD_NAME")
-                        ?? builder.Configuration["Cloudinary:CloudName"]
-                        ?? string.Empty;
-    options.ApiKey = Environment.GetEnvironmentVariable("CLOUDINARY_API_KEY")
-                     ?? builder.Configuration["Cloudinary:ApiKey"]
-                     ?? string.Empty;
-    options.ApiSecret = Environment.GetEnvironmentVariable("CLOUDINARY_API_SECRET")
-                        ?? builder.Configuration["Cloudinary:ApiSecret"]
-                        ?? string.Empty;
+    options.CloudName = cloudName!;
+    options.ApiKey = apiKey!;
+    options.ApiSecret = apiSecret!;
 });
 builder.Services.AddScoped<ICloudinaryMediaService, CloudinaryMediaService>();
 builder.Services.AddScoped<IMediaGalleryService, MediaGalleryService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 builder.Services.AddHttpClient<IStudyRoomTemplateService, StudyRoomTemplateService>();
 builder.Services.AddHttpClient<IAiSupportTicketResponseService, AiSupportTicketResponseService>();
@@ -227,6 +224,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseStaticFiles();
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseMiddleware<JwtMiddleware>();

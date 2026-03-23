@@ -7,7 +7,17 @@ import ForgotPassword from './pages/ForgotPassword';
 import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
-import Profile from './pages/Profile';
+
+// Profile Dashboard
+import {
+  ProfileLayout,
+  ProfileOverview,
+  ProfileEdit,
+  ProfileTickets,
+  ProfileClubs,
+  ProfileBookings,
+  ProfileSettings,
+} from './pages/profile';
 
 // Club dashboards (separate folders)
 import MediaDashboard from './pages/media-club';
@@ -144,8 +154,15 @@ function App() {
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/my-tickets" element={<ProtectedRoute><SupportTickets /></ProtectedRoute>} />
 
-          {/* Profile page */}
-          <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+          {/* Profile dashboard with nested routes */}
+          <Route path="/profile" element={<ProtectedRoute><ProfileLayout /></ProtectedRoute>}>
+            <Route index element={<ProfileOverview />} />
+            <Route path="edit" element={<ProfileEdit />} />
+            <Route path="tickets" element={<ProfileTickets />} />
+            <Route path="clubs" element={<ProfileClubs />} />
+            <Route path="bookings" element={<ProfileBookings />} />
+            <Route path="settings" element={<ProfileSettings />} />
+          </Route>
 
           {/* Role-based dashboards for club members */}
           <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />

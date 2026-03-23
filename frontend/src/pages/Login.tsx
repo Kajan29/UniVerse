@@ -2,16 +2,20 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { GraduationCap, ArrowRight, ArrowLeft, Eye, EyeOff, Mail, Lock, AlertCircle, Loader2, Home } from 'lucide-react';
+import { isValidEmail } from '../utils/helpers';
 
 function Login() {
   const [step, setStep] = useState<1 | 2>(1);
   const [identifier, setIdentifier] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [heroAnimated, setHeroAnimated] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -20,14 +24,39 @@ function Login() {
     const img = new Image();
     img.onload = () => setImageLoaded(true);
     img.src = '/images/login.jpg';
+
+    const heroTimer = window.setTimeout(() => setHeroAnimated(true), 80);
+    return () => window.clearTimeout(heroTimer);
   }, []);
+
+  const validateEmail = (value: string) => {
+    const trimmedValue = value.trim();
+
+    if (!trimmedValue) {
+      return 'Please enter your email address';
+    }
+
+    if (!isValidEmail(trimmedValue)) {
+      return 'Please enter a valid email address';
+    }
+
+    return '';
+  };
 
   const handleEmailNext = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!identifier.trim()) {
-      setError('Please enter your email or username');
+    const trimmedIdentifier = identifier.trim();
+    const validationError = validateEmail(trimmedIdentifier);
+
+    if (validationError) {
+      setEmailTouched(true);
+      setEmailError(validationError);
+      setError('');
       return;
     }
+
+    setIdentifier(trimmedIdentifier);
+    setEmailError('');
     setError('');
     setStep(2);
   };
@@ -70,7 +99,11 @@ function Login() {
         }
       }
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Login failed. Please try again.';
+      const status = err?.response?.status;
+      const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
+      const msg = status === 401
+        ? 'Invalid email or password. Please try again.'
+        : apiMessage || err.message || 'Login failed. Please try again.';
       setError(msg);
     } finally {
       setLoading(false);
@@ -78,9 +111,9 @@ function Login() {
   };
 
   return (
-    <div className="min-h-screen flex overflow-hidden">
+    <div className="min-h-screen flex overflow-hidden bg-slate-100 dark:bg-slate-950 lg:p-4 lg:gap-4">
       {/* Left Panel - Image with Overlay and Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600">
+      <div className="hidden lg:flex lg:w-[52%] relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600 group rounded-3xl shadow-2xl">
         {/* Background Image - Always Visible */}
         <div 
           className="absolute inset-0"
@@ -88,17 +121,26 @@ function Login() {
             backgroundImage: `url('/images/login.jpg')`,
             backgroundSize: 'cover',
             backgroundPosition: 'center 30%',
-            backgroundAttachment: 'fixed',
             opacity: imageLoaded ? 1 : 0.85,
-            transition: 'opacity 0.8s ease-out',
+            transform: heroAnimated ? 'scale(1)' : 'scale(1.08)',
+            filter: imageLoaded ? 'blur(0px)' : 'blur(2px)',
+            transition: 'opacity 0.9s ease-out, transform 5.5s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.9s ease-out',
           }}
         />
         
         {/* Gradient Overlay with Animation - Enhanced for Campus Photo */}
         <div className="absolute inset-0 animate-pulse-overlay" style={{
-          background: 'linear-gradient(135deg, rgba(20, 40, 30, 0.25) 0%, rgba(30, 50, 40, 0.35) 30%, rgba(25, 45, 35, 0.35) 60%, rgba(20, 40, 30, 0.25) 100%)',
+          background: 'linear-gradient(135deg, rgba(12, 26, 20, 0.48) 0%, rgba(16, 34, 27, 0.42) 30%, rgba(10, 24, 19, 0.46) 60%, rgba(8, 18, 14, 0.55) 100%)',
           zIndex: 5
         }} />
+
+        <div
+          className="absolute inset-0"
+          style={{
+            background: 'radial-gradient(circle at 30% 20%, rgba(255,255,255,0.12), transparent 42%), radial-gradient(circle at 85% 80%, rgba(0,0,0,0.32), transparent 45%)',
+            zIndex: 6,
+          }}
+        />
         
         {/* Decorative animated elements */}
         <div className="absolute inset-0 opacity-20 z-0">
@@ -108,30 +150,30 @@ function Login() {
         </div>
 
         {/* Content - Animated from left */}
-        <div className="relative z-10 max-w-lg animate-slide-in-left">
+        <div className="relative z-10 max-w-lg animate-slide-in-left rounded-3xl bg-black/20 backdrop-blur-[2px] p-8 border border-white/10 shadow-2xl">
           {/* Logo */}
           <div className="flex items-center gap-4 mb-10 animate-fade-in" style={{animationDelay: '0.2s'}}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary shadow-lg animate-soft-bounce">
               <GraduationCap className="w-9 h-9 text-white" />
             </div>
             <div>
-              <h1 className="text-4xl font-extrabold tracking-tight text-white"><span className="text-primary">U</span>NIVERSE</h1>
-              <p className="text-white/70 text-sm font-medium tracking-widest uppercase">Management System</p>
+              <h1 className="text-4xl font-extrabold tracking-tight text-white [text-shadow:0_2px_20px_rgba(0,0,0,0.45)]"><span className="text-primary">U</span>NIVERSE</h1>
+              <p className="text-white/80 text-sm font-medium tracking-widest uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.4)]">Management System</p>
             </div>
           </div>
 
           {/* Tagline */}
-          <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in" style={{animationDelay: '0.4s'}}>
+          <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in [text-shadow:0_3px_18px_rgba(0,0,0,0.42)]" style={{animationDelay: '0.4s'}}>
             Empowering Education,<br />
             <span className="text-primary">One Click</span> at a Time.
           </h2>
 
-          <p className="text-white/60 text-lg leading-relaxed mb-10 animate-fade-in" style={{animationDelay: '0.6s'}}>
+          <p className="hidden 2xl:block text-white/75 text-lg leading-relaxed mb-10 animate-fade-in" style={{animationDelay: '0.6s'}}>
             Streamline your university operations with our comprehensive management platform designed for administrators, faculty, and students.
           </p>
 
           {/* Features - Staggered animation */}
-          <div className="space-y-4">
+          <div className="hidden 2xl:block space-y-4">
             {[
               { icon: '📚', text: 'Complete Student Management', delay: '0.8s' },
               { icon: '📊', text: 'Real-time Analytics & Reports', delay: '1s' },
@@ -147,7 +189,7 @@ function Login() {
       </div>
 
       {/* Right Panel - Login Form */}
-      <div className="flex-1 flex flex-col p-6 sm:p-12 bg-slate-50 dark:bg-slate-900">
+      <div className="flex-1 flex flex-col p-6 sm:p-12 bg-slate-50 dark:bg-slate-900 lg:rounded-3xl lg:border lg:border-slate-200/70 lg:dark:border-slate-800 lg:shadow-2xl">
         {/* Back to Home Button */}
         <Link
           to="/"
@@ -202,21 +244,39 @@ function Login() {
               <form onSubmit={handleEmailNext} className="space-y-6">
                 <div className="space-y-2">
                   <label htmlFor="email" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                    Email or Username
+                    Email Address
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                     <input
                       id="email"
-                      type="text"
+                      type="email"
                       placeholder="you@university.edu"
                       value={identifier}
-                      onChange={(e) => { setIdentifier(e.target.value); setError(''); }}
-                      className="w-full h-12 pl-12 pr-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setIdentifier(value);
+                        setError('');
+
+                        if (!emailTouched) {
+                          setEmailError('');
+                          return;
+                        }
+
+                        setEmailError(validateEmail(value));
+                      }}
+                      onBlur={() => {
+                        setEmailTouched(true);
+                        setEmailError(validateEmail(identifier));
+                      }}
+                      className={`w-full h-12 pl-12 pr-4 rounded-xl bg-slate-50 dark:bg-slate-900 border text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-all ${emailError ? 'border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-500/20 dark:border-red-700 dark:focus:border-red-600' : 'border-slate-200 dark:border-slate-700 focus:border-primary focus:ring-2 focus:ring-primary/20'}`}
                       autoFocus
                       autoComplete="username"
                     />
                   </div>
+                  {emailError && (
+                    <p className="text-sm text-red-600 dark:text-red-400">{emailError}</p>
+                  )}
                 </div>
 
                 <button

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniVerse.Api.DTOs.Auth;
-using UniVerse.Api.Middleware;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Security;
 
@@ -56,6 +55,7 @@ public class AuthController : ControllerBase
                 firstName = result.Data.FirstName,
                 lastName = result.Data.LastName,
                 phoneNumber = result.Data.PhoneNumber,
+                profileImageUrl = result.Data.ProfileImageUrl,
                 isFirstLogin = result.Data.IsFirstLogin,
                 role = result.Data.Role,
                 clubMemberships = result.Data.ClubMemberships
@@ -72,7 +72,7 @@ public class AuthController : ControllerBase
         var ua = HttpContext.Request.Headers["User-Agent"].ToString();
 
         // Check if CAPTCHA is required for this IP/identifier combination
-        bool captchaRequired = _loginAttemptTracking.ShouldRequireCaptcha(ip ?? "unknown", dto.Identifier);
+        bool captchaRequired = _loginAttemptTracking.IsCaptchaRequired(ip ?? "unknown");
         int remainingAttempts = _loginAttemptTracking.GetRemainingAttempts(ip ?? "unknown");
         bool accountLocked = false;
         string? lockedMessage = null;
@@ -121,10 +121,9 @@ public class AuthController : ControllerBase
         if (!result.Success)
         {
             // Record failed attempt for tracking
-            _loginAttemptTracking.ShouldRequireCaptcha(ip ?? "unknown", dto.Identifier);
+            _loginAttemptTracking.RecordFailedAttempt(ip ?? "unknown", dto.Identifier);
 
             // Check if account is locked due to failed attempts
-            var userIdentifier = dto.Identifier;
             if (result.Message.Contains("Account is locked"))
             {
                 accountLocked = true;
@@ -164,6 +163,7 @@ public class AuthController : ControllerBase
                 firstName = result.Data.FirstName,
                 lastName = result.Data.LastName,
                 phoneNumber = result.Data.PhoneNumber,
+                profileImageUrl = result.Data.ProfileImageUrl,
                 isFirstLogin = result.Data.IsFirstLogin,
                 role = result.Data.Role,
                 clubMemberships = result.Data.ClubMemberships
@@ -472,16 +472,16 @@ public class AuthController : ControllerBase
 
         if (!result.Success)
         {
-            // Record failed attempt for rate limiting
+            // Record failed attempt for CAPTCHA/lockout tracking
             if (ip != null)
-                RateLimitingMiddleware.RecordFailedLoginAttempt(ip);
+                _loginAttemptTracking.RecordFailedAttempt(ip, dto.Identifier);
 
             return Unauthorized(new { message = result.Message });
         }
 
         // Clear failed attempts on successful login
         if (ip != null)
-            RateLimitingMiddleware.ClearFailedLoginAttempts(ip);
+            _loginAttemptTracking.ClearFailedAttempts(ip);
 
         SetRefreshTokenCookie(result.Data!.RefreshToken);
 

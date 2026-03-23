@@ -11,6 +11,7 @@ public class RateLimitingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<RateLimitingMiddleware> _logger;
+    private readonly IWebHostEnvironment _environment;
 
     // Store request timestamps per IP
     private static readonly ConcurrentDictionary<string, Queue<DateTime>> RequestTimestamps 
@@ -24,10 +25,14 @@ public class RateLimitingMiddleware
     private static readonly ConcurrentDictionary<string, (int Count, DateTime FirstAttempt)> FailedLoginsByIp 
         = new ConcurrentDictionary<string, (int, DateTime)>();
 
-    public RateLimitingMiddleware(RequestDelegate next, ILogger<RateLimitingMiddleware> logger)
+    public RateLimitingMiddleware(
+        RequestDelegate next,
+        ILogger<RateLimitingMiddleware> logger,
+        IWebHostEnvironment environment)
     {
         _next = next;
         _logger = logger;
+        _environment = environment;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -38,6 +43,21 @@ public class RateLimitingMiddleware
         if (ipAddress == "::1") ipAddress = "127.0.0.1";
 
         var path = context.Request.Path.Value ?? "";
+        var method = context.Request.Method;
+
+        // Do not rate-limit CORS preflight requests.
+        if (HttpMethods.IsOptions(method))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Allow local development traffic without throttling.
+        if (_environment.IsDevelopment() && IsLocalhost(ipAddress))
+        {
+            await _next(context);
+            return;
+        }
 
         // Apply stricter rate limiting for authentication endpoints
         var isAuthEndpoint = path.Contains("/api/auth/", StringComparison.OrdinalIgnoreCase);
@@ -45,10 +65,11 @@ public class RateLimitingMiddleware
         if (isAuthEndpoint)
         {
             // Very strict for login/register endpoints to prevent brute force
-            if (IsRateLimited(ipAddress, path, isAuthEndpoint: true))
+            if (IsRateLimited(ipAddress, path, method, isAuthEndpoint: true))
             {
                 _logger.LogWarning($"Rate limit exceeded for IP {ipAddress} on endpoint {path}");
                 context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                context.Response.Headers["Retry-After"] = "60";
                 await context.Response.WriteAsJsonAsync(new
                 {
                     message = "Too many requests. Please try again later.",
@@ -76,10 +97,11 @@ public class RateLimitingMiddleware
         else if (!path.Contains("/health", StringComparison.OrdinalIgnoreCase))
         {
             // General rate limiting for non-auth endpoints (more relaxed)
-            if (IsRateLimited(ipAddress, path, isAuthEndpoint: false))
+            if (IsRateLimited(ipAddress, path, method, isAuthEndpoint: false))
             {
                 _logger.LogWarning($"Rate limit exceeded for IP {ipAddress} on endpoint {path}");
                 context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                context.Response.Headers["Retry-After"] = "30";
                 await context.Response.WriteAsJsonAsync(new
                 {
                     message = "Too many requests. Please slow down.",
@@ -92,15 +114,18 @@ public class RateLimitingMiddleware
         await _next(context);
     }
 
-    private bool IsRateLimited(string ipAddress, string path, bool isAuthEndpoint)
+    private bool IsRateLimited(string ipAddress, string path, string method, bool isAuthEndpoint)
     {
         var now = DateTime.UtcNow;
         var windowSeconds = isAuthEndpoint ? 60 : 300; // 1 min for auth, 5 min for others
         var maxRequests = isAuthEndpoint ? 5 : 100; // 5 requests/min for auth, 100/5min for others
+        var requestKey = isAuthEndpoint
+            ? $"{ipAddress}:{method}:{path.ToLowerInvariant()}"
+            : ipAddress;
 
         if (isAuthEndpoint)
         {
-            var timestamps = AuthEndpointTimestamps.AddOrUpdate(ipAddress,
+            var timestamps = AuthEndpointTimestamps.AddOrUpdate(requestKey,
                 CreateQueueWithItem(now),
                 (key, queue) =>
                 {
@@ -118,7 +143,7 @@ public class RateLimitingMiddleware
         }
         else
         {
-            var timestamps = RequestTimestamps.AddOrUpdate(ipAddress,
+            var timestamps = RequestTimestamps.AddOrUpdate(requestKey,
                 CreateQueueWithItem(now),
                 (key, queue) =>
                 {
@@ -141,6 +166,13 @@ public class RateLimitingMiddleware
         var queue = new Queue<DateTime>();
         queue.Enqueue(item);
         return queue;
+    }
+
+    private static bool IsLocalhost(string ipAddress)
+    {
+        return ipAddress == "127.0.0.1"
+               || ipAddress == "::1"
+               || ipAddress.Equals("localhost", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ type Step = 'email' | 'otp' | 'reset' | 'success';
 function ForgotPassword() {
   const navigate = useNavigate();
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [heroAnimated, setHeroAnimated] = useState(false);
 
   // Step management
   const [step, setStep] = useState<Step>('email');
@@ -34,6 +35,9 @@ function ForgotPassword() {
     const img = new Image();
     img.onload = () => setImageLoaded(true);
     img.src = '/images/login.jpg';
+
+    const heroTimer = window.setTimeout(() => setHeroAnimated(true), 80);
+    return () => window.clearTimeout(heroTimer);
   }, []);
 
   // ---- Send OTP / Forgot password request ----
@@ -176,9 +180,9 @@ function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen flex overflow-hidden">
+    <div className="min-h-screen flex overflow-hidden bg-slate-100 dark:bg-slate-950 lg:p-4 lg:gap-4">
       {/* Left Panel - Image with Overlay and Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600">
+      <div className="hidden lg:flex lg:w-[52%] relative overflow-hidden items-center justify-center bg-gradient-to-br from-green-400 to-green-600 group rounded-3xl shadow-2xl">
         {/* Background Image - Always Visible */}
         <div 
           className="absolute inset-0"
@@ -186,17 +190,26 @@ function ForgotPassword() {
             backgroundImage: `url('/images/login.jpg')`,
             backgroundSize: 'cover',
             backgroundPosition: 'center 30%',
-            backgroundAttachment: 'fixed',
             opacity: imageLoaded ? 1 : 0.85,
-            transition: 'opacity 0.8s ease-out',
+            transform: heroAnimated ? 'scale(1)' : 'scale(1.08)',
+            filter: imageLoaded ? 'blur(0px)' : 'blur(2px)',
+            transition: 'opacity 0.9s ease-out, transform 5.5s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.9s ease-out',
           }}
         />
         
         {/* Gradient Overlay with Animation */}
         <div className="absolute inset-0 animate-pulse-overlay" style={{
-          background: 'linear-gradient(135deg, rgba(20, 40, 30, 0.25) 0%, rgba(30, 50, 40, 0.35) 30%, rgba(25, 45, 35, 0.35) 60%, rgba(20, 40, 30, 0.25) 100%)',
+          background: 'linear-gradient(135deg, rgba(12, 26, 20, 0.48) 0%, rgba(16, 34, 27, 0.42) 30%, rgba(10, 24, 19, 0.46) 60%, rgba(8, 18, 14, 0.55) 100%)',
           zIndex: 5
         }} />
+
+        <div
+          className="absolute inset-0"
+          style={{
+            background: 'radial-gradient(circle at 30% 20%, rgba(255,255,255,0.12), transparent 42%), radial-gradient(circle at 85% 80%, rgba(0,0,0,0.32), transparent 45%)',
+            zIndex: 6,
+          }}
+        />
         
         {/* Decorative animated elements */}
         <div className="absolute inset-0 opacity-20 z-0">
@@ -206,30 +219,30 @@ function ForgotPassword() {
         </div>
 
         {/* Content - Animated from left */}
-        <div className="relative z-10 max-w-lg animate-slide-in-left">
+        <div className="relative z-10 max-w-lg animate-slide-in-left rounded-3xl bg-black/20 backdrop-blur-[2px] p-8 border border-white/10 shadow-2xl">
           {/* Logo */}
           <div className="flex items-center gap-4 mb-10 animate-fade-in" style={{animationDelay: '0.2s'}}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary shadow-lg animate-soft-bounce">
               <GraduationCap className="w-9 h-9 text-white" />
             </div>
             <div>
-              <h1 className="text-4xl font-extrabold tracking-tight text-white"><span className="text-primary">U</span>NIVERSE</h1>
-              <p className="text-white/70 text-sm font-medium tracking-widest uppercase">Management System</p>
+              <h1 className="text-4xl font-extrabold tracking-tight text-white [text-shadow:0_2px_20px_rgba(0,0,0,0.45)]"><span className="text-primary">U</span>NIVERSE</h1>
+              <p className="text-white/80 text-sm font-medium tracking-widest uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.4)]">Management System</p>
             </div>
           </div>
 
           {/* Tagline */}
-          <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in" style={{animationDelay: '0.4s'}}>
+          <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in [text-shadow:0_3px_18px_rgba(0,0,0,0.42)]" style={{animationDelay: '0.4s'}}>
             Secure Account<br />
             <span className="text-primary">Recovery</span>
           </h2>
 
-          <p className="text-white/60 text-lg leading-relaxed mb-10 animate-fade-in" style={{animationDelay: '0.6s'}}>
+          <p className="hidden 2xl:block text-white/75 text-lg leading-relaxed mb-10 animate-fade-in" style={{animationDelay: '0.6s'}}>
             Don't worry, we'll help you get back into your account. Follow the simple steps to reset your password securely.
           </p>
 
           {/* Steps preview */}
-          <div className="space-y-4">
+          <div className="hidden 2xl:block space-y-4">
             {[
               { icon: Mail, text: 'Enter your email address', delay: '0.8s' },
               { icon: KeyRound, text: 'Verify with OTP code', delay: '1s' },
@@ -245,7 +258,7 @@ function ForgotPassword() {
       </div>
 
       {/* Right Panel - Form */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 bg-slate-50 dark:bg-slate-900">
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 bg-slate-50 dark:bg-slate-900 lg:rounded-3xl lg:border lg:border-slate-200/70 lg:dark:border-slate-800 lg:shadow-2xl">
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
           <div className="lg:hidden flex items-center gap-3 mb-10 justify-center">
@@ -307,6 +320,9 @@ function ForgotPassword() {
                   <p className="text-slate-500 dark:text-slate-400">
                     Enter your email and we'll send you a verification code
                   </p>
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200">
+                    Instruction: Use the same email you used to sign in. Then check your inbox and spam folder for the code.
+                  </div>
                 </div>
 
                 <form onSubmit={handleSendOtp} className="space-y-6">
@@ -367,6 +383,9 @@ function ForgotPassword() {
                     We sent a 6-digit code to{' '}
                     <span className="font-medium text-slate-700 dark:text-slate-200">{email}</span>
                   </p>
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200">
+                    Instruction: Enter all 6 digits in order. You can paste the full code directly into the boxes.
+                  </div>
                 </div>
 
                 <form onSubmit={handleVerifyOtp} className="space-y-6">
@@ -422,6 +441,9 @@ function ForgotPassword() {
                   <p className="text-slate-500 dark:text-slate-400">
                     Create a strong new password for your account
                   </p>
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200">
+                    Instruction: Use at least 8 characters, and include uppercase letters, numbers, and symbols for better security.
+                  </div>
                 </div>
 
                 <form onSubmit={handleResetPassword} className="space-y-5">

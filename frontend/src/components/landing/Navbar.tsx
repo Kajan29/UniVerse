@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, GraduationCap, User, LayoutDashboard, Bell } from "lucide-react";
+import { Menu, X, GraduationCap, User, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { studyAreaBookingService } from "@/services/studyAreaBookingService";
@@ -24,15 +24,6 @@ const Navbar = () => {
   const { isAuthenticated, user, isAdmin, hasAnyClubMembership, getClubMemberships } = useAuth();
   const desktopNotificationRef = useRef<HTMLDivElement | null>(null);
   const mobileNotificationRef = useRef<HTMLDivElement | null>(null);
-
-  // Get the dashboard link based on user type and club memberships
-  const getDashboardLink = () => {
-    if (isAdmin()) return "/admin/dashboard";
-    // All authenticated users get the main dashboard
-    return "/dashboard";
-  };
-
-  const dashboardLink = getDashboardLink();
 
   const userId = user?.id ?? 0;
 
@@ -256,12 +247,6 @@ const Navbar = () => {
                 {renderNotificationDropdown()}
               </div>
 
-              <Button variant="outline" size="sm" asChild className="border-primary/50 text-primary hover:bg-primary/10">
-                <Link to={dashboardLink} className="flex items-center gap-2">
-                  <LayoutDashboard className="h-4 w-4" />
-                  {isAdmin() ? 'Admin' : hasAnyClubMembership() ? `Dashboard (${getClubMemberships().length})` : 'Dashboard'}
-                </Link>
-              </Button>
               <Button variant="navSolid" size="sm" asChild>
                 <Link to="/profile" className="flex items-center gap-2">
                   <User className="h-4 w-4" />
@@ -325,12 +310,6 @@ const Navbar = () => {
             <div className="mt-4 pt-4 border-t border-navy-foreground/10 space-y-2">
               {isAuthenticated ? (
                 <>
-                  <Button variant="outline" size="sm" className="w-full border-primary/50 text-primary" asChild>
-                    <Link to={dashboardLink} onClick={() => setMobileOpen(false)} className="flex items-center gap-2 justify-center">
-                      <LayoutDashboard className="h-4 w-4" />
-                      {isAdmin() ? 'Admin Dashboard' : hasAnyClubMembership() ? `Dashboard (${getClubMemberships().length} clubs)` : 'Dashboard'}
-                    </Link>
-                  </Button>
                   <Button variant="navSolid" size="sm" className="w-full" asChild>
                     <Link to="/profile" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 justify-center">
                       <User className="h-4 w-4" />

@@ -132,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       firstName: response.firstName,
       lastName: response.lastName,
       phoneNumber: response.phoneNumber,
+      profileImageUrl: response.profileImageUrl,
       userType: response.userType as 'User' | 'Admin',
       role: response.role,
       isFirstLogin: response.isFirstLogin,
