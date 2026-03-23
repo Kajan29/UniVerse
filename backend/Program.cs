@@ -13,6 +13,7 @@ using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
 using UniVerse.Api.Services.EventManagement;
+using UniVerse.Api.Services.Media;
 using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
 using UniVerse.Api.Services.SportsCouncil;
@@ -122,6 +123,20 @@ builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddScoped<IClubManagementService, ClubManagementService>();
 builder.Services.AddScoped<IEventManagementService, EventManagementService>();
+builder.Services.Configure<CloudinarySettings>(options =>
+{
+    options.CloudName = Environment.GetEnvironmentVariable("CLOUDINARY_CLOUD_NAME")
+                        ?? builder.Configuration["Cloudinary:CloudName"]
+                        ?? string.Empty;
+    options.ApiKey = Environment.GetEnvironmentVariable("CLOUDINARY_API_KEY")
+                     ?? builder.Configuration["Cloudinary:ApiKey"]
+                     ?? string.Empty;
+    options.ApiSecret = Environment.GetEnvironmentVariable("CLOUDINARY_API_SECRET")
+                        ?? builder.Configuration["Cloudinary:ApiSecret"]
+                        ?? string.Empty;
+});
+builder.Services.AddScoped<ICloudinaryMediaService, CloudinaryMediaService>();
+builder.Services.AddScoped<IMediaGalleryService, MediaGalleryService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 builder.Services.AddHttpClient<IStudyRoomTemplateService, StudyRoomTemplateService>();
 builder.Services.AddHttpClient<IAiSupportTicketResponseService, AiSupportTicketResponseService>();

@@ -1,19 +1,10 @@
-import React, { useState } from 'react';
-import { Upload, Search, Grid3X3, Trash2, Tag, CheckCircle, X, ImageIcon } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Upload, Search, Trash2, Tag, CheckCircle, X, ImageIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGallery } from '@/hooks/useGallery';
 import type { GalleryImage } from '@/types/media';
 
-const CATEGORIES = ['All', 'Events', 'Sports', 'General', 'Media Club'];
-
-const GRADIENTS = [
-  'from-blue-400 to-blue-600',
-  'from-yellow-400 to-orange-500',
-  'from-green-400 to-emerald-600',
-  'from-purple-400 to-purple-600',
-  'from-sky-400 to-blue-600',
-  'from-orange-400 to-red-600',
-];
+const CATEGORIES = ['All', 'Events', 'Sports', 'General', 'Media Club', 'Academic', 'AI Generated'];
 
 const GalleryManagement: React.FC = () => {
   const [showUpload, setShowUpload] = useState(false);
@@ -22,7 +13,16 @@ const GalleryManagement: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedImage, setSelectedImage] = useState<GalleryImage | null>(null);
 
-  const { images, pagination, deleteImages } = useGallery({
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadCategory, setUploadCategory] = useState('General');
+  const [uploadTags, setUploadTags] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const { images, pagination, deleteImages, uploadImage, loading, error } = useGallery({
     category: activeCategory,
     search: searchQuery,
   });
@@ -34,15 +34,56 @@ const GalleryManagement: React.FC = () => {
   };
 
   const handleBulkDelete = async () => {
-    if (window.confirm(`Delete ${selectedIds.length} image(s)?`)) {
+    if (!selectedIds.length) return;
+    if (window.confirm(`Delete ${selectedIds.length} image(s)? This also removes them from Cloudinary.`)) {
       await deleteImages(selectedIds);
       setSelectedIds([]);
     }
   };
 
+  const resetUploadForm = () => {
+    setUploadFile(null);
+    setUploadTitle('');
+    setUploadCategory('General');
+    setUploadTags('');
+    setUploadError(null);
+  };
+
+  const handleUpload = async () => {
+    if (!uploadFile) {
+      setUploadError('Please select an image file.');
+      return;
+    }
+    if (!uploadTitle.trim()) {
+      setUploadError('Please enter an image title.');
+      return;
+    }
+
+    setUploading(true);
+    setUploadError(null);
+
+    try {
+      await uploadImage({
+        file: uploadFile,
+        title: uploadTitle.trim(),
+        category: uploadCategory,
+        tags: uploadTags
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+      });
+
+      setShowUpload(false);
+      resetUploadForm();
+    } catch (err: any) {
+      setUploadError(err?.response?.data?.message || err?.message || 'Failed to upload image.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Gallery Management</h1>
@@ -56,7 +97,6 @@ const GalleryManagement: React.FC = () => {
         </button>
       </div>
 
-      {/* Search & Filter */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-600" />
@@ -72,7 +112,10 @@ const GalleryManagement: React.FC = () => {
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
-              onClick={() => { setActiveCategory(cat); pagination.setPage(1); }}
+              onClick={() => {
+                setActiveCategory(cat);
+                pagination.setPage(1);
+              }}
               className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-all ${
                 activeCategory === cat
                   ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md'
@@ -85,7 +128,6 @@ const GalleryManagement: React.FC = () => {
         </div>
       </div>
 
-      {/* Bulk Actions */}
       <AnimatePresence>
         {selectedIds.length > 0 && (
           <motion.div
@@ -114,8 +156,13 @@ const GalleryManagement: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Gallery Grid */}
-      {images.length === 0 ? (
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-14 text-gray-600">Loading images...</div>
+      ) : images.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
             <ImageIcon className="w-8 h-8 text-gray-600" />
@@ -137,35 +184,31 @@ const GalleryManagement: React.FC = () => {
                   isSelected ? 'border-blue-600 ring-2 ring-blue-200' : 'border-gray-200'
                 }`}
               >
-                {/* Image Placeholder */}
-                <div
-                  onClick={() => setSelectedImage(img)}
-                  className={`aspect-[4/3] bg-gradient-to-br ${GRADIENTS[img.id % GRADIENTS.length]} flex items-center justify-center`}
-                >
-                  <Grid3X3 className="w-8 h-8 text-white/40" />
+                <div onClick={() => setSelectedImage(img)} className="aspect-[4/3] bg-gray-100">
+                  <img src={img.imageURL} alt={img.title} className="w-full h-full object-cover" loading="lazy" />
                   <div className="absolute inset-0 bg-gray-900/0 group-hover:bg-gray-900/10 transition-colors" />
                 </div>
 
-                {/* Checkbox */}
                 <button
-                  onClick={(e) => { e.stopPropagation(); toggleSelect(img.id); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleSelect(img.id);
+                  }}
                   className={`absolute top-2.5 left-2.5 w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${
                     isSelected
                       ? 'bg-blue-600 border-blue-600'
-                      : 'border-white/60 bg-gray-900/10 opacity-0 group-hover:opacity-100'
+                      : 'border-white/70 bg-black/20 opacity-0 group-hover:opacity-100'
                   }`}
                 >
                   {isSelected && <CheckCircle className="w-4 h-4 text-white" />}
                 </button>
 
-                {/* Approval Badge */}
                 {!img.isApproved && (
                   <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-yellow-500/90 text-white">
                     Pending
                   </span>
                 )}
 
-                {/* Info */}
                 <div className="p-3">
                   <h3 className="text-sm font-medium text-gray-900 truncate">{img.title}</h3>
                   <div className="flex items-center justify-between mt-1.5">
@@ -179,7 +222,6 @@ const GalleryManagement: React.FC = () => {
         </div>
       )}
 
-      {/* Pagination */}
       {pagination.totalPages > 1 && (
         <div className="flex items-center justify-center gap-2 pt-4">
           <button
@@ -212,7 +254,6 @@ const GalleryManagement: React.FC = () => {
         </div>
       )}
 
-      {/* Upload Modal */}
       <AnimatePresence>
         {showUpload && (
           <motion.div
@@ -231,39 +272,80 @@ const GalleryManagement: React.FC = () => {
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-gray-900">Upload Images</h2>
-                <button onClick={() => setShowUpload(false)} className="text-gray-600 hover:text-gray-900">
+                <button
+                  onClick={() => {
+                    setShowUpload(false);
+                    resetUploadForm();
+                  }}
+                  className="text-gray-600 hover:text-gray-900"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="border-2 border-dashed border-gray-200 rounded-xl p-10 text-center hover:border-blue-400 transition-colors cursor-pointer">
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                className="hidden"
+              />
+
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-gray-200 rounded-xl p-10 text-center hover:border-blue-400 transition-colors cursor-pointer"
+              >
                 <Upload className="w-10 h-10 mx-auto text-gray-600 mb-3" />
-                <p className="text-sm text-gray-600">Drag & drop images here, or click to browse</p>
+                <p className="text-sm text-gray-600">
+                  {uploadFile ? uploadFile.name : 'Click to browse image'}
+                </p>
                 <p className="text-xs text-gray-500 mt-1">PNG, JPG, WEBP up to 10MB</p>
               </div>
+
               <input
                 type="text"
+                value={uploadTitle}
+                onChange={(e) => setUploadTitle(e.target.value)}
                 placeholder="Image title"
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <select className="w-full px-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+
+              <select
+                value={uploadCategory}
+                onChange={(e) => setUploadCategory(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
                 {CATEGORIES.filter((c) => c !== 'All').map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
+
               <input
                 type="text"
+                value={uploadTags}
+                onChange={(e) => setUploadTags(e.target.value)}
                 placeholder="Tags (comma-separated)"
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+
+              {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
+
               <div className="flex gap-3 justify-end">
                 <button
-                  onClick={() => setShowUpload(false)}
+                  onClick={() => {
+                    setShowUpload(false);
+                    resetUploadForm();
+                  }}
                   className="px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
                 >
                   Cancel
                 </button>
-                <button className="px-6 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md">
-                  Upload
+                <button
+                  onClick={handleUpload}
+                  disabled={uploading}
+                  className="px-6 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md disabled:opacity-60"
+                >
+                  {uploading ? 'Uploading...' : 'Upload'}
                 </button>
               </div>
             </motion.div>
@@ -271,7 +353,6 @@ const GalleryManagement: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Image Detail Modal */}
       <AnimatePresence>
         {selectedImage && (
           <motion.div
@@ -288,8 +369,8 @@ const GalleryManagement: React.FC = () => {
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-2xl bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden"
             >
-              <div className={`aspect-video bg-gradient-to-br ${GRADIENTS[selectedImage.id % GRADIENTS.length]} flex items-center justify-center`}>
-                <Grid3X3 className="w-16 h-16 text-white/30" />
+              <div className="aspect-video bg-black">
+                <img src={selectedImage.imageURL} alt={selectedImage.title} className="w-full h-full object-contain" />
               </div>
               <div className="p-6 space-y-4">
                 <div className="flex items-start justify-between">
@@ -323,7 +404,7 @@ const GalleryManagement: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-gray-600">Dimensions</p>
-                    <p className="font-medium text-gray-900">{selectedImage.dimensions.width}×{selectedImage.dimensions.height}</p>
+                    <p className="font-medium text-gray-900">{selectedImage.dimensions.width}x{selectedImage.dimensions.height}</p>
                   </div>
                 </div>
               </div>

@@ -39,6 +39,11 @@ function Dashboard() {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
+  // Auto-redirect Media Club leaders to their dashboard
+  if (isClubLeader('MediaClub')) {
+    return <Navigate to="/media" replace />;
+  }
+
   // Auto-redirect Event Management leaders to their dashboard
   if (isClubLeader('EventManagement')) {
     return <Navigate to="/events-manage" replace />;

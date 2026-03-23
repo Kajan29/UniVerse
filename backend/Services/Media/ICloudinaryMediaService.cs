@@ -1,0 +1,19 @@
+using Microsoft.AspNetCore.Http;
+
+namespace UniVerse.Api.Services.Media;
+
+public interface ICloudinaryMediaService
+{
+    Task<CloudinaryUploadResult> UploadImageAsync(IFormFile file, CancellationToken cancellationToken = default);
+    Task DeleteImageAsync(string publicId, CancellationToken cancellationToken = default);
+}
+
+public sealed class CloudinaryUploadResult
+{
+    public string SecureUrl { get; set; } = string.Empty;
+    public string PublicId { get; set; } = string.Empty;
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public long Bytes { get; set; }
+    public string? Format { get; set; }
+}

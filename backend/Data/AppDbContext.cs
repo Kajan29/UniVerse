@@ -29,6 +29,7 @@ public class AppDbContext : DbContext
     public DbSet<StudySeatBooking> StudySeatBookings { get; set; }
     public DbSet<StudySeatBookingReport> StudySeatBookingReports { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
+    public DbSet<MediaGalleryImage> MediaGalleryImages { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -141,6 +142,33 @@ public class AppDbContext : DbContext
             entity.Property(e => e.EntityType).IsRequired().HasMaxLength(50);
             entity.Property(e => e.PerformedByUserType).HasMaxLength(20);
             entity.Property(e => e.Details).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<MediaGalleryImage>(entity =>
+        {
+            entity.ToTable("mediagalleryimages");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Category);
+            entity.HasIndex(e => e.CreatedAtUtc);
+
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(150);
+            entity.Property(e => e.ImageUrl).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.CloudinaryPublicId).IsRequired().HasMaxLength(255);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.TagsJson).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.UploadedByName).IsRequired().HasMaxLength(150);
+            entity.Property(e => e.Format).HasMaxLength(20);
+            entity.Property(e => e.IsApproved).HasDefaultValue(true);
+
+            entity.HasOne(e => e.UploadedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.UploadedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UploadedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.UploadedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         // ClubMembership configuration

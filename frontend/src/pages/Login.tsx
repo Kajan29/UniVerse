@@ -48,6 +48,12 @@ function Login() {
         navigate('/admin/dashboard');
       } else {
         const memberships = user.clubMemberships || [];
+        const hasMediaLeadership = memberships.some((m) => {
+          const club = (m.clubType || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+          const position = (m.position || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+          const isLeader = m.isLeadership || ['president', 'vicepresident', 'secretary', 'treasurer'].includes(position);
+          return club === 'mediaclub' && isLeader;
+        });
         const hasSportsLeadership = memberships.some((m) => {
           const club = (m.clubType || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
           const position = (m.position || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -55,7 +61,9 @@ function Login() {
           return club === 'sportsclub' && isLeader;
         });
 
-        if (hasSportsLeadership) {
+        if (hasMediaLeadership) {
+          navigate('/media');
+        } else if (hasSportsLeadership) {
           navigate('/sports-manage');
         } else {
           navigate('/dashboard');

@@ -24,6 +24,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
     <PackageReference Include="DotNetEnv" Version="3.0.0" />
     <PackageReference Include="ClosedXML" Version="0.102.1" />
+    <PackageReference Include="CloudinaryDotNet" Version="1.27.5" />
   </ItemGroup>
 
 </Project>

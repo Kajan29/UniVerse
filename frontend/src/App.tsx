@@ -88,11 +88,6 @@ function ClubRoute({ children, clubType, leadershipOnly = false }: { children: R
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  // Force first-login users to change password before accessing any page
-  if (user?.isFirstLogin && window.location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
-  }
-
   // Admins can access all club dashboards
   if (isAdmin()) {
     return <>{children}</>;
