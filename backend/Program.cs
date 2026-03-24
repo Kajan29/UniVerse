@@ -135,6 +135,7 @@ builder.Services.AddScoped<ICloudinaryMediaService, CloudinaryMediaService>();
 builder.Services.AddScoped<IMediaGalleryService, MediaGalleryService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
+builder.Services.AddScoped<UniVerse.Api.Services.HeroBuilder.IHeroLayoutService, UniVerse.Api.Services.HeroBuilder.HeroLayoutService>();
 builder.Services.AddHttpClient<IStudyRoomTemplateService, StudyRoomTemplateService>();
 builder.Services.AddHttpClient<IAiSupportTicketResponseService, AiSupportTicketResponseService>();
 

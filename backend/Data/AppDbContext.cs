@@ -30,6 +30,7 @@ public class AppDbContext : DbContext
     public DbSet<StudySeatBookingReport> StudySeatBookingReports { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<MediaGalleryImage> MediaGalleryImages { get; set; }
+    public DbSet<HeroLayout> HeroLayouts { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -379,6 +380,31 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.AssignedAdmin)
                 .WithMany()
                 .HasForeignKey(e => e.AssignedAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.UpdatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // HeroLayout configuration
+        modelBuilder.Entity<HeroLayout>(entity =>
+        {
+            entity.ToTable("HeroLayouts");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.IsPublished);
+            entity.HasIndex(e => new { e.IsDeleted, e.UpdatedAtUtc });
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.LayoutJson).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.IsPublished).HasDefaultValue(false);
+            entity.Property(e => e.IsDeleted).HasDefaultValue(false);
+            entity.Property(e => e.ThumbnailUrl).HasMaxLength(1000);
+            entity.Property(e => e.Version).HasDefaultValue(1);
+
+            entity.HasOne(e => e.CreatedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(e => e.UpdatedByAdmin)
