@@ -67,30 +67,30 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
   return (
     <aside
       className={cn(
-        'flex flex-col h-screen bg-gradient-to-b from-slate-900 via-gray-900 to-slate-900 border-r border-orange-900/30 shadow-2xl',
+        'flex flex-col h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 border-r border-slate-200 shadow-xl',
         'transition-all duration-300 ease-in-out flex-shrink-0',
-        collapsed ? 'w-20' : 'w-64'
+        collapsed ? 'w-20' : 'w-72'
       )}
     >
-      <div className="border-b border-orange-900/30 bg-gradient-to-r from-orange-600/10 to-red-600/10">
+      <div className="border-b border-slate-200 bg-white">
         <div className={cn('flex items-center gap-3 px-4 py-5', collapsed ? 'justify-center' : 'justify-between')}>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 via-red-500 to-pink-600 flex items-center justify-center shadow-lg">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-red-500 via-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-rose-200/60">
               <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
             </div>
             {!collapsed && (
               <div>
-                <span className="font-black text-lg leading-none text-white uppercase tracking-wide">Sports Council</span>
-                <p className="text-orange-400 text-[10px] leading-tight mt-0.5 font-bold">Role-Based Command</p>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-slate-500 font-semibold">UniVerse</p>
+                <span className="font-black text-lg leading-none text-slate-900 block">Management System</span>
               </div>
             )}
           </div>
           {!collapsed && onToggle && (
             <button
               onClick={onToggle}
-              className="w-7 h-7 rounded-lg flex items-center justify-center bg-orange-600/20 text-orange-400 hover:text-white hover:bg-orange-600 transition-all duration-200"
+              className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-100 text-slate-500 hover:text-slate-800 hover:bg-slate-200 transition-all duration-200"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
@@ -103,7 +103,7 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
       {collapsed && onToggle && (
         <button
           onClick={onToggle}
-          className="mx-auto mt-4 w-10 h-10 rounded-xl flex items-center justify-center text-orange-400 hover:text-white hover:bg-orange-600 transition-all duration-200 bg-orange-600/20"
+          className="mx-auto mt-4 w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-200 transition-all duration-200 bg-white border border-slate-200"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
@@ -112,7 +112,7 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
       )}
 
       <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto overflow-x-hidden custom-scrollbar">
-        {!collapsed && <p className="text-orange-500/60 text-[10px] font-black uppercase tracking-widest px-3 mb-4">Navigation</p>}
+        {!collapsed && <p className="text-slate-500 text-[11px] font-semibold uppercase tracking-[0.2em] px-3 mb-4">Main Menu</p>}
 
         {visibleItems.map((item) => {
           const active = isActive(item.path);
@@ -121,20 +121,27 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
               key={item.id}
               onClick={() => navigate(item.path)}
               className={cn(
-                'w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold',
-                'transition-all duration-200 group relative',
+                'w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold',
+                'transition-all duration-200 group relative overflow-hidden',
                 active
-                  ? 'bg-gradient-to-r from-orange-600 to-red-600 text-white shadow-lg shadow-orange-600/50'
-                  : 'text-gray-400 hover:text-white hover:bg-orange-600/10'
+                  ? 'bg-red-500 text-white shadow-lg shadow-red-300/60'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
               )}
             >
-              {active && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-orange-400 rounded-r-full shadow-lg shadow-orange-400/50" />}
-              <div className={cn('flex-shrink-0 transition-transform duration-200', active ? 'scale-110' : 'group-hover:scale-110')}>
+              {active && <span className="absolute left-3 top-1/2 -translate-y-1/2 w-1 h-9 bg-white/80 rounded-full" />}
+              <div
+                className={cn(
+                  'flex-shrink-0 transition-all duration-200 p-2 rounded-xl',
+                  active
+                    ? 'bg-white/15 text-white'
+                    : 'bg-slate-100 text-slate-700 group-hover:bg-slate-200 group-hover:text-slate-900'
+                )}
+              >
                 {item.icon}
               </div>
-              {!collapsed && <span className="flex-1 text-left truncate uppercase tracking-wide">{item.label}</span>}
+              {!collapsed && <span className="flex-1 text-left truncate tracking-wide text-[13px]">{item.label}</span>}
               {collapsed && (
-                <div className="absolute left-full ml-3 px-3 py-2 bg-gradient-to-r from-orange-600 to-red-600 text-white text-xs font-bold rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl">
+                <div className="absolute left-full ml-3 px-3 py-2 bg-white text-slate-800 text-xs font-semibold rounded-lg border border-slate-200 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl">
                   {item.label}
                 </div>
               )}
@@ -145,25 +152,25 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
 
       {!collapsed && (
         <div className="px-3 pb-3">
-          <div className="bg-gradient-to-br from-orange-600/20 to-red-600/20 rounded-xl p-4 border border-orange-600/30">
+          <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-              <span className="text-xs font-black text-orange-400 uppercase tracking-wide">Active Role</span>
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              <span className="text-xs font-black text-slate-700 uppercase tracking-wide">Active Role</span>
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-400 font-semibold">Role</span>
-                <span className="text-xs text-white font-bold">{role}</span>
+                <span className="text-xs text-slate-500 font-semibold">Role</span>
+                <span className="text-xs text-slate-900 font-bold">{role}</span>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      <div className="px-3 pb-4 border-t border-orange-900/30 pt-3 bg-gradient-to-r from-orange-600/5 to-red-600/5">
+      <div className="px-3 pb-4 border-t border-slate-200 pt-3 bg-white">
         <button
           onClick={() => navigate('/')}
-          className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold text-gray-400 hover:bg-red-600/20 hover:text-red-400 transition-all duration-200 group"
+          className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all duration-200 group"
         >
           <svg className="w-5 h-5 flex-shrink-0 group-hover:-translate-x-1 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />

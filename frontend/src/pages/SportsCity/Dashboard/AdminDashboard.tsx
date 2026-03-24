@@ -4,7 +4,6 @@ import { Team, Player } from "../../../types";
 import api from "../../../services/api";
 import TeamList from "../Teams/TeamList";
 import PlayerList from "../Players/PlayerList";
-import BookingForm from "../Booking/BookingForm";
 import PastYearHistory from "../History/PastYearHistory";
 import { SportsCityLayout } from "../../../components/SportsCity/SportsCityLayout";
 
@@ -49,7 +48,6 @@ const AdminDashboard: React.FC = () => {
             Facilities Booking
           </button>
         </div>
-        <BookingForm onBookingSuccess={fetchAll} />
         <TeamList teams={teams} refresh={fetchAll} />
         <PlayerList players={players} refresh={fetchAll} />
         <PastYearHistory />
