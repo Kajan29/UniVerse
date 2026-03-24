@@ -1,4 +1,4 @@
-import { PartyPopper, CalendarDays, LayoutDashboard, Users, Clock } from "lucide-react";
+import { PartyPopper, CalendarDays, LayoutDashboard, Users, Clock, Image, Star, UserCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { EventDashboardStats, EventFunctionListItem } from "../../../types/eventManagement";
@@ -8,9 +8,10 @@ interface StatCardProps {
   value: number;
   icon: typeof PartyPopper;
   color?: string;
+  gradient?: string;
 }
 
-const StatCard = ({ title, value, icon: Icon, color = "text-violet-600" }: StatCardProps) => (
+const StatCard = ({ title, value, icon: Icon, gradient = "from-violet-500 to-purple-600" }: StatCardProps) => (
   <Card className="hover:shadow-lg transition-shadow duration-200">
     <CardContent className="p-6">
       <div className="flex items-start justify-between">
@@ -18,7 +19,7 @@ const StatCard = ({ title, value, icon: Icon, color = "text-violet-600" }: StatC
           <p className="text-sm text-muted-foreground font-medium">{title}</p>
           <h3 className="text-3xl font-bold text-foreground mt-2">{value}</h3>
         </div>
-        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-lg`}>
+        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-lg`}>
           <Icon className="text-white" size={24} />
         </div>
       </div>
@@ -43,34 +44,89 @@ export const DashboardOverview = ({ stats, functions, loading }: DashboardOvervi
     );
   }
 
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const formatTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'Open': return 'bg-green-100 text-green-700 border-green-200';
+      case 'Planning': return 'bg-blue-100 text-blue-700 border-blue-200';
+      case 'Closed': return 'bg-gray-100 text-gray-700 border-gray-200';
+      case 'Completed': return 'bg-violet-100 text-violet-700 border-violet-200';
+      case 'Cancelled': return 'bg-red-100 text-red-700 border-red-200';
+      default: return 'bg-gray-100 text-gray-700 border-gray-200';
+    }
+  };
+
+  const getCategoryColor = (category: string) => {
+    switch (category) {
+      case 'Academic': return 'bg-blue-500';
+      case 'Cultural': return 'bg-pink-500';
+      case 'Sports': return 'bg-green-500';
+      case 'Club': return 'bg-violet-500';
+      case 'Workshops': return 'bg-amber-500';
+      case 'Social': return 'bg-teal-500';
+      case 'Career': return 'bg-indigo-500';
+      default: return 'bg-gray-500';
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <StatCard 
-          title="Total Functions" 
-          value={stats?.totalFunctions ?? 0} 
-          icon={PartyPopper} 
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <StatCard
+          title="Total Events"
+          value={stats?.totalFunctions ?? 0}
+          icon={PartyPopper}
+          gradient="from-violet-500 to-purple-600"
         />
-        <StatCard 
-          title="Upcoming Events" 
-          value={stats?.upcomingFunctions ?? 0} 
-          icon={CalendarDays} 
+        <StatCard
+          title="Upcoming Events"
+          value={stats?.upcomingFunctions ?? 0}
+          icon={CalendarDays}
+          gradient="from-blue-500 to-cyan-600"
         />
-        <StatCard 
-          title="Total Activities" 
-          value={stats?.totalActivities ?? 0} 
-          icon={LayoutDashboard} 
+        <StatCard
+          title="Total Registrations"
+          value={stats?.totalRegistrations ?? 0}
+          icon={UserCheck}
+          gradient="from-green-500 to-emerald-600"
         />
-        <StatCard 
-          title="Volunteer Roles" 
-          value={stats?.openVolunteerRoles ?? 0} 
-          icon={Users} 
+        <StatCard
+          title="Pending Requests"
+          value={stats?.pendingMemberRequests ?? 0}
+          icon={Clock}
+          gradient="from-amber-500 to-orange-600"
         />
-        <StatCard 
-          title="Pending Requests" 
-          value={stats?.pendingMemberRequests ?? 0} 
-          icon={Clock} 
+      </div>
+
+      {/* Secondary Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          title="Activities"
+          value={stats?.totalActivities ?? 0}
+          icon={LayoutDashboard}
+          gradient="from-indigo-500 to-blue-600"
+        />
+        <StatCard
+          title="Volunteer Roles"
+          value={stats?.openVolunteerRoles ?? 0}
+          icon={Users}
+          gradient="from-teal-500 to-cyan-600"
+        />
+        <StatCard
+          title="Featured Events"
+          value={stats?.featuredEvents ?? 0}
+          icon={Star}
+          gradient="from-yellow-500 to-amber-600"
         />
       </div>
 
@@ -79,10 +135,10 @@ export const DashboardOverview = ({ stats, functions, loading }: DashboardOvervi
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <PartyPopper className="text-violet-600" size={20} />
-            Current Functions
+            All Events
           </CardTitle>
           <CardDescription>
-            University programs like Christmas with sub-events and volunteer opportunities
+            Manage your university events with activities and registrations
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -91,56 +147,86 @@ export const DashboardOverview = ({ stats, functions, loading }: DashboardOvervi
               <div className="w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-4">
                 <PartyPopper className="text-muted-foreground" size={28} />
               </div>
-              <p className="text-sm text-muted-foreground">No functions created yet.</p>
+              <p className="text-sm text-muted-foreground">No events created yet.</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Create your first function to start managing events!
+                Create your first event to start managing registrations!
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               {functions.map((item) => (
-                <div 
-                  key={item.id} 
-                  className="border border-border rounded-xl p-5 bg-card hover:shadow-md transition-shadow duration-200"
+                <div
+                  key={item.id}
+                  className="border border-border rounded-xl overflow-hidden bg-card hover:shadow-md transition-shadow duration-200"
                 >
-                  <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center flex-shrink-0">
-                          <PartyPopper className="text-white" size={18} />
+                  <div className="flex flex-col md:flex-row">
+                    {/* Image */}
+                    <div className="md:w-48 h-32 md:h-auto bg-muted relative flex-shrink-0">
+                      {item.thumbnailUrl || item.imageUrl ? (
+                        <img
+                          src={item.thumbnailUrl || item.imageUrl}
+                          alt={item.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-violet-100 to-purple-100">
+                          <Image className="text-violet-400" size={32} />
                         </div>
+                      )}
+                      {item.isFeatured && (
+                        <div className="absolute top-2 left-2 bg-yellow-500 text-white text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <Star size={10} /> Featured
+                        </div>
+                      )}
+                      <div className={`absolute top-2 right-2 w-3 h-3 rounded-full ${getCategoryColor(item.category)}`} title={item.category} />
+                    </div>
+
+                    {/* Content */}
+                    <div className="flex-1 p-5">
+                      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                         <div className="flex-1">
-                          <h4 className="font-semibold text-foreground text-lg">
-                            {item.name}
-                          </h4>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            {item.description || 'No description provided'}
-                          </p>
-                          <div className="flex flex-wrap gap-3 mt-3 text-sm text-muted-foreground">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="font-semibold text-foreground text-lg">{item.name}</h4>
+                            <Badge className={getStatusColor(item.status)}>{item.status}</Badge>
+                            <Badge variant="outline" className="text-xs">{item.category}</Badge>
+                          </div>
+
+                          {item.description && (
+                            <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{item.description}</p>
+                          )}
+
+                          <div className="flex flex-wrap gap-4 mt-3 text-sm text-muted-foreground">
                             <div className="flex items-center gap-1.5">
                               <CalendarDays size={14} />
-                              <span>{new Date(item.eventDate).toLocaleDateString()}</span>
+                              <span>{formatDate(item.eventDate)}</span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <Clock size={14} />
-                              <span>{new Date(item.eventDate).toLocaleTimeString()}</span>
+                              <span>{formatTime(item.eventDate)}</span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span>📍 {item.venue}</span>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-row md:flex-col gap-2 items-start md:items-end">
-                      <Badge 
-                        variant={item.status === 'Upcoming' ? 'default' : 'secondary'}
-                        className="bg-violet-100 text-violet-700 border border-violet-200"
-                      >
-                        {item.status}
-                      </Badge>
-                      <div className="text-xs text-muted-foreground whitespace-nowrap">
-                        {item.activitiesCount} {item.activitiesCount === 1 ? 'activity' : 'activities'}
+
+                        <div className="flex flex-row md:flex-col gap-2 items-start md:items-end text-sm">
+                          <div className="flex items-center gap-1 text-muted-foreground">
+                            <LayoutDashboard size={14} />
+                            <span>{item.activitiesCount} activities</span>
+                          </div>
+                          {item.registrationRequired && (
+                            <div className="flex items-center gap-1 text-muted-foreground">
+                              <Users size={14} />
+                              <span>
+                                {item.currentAttendees}/{item.maxAttendees === 0 ? '∞' : item.maxAttendees}
+                              </span>
+                            </div>
+                          )}
+                          {!item.isPublic && (
+                            <Badge variant="outline" className="text-xs">Private</Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -160,18 +246,22 @@ export const DashboardOverview = ({ stats, functions, loading }: DashboardOvervi
             </div>
             <h3 className="font-semibold text-foreground">Quick Overview</h3>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
             <div>
-              <p className="text-muted-foreground">Functions</p>
+              <p className="text-muted-foreground">Events</p>
               <p className="font-bold text-lg text-foreground">{stats?.totalFunctions ?? 0}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Upcoming</p>
+              <p className="font-bold text-lg text-foreground">{stats?.upcomingFunctions ?? 0}</p>
             </div>
             <div>
               <p className="text-muted-foreground">Activities</p>
               <p className="font-bold text-lg text-foreground">{stats?.totalActivities ?? 0}</p>
             </div>
             <div>
-              <p className="text-muted-foreground">Volunteers</p>
-              <p className="font-bold text-lg text-foreground">{stats?.openVolunteerRoles ?? 0}</p>
+              <p className="text-muted-foreground">Registrations</p>
+              <p className="font-bold text-lg text-foreground">{stats?.totalRegistrations ?? 0}</p>
             </div>
             <div>
               <p className="text-muted-foreground">Pending</p>

@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Home,
   CalendarDays,
+  HandHeart,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
@@ -21,8 +23,9 @@ interface SidebarProps {
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "members", label: "Member Management", icon: Users },
-  { id: "events", label: "Event Management", icon: CalendarDays },
+  { id: "events", label: "Events", icon: CalendarDays },
+  { id: "volunteers", label: "Volunteers", icon: HandHeart },
+  { id: "members", label: "Members", icon: Users },
 ];
 
 export const EventManagementSidebar = ({ activeItem, onItemClick, collapsed, onToggle }: SidebarProps) => {
@@ -35,7 +38,7 @@ export const EventManagementSidebar = ({ activeItem, onItemClick, collapsed, onT
   };
 
   const goToMainDashboard = () => {
-    navigate("/dashboard");
+    navigate("/");
   };
 
   return (

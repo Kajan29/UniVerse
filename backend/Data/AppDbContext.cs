@@ -25,6 +25,8 @@ public class AppDbContext : DbContext
     public DbSet<EventActivity> EventActivities { get; set; }
     public DbSet<EventVolunteerOpportunity> EventVolunteerOpportunities { get; set; }
     public DbSet<EventMemberRequest> EventMemberRequests { get; set; }
+    public DbSet<EventRegistration> EventRegistrations { get; set; }
+    public DbSet<ActivityParticipant> ActivityParticipants { get; set; }
     public DbSet<StudyRoomLayout> StudyRoomLayouts { get; set; }
     public DbSet<StudySeatBooking> StudySeatBookings { get; set; }
     public DbSet<StudySeatBookingReport> StudySeatBookingReports { get; set; }
@@ -211,15 +213,46 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("eventfunctions");
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Category);
+            entity.HasIndex(e => e.EventDate);
+            entity.HasIndex(e => e.Status);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
-            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.Venue).IsRequired().HasMaxLength(150);
-            entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30).HasDefaultValue(EventFunctionStatus.Planning);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(30).HasDefaultValue(EventCategory.Other);
+            entity.Property(e => e.ImageUrl).HasMaxLength(500);
+            entity.Property(e => e.CloudinaryPublicId).HasMaxLength(255);
+            entity.Property(e => e.ThumbnailUrl).HasMaxLength(500);
+            entity.Property(e => e.MaxAttendees).HasDefaultValue(0);
+            entity.Property(e => e.RegistrationRequired).HasDefaultValue(false);
+            entity.Property(e => e.IsFeatured).HasDefaultValue(false);
+            entity.Property(e => e.IsPublic).HasDefaultValue(true);
 
             entity.HasOne(e => e.CreatedByUser)
                 .WithMany()
                 .HasForeignKey(e => e.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasMany(e => e.Registrations)
+                .WithOne(r => r.EventFunction)
+                .HasForeignKey(r => r.EventFunctionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EventRegistration>(entity =>
+        {
+            entity.ToTable("eventregistrations");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.EventFunctionId, e.UserId }).IsUnique();
+            entity.HasIndex(e => e.RegisteredAt);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30).HasDefaultValue("Registered");
+            entity.Property(e => e.Notes).HasMaxLength(500);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<EventActivity>(entity =>
@@ -230,10 +263,31 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Category).IsRequired().HasMaxLength(80);
             entity.Property(e => e.Description).HasMaxLength(400);
             entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.ActivityType).IsRequired().HasMaxLength(20).HasDefaultValue("Group");
+            entity.Property(e => e.MaxParticipants).HasDefaultValue(0);
 
             entity.HasOne(e => e.EventFunction)
                 .WithMany(f => f.Activities)
                 .HasForeignKey(e => e.EventFunctionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ActivityParticipant>(entity =>
+        {
+            entity.ToTable("activityparticipants");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.HasIndex(e => new { e.EventActivityId, e.UserId }).IsUnique();
+
+            entity.HasOne(e => e.EventActivity)
+                .WithMany(a => a.Participants)
+                .HasForeignKey(e => e.EventActivityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

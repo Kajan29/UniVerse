@@ -6,6 +6,7 @@ import {
   CalendarDays,
   BookOpen,
   BarChart3,
+  Database,
   Settings,
   LogOut,
   ChevronLeft,
@@ -35,6 +36,7 @@ const navItems = [
   { id: "tickets", label: "Support Tickets", icon: LifeBuoy },
   { id: "bookings", label: "Study Area Bookings", icon: BookOpen },
   { id: "study-area", label: "Study Area Creator", icon: BookOpen },
+  { id: "database-settings", label: "Database Settings", icon: Database },
   { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
   { id: "profile", label: "My Profile", icon: Settings },
 ];

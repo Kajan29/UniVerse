@@ -9,6 +9,30 @@ public class EventDashboardStatsDto
     public int TotalActivities { get; set; }
     public int OpenVolunteerRoles { get; set; }
     public int PendingMemberRequests { get; set; }
+    public int TotalRegistrations { get; set; }
+    public int FeaturedEvents { get; set; }
+}
+
+// Public event for landing page (used by visitors)
+public class PublicEventDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public DateTime EventDate { get; set; }
+    public DateTime? EndDate { get; set; }
+    public string Venue { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public string? ThumbnailUrl { get; set; }
+    public int MaxAttendees { get; set; }
+    public int CurrentAttendees { get; set; }
+    public int AvailableSeats => MaxAttendees > 0 ? MaxAttendees - CurrentAttendees : -1; // -1 = unlimited
+    public bool RegistrationRequired { get; set; }
+    public bool RegistrationOpen { get; set; }
+    public DateTime? RegistrationDeadline { get; set; }
+    public bool IsFeatured { get; set; }
 }
 
 public class EventFunctionListItemDto
@@ -17,21 +41,48 @@ public class EventFunctionListItemDto
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public DateTime EventDate { get; set; }
+    public DateTime? EndDate { get; set; }
     public string Venue { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public string? ThumbnailUrl { get; set; }
+    public int MaxAttendees { get; set; }
+    public int CurrentAttendees { get; set; }
+    public bool RegistrationRequired { get; set; }
+    public DateTime? RegistrationDeadline { get; set; }
+    public bool IsFeatured { get; set; }
+    public bool IsPublic { get; set; }
     public int ActivitiesCount { get; set; }
 }
 
 public class EventActivityDto
 {
     public int Id { get; set; }
+    public int EventFunctionId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public DateTime StartTime { get; set; }
     public DateTime EndTime { get; set; }
     public string Status { get; set; } = string.Empty;
+    public string ActivityType { get; set; } = "Group";
+    public int MaxParticipants { get; set; }
+    public int CurrentParticipants { get; set; }
     public List<EventVolunteerOpportunityDto> VolunteerOpportunities { get; set; } = new();
+    public List<ActivityParticipantDto> Participants { get; set; } = new();
+}
+
+public class ActivityParticipantDto
+{
+    public int Id { get; set; }
+    public int ActivityId { get; set; }
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string UserEmail { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
+    public DateTime JoinedAt { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
 
 public class EventVolunteerOpportunityDto
@@ -50,9 +101,35 @@ public class EventFunctionDetailDto
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public DateTime EventDate { get; set; }
+    public DateTime? EndDate { get; set; }
     public string Venue { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public string? ThumbnailUrl { get; set; }
+    public string? CloudinaryPublicId { get; set; }
+    public int MaxAttendees { get; set; }
+    public int CurrentAttendees { get; set; }
+    public bool RegistrationRequired { get; set; }
+    public DateTime? RegistrationDeadline { get; set; }
+    public bool IsFeatured { get; set; }
+    public bool IsPublic { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
     public List<EventActivityDto> Activities { get; set; } = new();
+    public List<EventRegistrationDto> Registrations { get; set; } = new();
+}
+
+public class EventRegistrationDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string UserEmail { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
+    public DateTime RegisteredAt { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime? AttendedAt { get; set; }
 }
 
 public class CreateEventFunctionDto
@@ -61,17 +138,66 @@ public class CreateEventFunctionDto
     [MaxLength(150)]
     public string Name { get; set; } = string.Empty;
 
-    [MaxLength(500)]
+    [MaxLength(1000)]
     public string Description { get; set; } = string.Empty;
 
     [Required]
     public DateTime EventDate { get; set; }
 
+    public DateTime? EndDate { get; set; }
+
     [Required]
     [MaxLength(150)]
     public string Venue { get; set; } = string.Empty;
 
+    [MaxLength(30)]
+    public string Category { get; set; } = "Other";
+
+    [Range(0, 10000)]
+    public int MaxAttendees { get; set; } = 0;
+
+    public bool RegistrationRequired { get; set; } = false;
+
+    public DateTime? RegistrationDeadline { get; set; }
+
+    public bool IsFeatured { get; set; } = false;
+
+    public bool IsPublic { get; set; } = true;
+
     public List<CreateEventActivityDto> Activities { get; set; } = new();
+}
+
+public class UpdateEventFunctionDto
+{
+    [MaxLength(150)]
+    public string? Name { get; set; }
+
+    [MaxLength(1000)]
+    public string? Description { get; set; }
+
+    public DateTime? EventDate { get; set; }
+
+    public DateTime? EndDate { get; set; }
+
+    [MaxLength(150)]
+    public string? Venue { get; set; }
+
+    [MaxLength(30)]
+    public string? Category { get; set; }
+
+    [MaxLength(30)]
+    public string? Status { get; set; }
+
+    [Range(0, 10000)]
+    public int? MaxAttendees { get; set; }
+
+    public bool? RegistrationRequired { get; set; }
+
+    public DateTime? RegistrationDeadline { get; set; }
+
+    public bool? IsFeatured { get; set; }
+
+    public bool? IsPublic { get; set; }
 }
 
 public class CreateEventActivityDto
@@ -93,7 +219,44 @@ public class CreateEventActivityDto
     [Required]
     public DateTime EndTime { get; set; }
 
+    [MaxLength(20)]
+    public string ActivityType { get; set; } = "Group";
+
+    [Range(0, 1000)]
+    public int MaxParticipants { get; set; } = 0;
+
     public List<CreateVolunteerOpportunityDto> VolunteerOpportunities { get; set; } = new();
+}
+
+public class UpdateEventActivityDto
+{
+    [MaxLength(120)]
+    public string? Name { get; set; }
+
+    [MaxLength(80)]
+    public string? Category { get; set; }
+
+    [MaxLength(400)]
+    public string? Description { get; set; }
+
+    public DateTime? StartTime { get; set; }
+
+    public DateTime? EndTime { get; set; }
+
+    [MaxLength(20)]
+    public string? ActivityType { get; set; }
+
+    [Range(0, 1000)]
+    public int? MaxParticipants { get; set; }
+
+    [MaxLength(30)]
+    public string? Status { get; set; }
+}
+
+public class JoinActivityDto
+{
+    [MaxLength(500)]
+    public string? Notes { get; set; }
 }
 
 public class CreateVolunteerOpportunityDto
@@ -185,4 +348,74 @@ public class EventMemberSummaryDto
     public bool VicePresidentAvailable { get; set; }
     public bool SecretaryAvailable { get; set; }
     public bool TreasurerAvailable { get; set; }
+}
+
+// Registration DTOs
+public class RegisterForEventDto
+{
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
+public class EventRegistrationResponseDto
+{
+    public int RegistrationId { get; set; }
+    public int EventId { get; set; }
+    public string EventName { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime RegisteredAt { get; set; }
+}
+
+public class MarkAttendanceDto
+{
+    [Required]
+    public int RegistrationId { get; set; }
+
+    public bool Attended { get; set; } = true;
+}
+
+// Categories response
+public class EventCategoriesDto
+{
+    public List<string> Categories { get; set; } = new();
+}
+
+// Volunteer DTOs
+public class VolunteerOpportunityListDto
+{
+    public int Id { get; set; }
+    public int EventId { get; set; }
+    public string EventName { get; set; } = string.Empty;
+    public int ActivityId { get; set; }
+    public string ActivityName { get; set; } = string.Empty;
+    public string RoleName { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public int NeededCount { get; set; }
+    public int ConfirmedCount { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public List<VolunteerApplicationDto> Applications { get; set; } = new();
+}
+
+public class VolunteerApplicationDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string UserEmail { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
+    public string? Notes { get; set; }
+    public DateTime AppliedAt { get; set; }
+    public string Status { get; set; } = string.Empty;
+}
+
+public class ApplyForVolunteerDto
+{
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
+public class ReviewVolunteerApplicationDto
+{
+    [Required]
+    public bool Approve { get; set; }
 }

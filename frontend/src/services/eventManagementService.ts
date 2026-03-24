@@ -9,16 +9,26 @@ import type {
   EventMemberSummary,
   CreateEventFunctionPayload,
   CreateEventMemberRequestPayload,
+  UpdateEventFunctionPayload,
+  PublicEvent,
+  EventRegistration,
+  EventRegistrationResponse,
+  EventActivity,
+  CreateEventActivityPayload,
+  UpdateEventActivityPayload,
+  ActivityParticipant,
 } from '../types/eventManagement';
 
 const BASE_URL = '/event-management';
 
 export const eventManagementService = {
+  // Dashboard (Admin/Club)
   getDashboardStats: async (): Promise<EventDashboardStats> => {
     const response = await api.get(`${BASE_URL}/dashboard`);
     return response.data;
   },
 
+  // Event Functions (Admin/Club)
   getFunctions: async (): Promise<EventFunctionListItem[]> => {
     const response = await api.get(`${BASE_URL}/functions`);
     return response.data;
@@ -34,6 +44,87 @@ export const eventManagementService = {
     return response.data;
   },
 
+  updateFunction: async (functionId: number, payload: UpdateEventFunctionPayload): Promise<EventFunctionDetail> => {
+    const response = await api.put(`${BASE_URL}/functions/${functionId}`, payload);
+    return response.data;
+  },
+
+  deleteFunction: async (functionId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/functions/${functionId}`);
+    return response.data;
+  },
+
+  uploadEventImage: async (functionId: number, file: File): Promise<EventFunctionDetail> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await api.post(`${BASE_URL}/functions/${functionId}/image`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    return response.data;
+  },
+
+  deleteEventImage: async (functionId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/functions/${functionId}/image`);
+    return response.data;
+  },
+
+  // Event Registrations (Admin/Club)
+  getEventRegistrations: async (functionId: number): Promise<EventRegistration[]> => {
+    const response = await api.get(`${BASE_URL}/functions/${functionId}/registrations`);
+    return response.data;
+  },
+
+  markAttendance: async (registrationId: number, attended: boolean): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/registrations/${registrationId}/attendance`, { attended });
+    return response.data;
+  },
+
+  // Public Events (No Auth Required)
+  getPublicEvents: async (category?: string, search?: string): Promise<PublicEvent[]> => {
+    const params = new URLSearchParams();
+    if (category && category !== 'All') params.append('category', category);
+    if (search) params.append('search', search);
+    const response = await api.get(`${BASE_URL}/public/events?${params.toString()}`);
+    return response.data;
+  },
+
+  getPublicEventById: async (eventId: number): Promise<PublicEvent> => {
+    const response = await api.get(`${BASE_URL}/public/events/${eventId}`);
+    return response.data;
+  },
+
+  getFeaturedEvents: async (): Promise<PublicEvent[]> => {
+    const response = await api.get(`${BASE_URL}/public/featured`);
+    return response.data;
+  },
+
+  getPastEvents: async (count: number = 10): Promise<PublicEvent[]> => {
+    const response = await api.get(`${BASE_URL}/public/past?count=${count}`);
+    return response.data;
+  },
+
+  getCategories: async (): Promise<string[]> => {
+    const response = await api.get(`${BASE_URL}/public/categories`);
+    return response.data.categories;
+  },
+
+  // User Registration (Auth Required)
+  registerForEvent: async (eventId: number, notes?: string): Promise<EventRegistrationResponse> => {
+    const response = await api.post(`${BASE_URL}/events/${eventId}/register`, { notes });
+    return response.data;
+  },
+
+  cancelRegistration: async (eventId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/events/${eventId}/register`);
+    return response.data;
+  },
+
+  checkRegistrationStatus: async (eventId: number): Promise<boolean> => {
+    const response = await api.get(`${BASE_URL}/events/${eventId}/registration-status`);
+    return response.data.isRegistered;
+  },
+
+  // Members Management
   getMembers: async (): Promise<EventClubMember[]> => {
     const response = await api.get(`${BASE_URL}/members`);
     return response.data;
@@ -71,6 +162,69 @@ export const eventManagementService = {
 
   removeMember: async (membershipId: number): Promise<{ message: string }> => {
     const response = await api.delete(`${BASE_URL}/members/${membershipId}`);
+    return response.data;
+  },
+
+  // Activity Management
+  getActivities: async (functionId: number): Promise<EventActivity[]> => {
+    const response = await api.get(`${BASE_URL}/functions/${functionId}/activities`);
+    return response.data;
+  },
+
+  getActivityById: async (activityId: number): Promise<EventActivity> => {
+    const response = await api.get(`${BASE_URL}/activities/${activityId}`);
+    return response.data;
+  },
+
+  createActivity: async (functionId: number, payload: CreateEventActivityPayload): Promise<EventActivity> => {
+    const response = await api.post(`${BASE_URL}/functions/${functionId}/activities`, payload);
+    return response.data;
+  },
+
+  updateActivity: async (activityId: number, payload: UpdateEventActivityPayload): Promise<EventActivity> => {
+    const response = await api.put(`${BASE_URL}/activities/${activityId}`, payload);
+    return response.data;
+  },
+
+  deleteActivity: async (activityId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/activities/${activityId}`);
+    return response.data;
+  },
+
+  // Activity Participation (for students)
+  joinActivity: async (activityId: number, notes?: string): Promise<ActivityParticipant> => {
+    const response = await api.post(`${BASE_URL}/activities/${activityId}/join`, { notes });
+    return response.data;
+  },
+
+  leaveActivity: async (activityId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/activities/${activityId}/leave`);
+    return response.data;
+  },
+
+  getActivityParticipants: async (activityId: number): Promise<ActivityParticipant[]> => {
+    const response = await api.get(`${BASE_URL}/activities/${activityId}/participants`);
+    return response.data;
+  },
+
+  checkActivityParticipation: async (activityId: number): Promise<boolean> => {
+    const response = await api.get(`${BASE_URL}/activities/${activityId}/participation-status`);
+    return response.data.isParticipant;
+  },
+
+  // Volunteer Management
+  getAllVolunteers: async (): Promise<any[]> => {
+    const response = await api.get(`${BASE_URL}/volunteers`);
+    return response.data;
+  },
+
+  applyForVolunteer: async (opportunityId: number, notes?: string): Promise<any> => {
+    const response = await api.post(`${BASE_URL}/volunteer-opportunities/${opportunityId}/apply`, { notes });
+    return response.data;
+  },
+
+  reviewVolunteerApplication: async (applicationId: number, approve: boolean): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/volunteer-applications/${applicationId}/review`, { approve });
     return response.data;
   },
 };

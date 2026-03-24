@@ -14,5 +14,6 @@ export {
   AdminProfilePage,
   SupportTicketsPage,
   ClubManagementPage,
-  StudyAreaCreatorPage 
+  StudyAreaCreatorPage,
+  DatabaseSettingsPage,
 } from './pages';

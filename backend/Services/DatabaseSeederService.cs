@@ -301,6 +301,16 @@ public class DatabaseSeederService : IDatabaseSeederService
             _logger.LogWarning(ex, "[Seeder] Media gallery seeding failed");
         }
 
+        // Seed event management sample data
+        try
+        {
+            await SeedEventFunctionsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Event function seeding failed");
+        }
+
         _logger.LogInformation("========================================");
         _logger.LogInformation("  Database Seeding Complete!");
         _logger.LogInformation("========================================");
@@ -530,5 +540,179 @@ public class DatabaseSeederService : IDatabaseSeederService
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("[Seeder] ✅ Created {Count} media gallery images", galleryImages.Count);
+    }
+
+    private async Task SeedEventFunctionsAsync()
+    {
+        var hasSeededEvents = await _context.EventFunctions
+            .AnyAsync(e => e.CloudinaryPublicId != null && e.CloudinaryPublicId.StartsWith("seed_event_"));
+
+        if (hasSeededEvents)
+        {
+            _logger.LogInformation("[Seeder] Event function sample data already exists, skipping...");
+            return;
+        }
+
+        var seedUser = await _context.Users
+            .FirstOrDefaultAsync(u => u.Email == "event.seeder@universe.edu");
+
+        if (seedUser == null)
+        {
+            seedUser = await _context.Users.FirstOrDefaultAsync();
+        }
+
+        if (seedUser == null)
+        {
+            seedUser = new User
+            {
+                Email = "event.seeder@universe.edu",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Seeder@123"),
+                FirstName = "Event",
+                LastName = "Seeder",
+                Username = "event_seeder",
+                Role = UserRoles.NormalStudent,
+                IsActive = true,
+                IsFirstLogin = false,
+                MustChangePassword = false,
+                EmailVerified = true,
+                ApprovalStatus = "approved",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Users.Add(seedUser);
+            await _context.SaveChangesAsync();
+            _logger.LogInformation("[Seeder] ✅ Created event seeder user: {Email}", seedUser.Email);
+        }
+
+        var now = DateTime.UtcNow;
+
+        var sampleEvents = new List<EventFunction>
+        {
+            new()
+            {
+                Name = "Innovation Sprint 2026",
+                Description = "A 24-hour innovation challenge where students solve real campus problems with mentor guidance.",
+                EventDate = now.AddDays(12),
+                EndDate = now.AddDays(12).AddHours(8),
+                Venue = "Innovation Hub - Hall A",
+                Status = EventFunctionStatus.Open,
+                Category = EventCategory.Career,
+                ImageUrl = "https://images.unsplash.com/photo-1552664730-d307ca884978?w=1200",
+                ThumbnailUrl = "https://images.unsplash.com/photo-1552664730-d307ca884978?w=400",
+                CloudinaryPublicId = "seed_event_innovation_sprint_2026",
+                MaxAttendees = 180,
+                RegistrationRequired = true,
+                RegistrationDeadline = now.AddDays(10),
+                IsFeatured = true,
+                IsPublic = true,
+                CreatedByUserId = seedUser.Id,
+                CreatedAt = now.AddDays(-2)
+            },
+            new()
+            {
+                Name = "Cultural Fusion Night",
+                Description = "An evening of dance, drama, and music performances from student communities.",
+                EventDate = now.AddDays(18),
+                EndDate = now.AddDays(18).AddHours(4),
+                Venue = "Main Auditorium",
+                Status = EventFunctionStatus.Open,
+                Category = EventCategory.Cultural,
+                ImageUrl = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200",
+                ThumbnailUrl = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400",
+                CloudinaryPublicId = "seed_event_cultural_fusion_night",
+                MaxAttendees = 600,
+                RegistrationRequired = true,
+                RegistrationDeadline = now.AddDays(16),
+                IsFeatured = true,
+                IsPublic = true,
+                CreatedByUserId = seedUser.Id,
+                CreatedAt = now.AddDays(-4)
+            },
+            new()
+            {
+                Name = "Inter-Faculty Futsal Cup",
+                Description = "Knockout futsal tournament featuring teams from all faculties.",
+                EventDate = now.AddDays(26),
+                EndDate = now.AddDays(26).AddHours(6),
+                Venue = "Sports Complex - Indoor Court 2",
+                Status = EventFunctionStatus.Planning,
+                Category = EventCategory.Sports,
+                ImageUrl = "https://images.unsplash.com/photo-1579952363873-27d3bfad9c0d?w=1200",
+                ThumbnailUrl = "https://images.unsplash.com/photo-1579952363873-27d3bfad9c0d?w=400",
+                CloudinaryPublicId = "seed_event_inter_faculty_futsal_cup",
+                MaxAttendees = 320,
+                RegistrationRequired = true,
+                RegistrationDeadline = now.AddDays(21),
+                IsFeatured = false,
+                IsPublic = true,
+                CreatedByUserId = seedUser.Id,
+                CreatedAt = now.AddDays(-1)
+            },
+            new()
+            {
+                Name = "AI Research Colloquium",
+                Description = "Faculty and student researchers present ongoing work in AI and machine learning.",
+                EventDate = now.AddDays(8),
+                EndDate = now.AddDays(8).AddHours(3),
+                Venue = "Engineering Seminar Room 3",
+                Status = EventFunctionStatus.Open,
+                Category = EventCategory.Academic,
+                ImageUrl = "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=1200",
+                ThumbnailUrl = "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=400",
+                CloudinaryPublicId = "seed_event_ai_research_colloquium",
+                MaxAttendees = 140,
+                RegistrationRequired = true,
+                RegistrationDeadline = now.AddDays(7),
+                IsFeatured = false,
+                IsPublic = true,
+                CreatedByUserId = seedUser.Id,
+                CreatedAt = now.AddDays(-3)
+            },
+            new()
+            {
+                Name = "Community Outreach Drive",
+                Description = "A social impact program with volunteering, donation booths, and neighborhood outreach.",
+                EventDate = now.AddDays(-9),
+                EndDate = now.AddDays(-9).AddHours(5),
+                Venue = "City Outreach Center",
+                Status = EventFunctionStatus.Completed,
+                Category = EventCategory.Social,
+                ImageUrl = "https://images.unsplash.com/photo-1469571486292-b53601020f90?w=1200",
+                ThumbnailUrl = "https://images.unsplash.com/photo-1469571486292-b53601020f90?w=400",
+                CloudinaryPublicId = "seed_event_community_outreach_drive",
+                MaxAttendees = 220,
+                RegistrationRequired = true,
+                RegistrationDeadline = now.AddDays(-11),
+                IsFeatured = false,
+                IsPublic = true,
+                CreatedByUserId = seedUser.Id,
+                CreatedAt = now.AddDays(-20)
+            },
+            new()
+            {
+                Name = "Startup Stories Panel",
+                Description = "Founders and alumni share startup journeys and practical lessons for student entrepreneurs.",
+                EventDate = now.AddDays(-21),
+                EndDate = now.AddDays(-21).AddHours(2),
+                Venue = "Business School Lecture Theatre",
+                Status = EventFunctionStatus.Completed,
+                Category = EventCategory.Career,
+                ImageUrl = "https://images.unsplash.com/photo-1515169067868-5387ec356754?w=1200",
+                ThumbnailUrl = "https://images.unsplash.com/photo-1515169067868-5387ec356754?w=400",
+                CloudinaryPublicId = "seed_event_startup_stories_panel",
+                MaxAttendees = 250,
+                RegistrationRequired = true,
+                RegistrationDeadline = now.AddDays(-23),
+                IsFeatured = false,
+                IsPublic = true,
+                CreatedByUserId = seedUser.Id,
+                CreatedAt = now.AddDays(-35)
+            }
+        };
+
+        await _context.EventFunctions.AddRangeAsync(sampleEvents);
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("[Seeder] ✅ Created {Count} event functions", sampleEvents.Count);
     }
 }

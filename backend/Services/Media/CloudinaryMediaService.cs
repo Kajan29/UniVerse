@@ -79,6 +79,42 @@ public class CloudinaryMediaService : ICloudinaryMediaService
         };
     }
 
+    public async Task<CloudinaryUploadResult> UploadEventImageAsync(IFormFile file, int eventId, CancellationToken cancellationToken = default)
+    {
+        await using var stream = file.OpenReadStream();
+        var uploadParams = new ImageUploadParams
+        {
+            File = new FileDescription(file.FileName, stream),
+            Folder = "universe/events",
+            PublicId = $"event_{eventId}_{DateTime.UtcNow.Ticks}",
+            Overwrite = true,
+            Transformation = new Transformation()
+                .Width(1200).Height(630).Crop("fill").Gravity("auto").Quality("auto")
+        };
+
+        var result = await _cloudinary.UploadAsync(uploadParams, cancellationToken);
+        if (result.Error != null)
+        {
+            throw new InvalidOperationException(result.Error.Message);
+        }
+
+        // Generate thumbnail URL
+        var thumbnailUrl = _cloudinary.Api.UrlImgUp
+            .Transform(new Transformation().Width(400).Height(225).Crop("fill").Gravity("auto"))
+            .BuildUrl(result.PublicId);
+
+        return new CloudinaryUploadResult
+        {
+            SecureUrl = result.SecureUrl?.ToString() ?? string.Empty,
+            PublicId = result.PublicId,
+            ThumbnailUrl = thumbnailUrl,
+            Width = result.Width,
+            Height = result.Height,
+            Bytes = result.Bytes,
+            Format = result.Format
+        };
+    }
+
     public async Task DeleteImageAsync(string publicId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(publicId)) return;

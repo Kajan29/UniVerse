@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -128,7 +128,12 @@ function ProfileSidebar({ onClose }: { onClose?: () => void }) {
 }
 
 export default function ProfileLayout() {
+  const { isAdmin } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  if (isAdmin()) {
+    return <Navigate to="/admin/profile" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-background flex">

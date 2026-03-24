@@ -8,6 +8,9 @@ import type {
   EventFunctionListItem,
   EventMemberRequest,
   EventMemberSummary,
+  CreateEventFunctionPayload,
+  UpdateEventFunctionPayload,
+  EventFunctionDetail,
 } from '../../types/eventManagement';
 
 // Layout Components
@@ -17,20 +20,18 @@ import { EventManagementNavbar } from './layout/EventManagementNavbar';
 // Page Components
 import { DashboardOverview } from './pages/DashboardOverview';
 import { MemberManagement } from './pages/MemberManagement';
-import { EventCreation } from './pages/EventCreation';
+import { EventsPage } from './pages/EventsPage';
+import { EventActivitiesPage } from './pages/EventActivitiesPage';
+import { VolunteersPage } from './pages/VolunteersPage';
 
-type PageKey = 'dashboard' | 'members' | 'events';
-
-const pageComponents: Record<PageKey, React.ComponentType<any>> = {
-  dashboard: DashboardOverview,
-  members: MemberManagement,
-  events: EventCreation,
-};
+type PageKey = 'dashboard' | 'members' | 'events' | 'volunteers' | 'activities';
 
 const pageTitles: Record<PageKey, string> = {
   dashboard: "Dashboard",
   members: "Member Management",
-  events: "Event Management",
+  events: "Events",
+  volunteers: "Volunteers",
+  activities: "Event Activities",
 };
 
 function EventManagementDashboard() {
@@ -47,6 +48,9 @@ function EventManagementDashboard() {
   const [members, setMembers] = useState<EventClubMember[]>([]);
   const [pendingRequests, setPendingRequests] = useState<EventMemberRequest[]>([]);
   const [memberSummary, setMemberSummary] = useState<EventMemberSummary | null>(null);
+
+  // For activities page - track which event we're viewing
+  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
 
   const toggleDark = () => {
     setDarkMode((d) => {
@@ -113,13 +117,45 @@ function EventManagementDashboard() {
     }
   };
 
-  const handleCreateFunction = async (payload: any) => {
+  const handleCreateFunction = async (payload: CreateEventFunctionPayload): Promise<EventFunctionDetail> => {
     try {
-      await eventManagementService.createFunction(payload);
+      const createdEvent = await eventManagementService.createFunction(payload);
       await loadAll();
-      setActiveItem('dashboard');
+      return createdEvent;
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to create event function.');
+      throw err;
+    }
+  };
+
+  const handleUpdateFunction = async (eventId: number, payload: CreateEventFunctionPayload): Promise<EventFunctionDetail> => {
+    try {
+      const updatePayload: UpdateEventFunctionPayload = {
+        name: payload.name,
+        description: payload.description,
+        eventDate: payload.eventDate,
+        endDate: payload.endDate,
+        venue: payload.venue,
+        category: payload.category,
+        maxAttendees: payload.maxAttendees,
+        isFeatured: payload.isFeatured,
+        isPublic: payload.isPublic,
+      };
+      const updatedEvent = await eventManagementService.updateFunction(eventId, updatePayload);
+      await loadAll();
+      return updatedEvent;
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update event function.');
+      throw err;
+    }
+  };
+
+  const handleUploadImage = async (eventId: number, file: File) => {
+    try {
+      await eventManagementService.uploadEventImage(eventId, file);
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to upload image.');
       throw err;
     }
   };
@@ -144,29 +180,73 @@ function EventManagementDashboard() {
     }
   };
 
-  const PageComponent = pageComponents[activeItem];
+  const handleDeleteFunction = async (eventId: number) => {
+    // Note: Confirmation modal is now handled in EventsPage
+    try {
+      await eventManagementService.deleteFunction(eventId);
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to delete event.');
+      throw err;
+    }
+  };
+
+  const handleViewActivities = (eventId: number) => {
+    setSelectedEventId(eventId);
+    setActiveItem('activities');
+  };
+
+  const handleBackToEvents = () => {
+    setSelectedEventId(null);
+    setActiveItem('events');
+  };
+
   const pageTitle = pageTitles[activeItem] || activeItem;
 
-  // Component props based on active page
-  const getPageProps = () => {
+  // Render the appropriate page based on activeItem
+  const renderPage = () => {
     switch (activeItem) {
       case 'dashboard':
-        return { stats, functions, loading };
+        return <DashboardOverview stats={stats} functions={functions} loading={loading} />;
       case 'members':
-        return {
-          members,
-          pendingRequests,
-          summary: memberSummary,
-          onSearch: handleSearchUsers,
-          onCreateRequest: handleCreateMemberRequest,
-          onReviewRequest: handleReviewRequest,
-          onUpdatePosition: handleUpdatePosition,
-          onRemoveMember: handleRemoveMember,
-        };
+        return (
+          <MemberManagement
+            members={members}
+            pendingRequests={pendingRequests}
+            summary={memberSummary}
+            onSearch={handleSearchUsers}
+            onCreateRequest={handleCreateMemberRequest}
+            onReviewRequest={handleReviewRequest}
+            onUpdatePosition={handleUpdatePosition}
+            onRemoveMember={handleRemoveMember}
+          />
+        );
       case 'events':
-        return { onCreate: handleCreateFunction };
+        return (
+          <EventsPage
+            events={functions}
+            loading={loading}
+            onCreate={handleCreateFunction}
+            onEdit={handleUpdateFunction}
+            onUploadImage={handleUploadImage}
+            onDelete={handleDeleteFunction}
+            onViewActivities={handleViewActivities}
+          />
+        );
+      case 'activities':
+        if (selectedEventId) {
+          return (
+            <EventActivitiesPage
+              eventId={selectedEventId}
+              onBack={handleBackToEvents}
+            />
+          );
+        }
+        return null;
+      case 'volunteers':
+        return <VolunteersPage events={functions} />;
       default:
-        return {};
+        return null;
     }
   };
 
@@ -180,8 +260,13 @@ function EventManagementDashboard() {
       {/* Sidebar — desktop */}
       <div className="hidden md:flex">
         <EventManagementSidebar
-          activeItem={activeItem}
-          onItemClick={(id) => setActiveItem(id as PageKey)}
+          activeItem={activeItem === 'activities' ? 'events' : activeItem}
+          onItemClick={(id) => {
+            setActiveItem(id as PageKey);
+            if (id !== 'activities') {
+              setSelectedEventId(null);
+            }
+          }}
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((c) => !c)}
         />
@@ -193,8 +278,14 @@ function EventManagementDashboard() {
         mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <EventManagementSidebar
-          activeItem={activeItem}
-          onItemClick={(id) => { setActiveItem(id as PageKey); setMobileSidebarOpen(false); }}
+          activeItem={activeItem === 'activities' ? 'events' : activeItem}
+          onItemClick={(id) => {
+            setActiveItem(id as PageKey);
+            if (id !== 'activities') {
+              setSelectedEventId(null);
+            }
+            setMobileSidebarOpen(false);
+          }}
           collapsed={false}
           onToggle={() => setMobileSidebarOpen(false)}
         />
@@ -228,8 +319,8 @@ function EventManagementDashboard() {
               {error}
             </div>
           )}
-          
-          {PageComponent && <PageComponent {...getPageProps()} />}
+
+          {renderPage()}
         </main>
       </div>
     </div>

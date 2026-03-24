@@ -67,6 +67,12 @@ git clone <repository-url>
 cd kajan
 ```
 
+#### 1.5. Install JavaScript Dependencies
+```bash
+# Installs the root dev tools plus frontend dependencies
+npm install
+```
+
 #### 2. Database Setup
 Create a MySQL database and user:
 ```sql
@@ -75,6 +81,19 @@ CREATE USER 'universe_user'@'localhost' IDENTIFIED BY 'universe_password';
 GRANT ALL PRIVILEGES ON universe_db.* TO 'universe_user'@'localhost';
 FLUSH PRIVILEGES;
 ```
+
+#### 2.5. Import Existing `dump.sql` into PostgreSQL
+If your data file is `dump.sql` from MySQL, import it into PostgreSQL with:
+
+```powershell
+# Start Docker Desktop first, then run from repository root
+powershell -ExecutionPolicy Bypass -File .\scripts\import-dump-to-postgres.ps1 -DumpPath .\dump.sql -PostgresHost localhost -PostgresPort 5432 -PostgresDb universe_db -PostgresUser postgres -PostgresPassword <your_postgres_password> -MySqlRootPassword root -Cleanup
+```
+
+Notes:
+- `dump.sql` in this repository is MySQL format and cannot be imported directly with `psql`.
+- The script creates a temporary MySQL container, loads the dump, and migrates the data to PostgreSQL using `pgloader`.
+- Your backend already supports PostgreSQL via `MYSQL=false` and `POSTGRES=true` in `backend/.env`.
 
 #### 3. Backend Setup
 ```bash
@@ -89,7 +108,7 @@ dotnet restore
 # Run database migrations
 dotnet ef database update
 
-# Start the backend server (runs on http://localhost:5000)
+# Start the backend server (runs on http://localhost:5001)
 dotnet run
 ```
 
@@ -104,10 +123,20 @@ npm install
 npm run dev
 ```
 
+#### 4.5. Run Frontend and Backend Together
+From the repository root, you can start both development servers in one terminal:
+
+```bash
+npm run dev
+```
+
+- **Frontend**: http://localhost:5173
+- **Backend API**: http://localhost:5001/api
+
 #### 5. Access the Application
 - **Landing Page**: http://localhost:5173
 - **Login**: http://localhost:5173/login
-- **API**: http://localhost:5000/api
+- **API**: http://localhost:5001/api
 
 ---
 
@@ -381,6 +410,12 @@ npm run build           # Production build
 npm run preview         # Preview production build
 npm run type-check      # TypeScript type checking
 npm run lint            # Run ESLint
+```
+
+### Root Workspace
+```bash
+npm install             # Install root + frontend dependencies
+npm run dev             # Run frontend and backend together
 ```
 
 ---

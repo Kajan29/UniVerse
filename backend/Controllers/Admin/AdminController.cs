@@ -11,6 +11,8 @@ using UniVerse.Api.Services.Admin;
 using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
 using System.Security.Claims;
+using System.Data.Common;
+using System.Diagnostics;
 using AdminModel = UniVerse.Api.Models.Authentication.Admin;
 
 namespace UniVerse.Api.Controllers.Admin;
@@ -179,6 +181,106 @@ public class AdminController : ControllerBase
             },
             LastUpdated = DateTime.UtcNow
         });
+    }
+
+    [HttpGet("database/settings")]
+    public async Task<IActionResult> GetDatabaseSettings(CancellationToken cancellationToken)
+    {
+        var providerName = _context.Database.ProviderName ?? "Unknown";
+        var provider = providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
+            ? "PostgreSQL"
+            : providerName.Contains("MySql", StringComparison.OrdinalIgnoreCase)
+                ? "MySQL"
+                : providerName;
+
+        var connectionStringMasked = MaskConnectionString(_context.Database.GetConnectionString() ?? string.Empty);
+
+        var canConnect = false;
+        long? retrieveSpeedMs = null;
+        string? checkError = null;
+
+        try
+        {
+            canConnect = await _context.Database.CanConnectAsync(cancellationToken);
+
+            if (canConnect)
+            {
+                var connection = _context.Database.GetDbConnection();
+                var shouldCloseConnection = connection.State != System.Data.ConnectionState.Open;
+
+                try
+                {
+                    if (shouldCloseConnection)
+                    {
+                        await connection.OpenAsync(cancellationToken);
+                    }
+
+                    await using var command = connection.CreateCommand();
+                    command.CommandText = "SELECT 1";
+
+                    var stopwatch = Stopwatch.StartNew();
+                    await command.ExecuteScalarAsync(cancellationToken);
+                    stopwatch.Stop();
+
+                    retrieveSpeedMs = stopwatch.ElapsedMilliseconds;
+                }
+                finally
+                {
+                    if (shouldCloseConnection && connection.State == System.Data.ConnectionState.Open)
+                    {
+                        await connection.CloseAsync();
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            canConnect = false;
+            checkError = ex.Message;
+        }
+
+        return Ok(new
+        {
+            provider,
+            providerName,
+            canConnect,
+            retrieveSpeedMs,
+            connectionStringMasked,
+            checkedAtUtc = DateTime.UtcNow,
+            checkError
+        });
+    }
+
+    private static string MaskConnectionString(string connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var builder = new DbConnectionStringBuilder
+            {
+                ConnectionString = connectionString
+            };
+
+            if (builder.ContainsKey("Password"))
+            {
+                builder["Password"] = "***";
+            }
+
+            if (builder.ContainsKey("Pwd"))
+            {
+                builder["Pwd"] = "***";
+            }
+
+            return builder.ConnectionString;
+        }
+        catch
+        {
+            return "***";
+        }
     }
 
     /// <summary>

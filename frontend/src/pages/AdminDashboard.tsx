@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { 
   AdminSidebar, 
   AdminNavbar, 
@@ -11,10 +11,12 @@ import {
   AdminProfilePage,
   SupportTicketsPage,
   ClubManagementPage,
-  StudyAreaCreatorPage 
+  StudyAreaCreatorPage,
+  DatabaseSettingsPage,
 } from "../components/admin";
 import { Menu } from "lucide-react";
 import { cn } from "../utils/cn";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const pageComponents: Record<string, React.ComponentType> = {
   dashboard: DashboardOverview,
@@ -26,6 +28,7 @@ const pageComponents: Record<string, React.ComponentType> = {
   tickets: SupportTicketsPage,
   bookings: BookingsPage,
   "study-area": StudyAreaCreatorPage,
+  "database-settings": DatabaseSettingsPage,
   profile: AdminProfilePage,
 };
 
@@ -39,8 +42,29 @@ const pageTitles: Record<string, string> = {
   tickets: "Support Ticket Management",
   bookings: "Study Area Booking Management",
   "study-area": "Study Area Creator",
+  "database-settings": "Database Settings",
   reports: "Reports & Analytics",
   profile: "My Profile",
+};
+
+const resolveActiveItemFromPath = (pathname: string): string => {
+  const normalizedPath = pathname.toLowerCase();
+
+  if (normalizedPath === "/admin" || normalizedPath === "/admin/" || normalizedPath === "/admin/dashboard") {
+    return "dashboard";
+  }
+
+  if (!normalizedPath.startsWith("/admin/")) {
+    return "dashboard";
+  }
+
+  const segment = normalizedPath.replace("/admin/", "").split("/")[0];
+
+  if (segment && (segment in pageComponents || segment === "reports")) {
+    return segment;
+  }
+
+  return "dashboard";
 };
 
 const ComingSoon = ({ title }: { title: string }) => (
@@ -54,10 +78,24 @@ const ComingSoon = ({ title }: { title: string }) => (
 );
 
 const AdminDashboard = () => {
-  const [activeItem, setActiveItem] = useState("dashboard");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeItem = useMemo(() => resolveActiveItemFromPath(location.pathname), [location.pathname]);
+
+  const [activeItem, setActiveItem] = useState(routeItem);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    setActiveItem(routeItem);
+  }, [routeItem]);
+
+  const handleNavigate = (id: string) => {
+    const target = id === "dashboard" ? "/admin/dashboard" : `/admin/${id}`;
+    setActiveItem(id);
+    navigate(target);
+  };
 
   const toggleDark = () => {
     setDarkMode((d) => {
@@ -80,7 +118,7 @@ const AdminDashboard = () => {
       <div className="hidden md:flex">
         <AdminSidebar
           activeItem={activeItem}
-          onItemClick={setActiveItem}
+          onItemClick={handleNavigate}
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((c) => !c)}
         />
@@ -93,7 +131,10 @@ const AdminDashboard = () => {
       )}>
         <AdminSidebar
           activeItem={activeItem}
-          onItemClick={(id) => { setActiveItem(id); setMobileSidebarOpen(false); }}
+          onItemClick={(id) => {
+            handleNavigate(id);
+            setMobileSidebarOpen(false);
+          }}
           collapsed={false}
           onToggle={() => setMobileSidebarOpen(false)}
         />
@@ -111,7 +152,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* Navbar */}
-        <AdminNavbar darkMode={darkMode} onToggleDark={toggleDark} onNavigate={setActiveItem} />
+        <AdminNavbar darkMode={darkMode} onToggleDark={toggleDark} onNavigate={handleNavigate} />
 
         {/* Breadcrumb */}
         <div className="hidden md:flex items-center gap-2 px-6 py-2.5 text-xs bg-card border-b border-border text-muted-foreground">

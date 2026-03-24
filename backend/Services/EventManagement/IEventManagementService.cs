@@ -5,20 +5,60 @@ namespace UniVerse.Api.Services.EventManagement;
 
 public interface IEventManagementService
 {
+    // Dashboard
     Task<ServiceResult<EventDashboardStatsDto>> GetDashboardStatsAsync();
+
+    // Event Functions (Admin/Club)
     Task<ServiceResult<List<EventFunctionListItemDto>>> GetFunctionsAsync();
     Task<ServiceResult<EventFunctionDetailDto>> GetFunctionAsync(int functionId);
     Task<ServiceResult<EventFunctionDetailDto>> CreateFunctionAsync(CreateEventFunctionDto dto, int createdByUserId);
+    Task<ServiceResult<EventFunctionDetailDto>> UpdateFunctionAsync(int functionId, UpdateEventFunctionDto dto, int updatedByUserId);
+    Task<ServiceResult> DeleteFunctionAsync(int functionId, int deletedByUserId);
+    Task<ServiceResult<EventFunctionDetailDto>> UpdateFunctionImageAsync(int functionId, string imageUrl, string? thumbnailUrl, string publicId);
 
+    // Public Events (Landing Page)
+    Task<ServiceResult<List<PublicEventDto>>> GetPublicEventsAsync(string? category = null, string? search = null);
+    Task<ServiceResult<PublicEventDto>> GetPublicEventAsync(int eventId);
+    Task<ServiceResult<List<PublicEventDto>>> GetFeaturedEventsAsync();
+    Task<ServiceResult<List<PublicEventDto>>> GetPastEventsAsync(int count = 10);
+    Task<ServiceResult<List<string>>> GetCategoriesAsync();
+
+    // Event Registration
+    Task<ServiceResult<EventRegistrationResponseDto>> RegisterForEventAsync(int eventId, int userId, string? notes = null);
+    Task<ServiceResult> CancelRegistrationAsync(int eventId, int userId);
+    Task<ServiceResult<bool>> IsUserRegisteredAsync(int eventId, int userId);
+    Task<ServiceResult<List<EventRegistrationDto>>> GetEventRegistrationsAsync(int eventId);
+    Task<ServiceResult> MarkAttendanceAsync(int registrationId, bool attended, int markedByUserId);
+
+    // Member Requests
     Task<ServiceResult<List<EventMemberRequestItemDto>>> GetPendingMemberRequestsAsync();
     Task<ServiceResult<EventMemberRequestItemDto>> CreateMemberRequestAsync(CreateEventMemberRequestDto dto, int requestedByUserId);
     Task<ServiceResult> ReviewMemberRequestAsync(int requestId, bool approve, int reviewedByUserId);
 
+    // Club Members
     Task<ServiceResult<List<EventClubMemberDto>>> GetClubMembersAsync();
     Task<ServiceResult<List<EventUserSearchItemDto>>> SearchUsersAsync(string query);
 
-    // Member management
+    // Member Management
     Task<ServiceResult<EventMemberSummaryDto>> GetMemberSummaryAsync();
     Task<ServiceResult<EventClubMemberDto>> UpdateMemberPositionAsync(int membershipId, string newPosition, int updatedByUserId);
     Task<ServiceResult> RemoveMemberAsync(int membershipId, int removedByUserId);
+
+    // Activity Management
+    Task<ServiceResult<List<EventActivityDto>>> GetActivitiesAsync(int functionId);
+    Task<ServiceResult<EventActivityDto>> GetActivityAsync(int activityId);
+    Task<ServiceResult<EventActivityDto>> CreateActivityAsync(int functionId, CreateEventActivityDto dto);
+    Task<ServiceResult<EventActivityDto>> UpdateActivityAsync(int activityId, UpdateEventActivityDto dto);
+    Task<ServiceResult> DeleteActivityAsync(int activityId);
+
+    // Activity Participation
+    Task<ServiceResult<ActivityParticipantDto>> JoinActivityAsync(int activityId, int userId, string? notes = null);
+    Task<ServiceResult> LeaveActivityAsync(int activityId, int userId);
+    Task<ServiceResult<List<ActivityParticipantDto>>> GetActivityParticipantsAsync(int activityId);
+    Task<ServiceResult<bool>> IsUserParticipantAsync(int activityId, int userId);
+
+    // Volunteer Management
+    Task<ServiceResult<List<VolunteerOpportunityListDto>>> GetAllVolunteerOpportunitiesAsync();
+    Task<ServiceResult> ApplyForVolunteerAsync(int opportunityId, int userId, string? notes = null);
+    Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, bool approve, int reviewedByUserId);
 }

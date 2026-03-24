@@ -1,36 +1,106 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Search, ArrowRight, Clock } from "lucide-react";
+import { ArrowRight, Clock, Calendar, MapPin, Users, Loader2, AlertCircle } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import HeroSection from "@/components/landing/HeroSection";
 import { SectionLabel, SectionHeading } from "@/components/landing/SectionComponents";
 import { Button } from "@/components/ui/button";
-
-const categoryFilters = ["All", "Academic", "Cultural", "Sports", "Club", "Workshops"];
-
-const eventsData = [
-  { title: "Inter-University Cricket Finals", date: "MAR 15", category: "Sports", seats: 120, img: "/images/sports-cricket.jpg" },
-  { title: "AI Poster Design Workshop", date: "MAR 22", category: "Workshops", seats: 30, img: "/images/gallery-5.jpg" },
-  { title: "Annual Cultural Festival", date: "APR 05", category: "Cultural", seats: 500, img: "/images/events-hero.jpg" },
-  { title: "Hackathon 2026", date: "APR 10", category: "Academic", seats: 80, img: "/images/gallery-3.jpg" },
-  { title: "Basketball Championship", date: "APR 15", category: "Sports", seats: 200, img: "/images/sports-basketball.jpg" },
-  { title: "Photography Club Exhibition", date: "APR 20", category: "Club", seats: 0, img: "/images/gallery-1.jpg" },
-];
-
-const pastEvents = [
-  { title: "Welcome Week 2026", date: "Jan 10", attendance: 850 },
-  { title: "Tech Talk: AI in Education", date: "Feb 05", attendance: 120 },
-  { title: "Swimming Gala", date: "Feb 18", attendance: 300 },
-];
+import { eventManagementService } from "@/services/eventManagementService";
+import type { PublicEvent } from "@/types/eventManagement";
+import { useAuth } from "@/context/AuthContext";
 
 const Events = () => {
   const [activeFilter, setActiveFilter] = useState("All");
   const [search, setSearch] = useState("");
+  const [events, setEvents] = useState<PublicEvent[]>([]);
+  const [featuredEvents, setFeaturedEvents] = useState<PublicEvent[]>([]);
+  const [pastEvents, setPastEvents] = useState<PublicEvent[]>([]);
+  const [categories, setCategories] = useState<string[]>(["All"]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [registering, setRegistering] = useState<number | null>(null);
+  const { isAuthenticated } = useAuth();
 
-  const filtered = eventsData
-    .filter(e => activeFilter === "All" || e.category === activeFilter)
-    .filter(e => e.title.toLowerCase().includes(search.toLowerCase()));
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    loadEvents();
+  }, [activeFilter, search]);
+
+  const loadData = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [eventsData, featuredData, pastData, categoriesData] = await Promise.all([
+        eventManagementService.getPublicEvents(),
+        eventManagementService.getFeaturedEvents(),
+        eventManagementService.getPastEvents(5),
+        eventManagementService.getCategories(),
+      ]);
+      setEvents(eventsData);
+      setFeaturedEvents(featuredData);
+      setPastEvents(pastData);
+      setCategories(["All", ...categoriesData]);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || "Failed to load events.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadEvents = async () => {
+    try {
+      const category = activeFilter === "All" ? undefined : activeFilter;
+      const searchQuery = search.trim() || undefined;
+      const data = await eventManagementService.getPublicEvents(category, searchQuery);
+      setEvents(data);
+    } catch (err) {
+      console.error("Failed to filter events:", err);
+    }
+  };
+
+  const handleRegister = async (eventId: number) => {
+    if (!isAuthenticated) {
+      window.location.href = "/login?redirect=/events";
+      return;
+    }
+
+    setRegistering(eventId);
+    try {
+      await eventManagementService.registerForEvent(eventId);
+      await loadEvents();
+      alert("Successfully registered for the event!");
+    } catch (err: any) {
+      alert(err?.response?.data?.message || "Failed to register.");
+    } finally {
+      setRegistering(null);
+    }
+  };
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase();
+  };
+
+  const formatFullDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  };
+
+  const getCountdown = (dateStr: string) => {
+    const diff = new Date(dateStr).getTime() - Date.now();
+    if (diff <= 0) return null;
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    return { days: String(days).padStart(2, "0"), hours: String(hours).padStart(2, "0"), mins: String(mins).padStart(2, "0") };
+  };
+
+  const featuredEvent = featuredEvents[0];
+  const countdown = featuredEvent ? getCountdown(featuredEvent.eventDate) : null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -45,7 +115,7 @@ const Events = () => {
         <div className="flex max-w-md">
           <input
             type="text"
-            placeholder="🔍 Search events..."
+            placeholder="Search events..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 bg-primary-foreground/10 border border-primary-foreground/20 rounded-l-full px-5 py-3 text-primary-foreground text-sm placeholder:text-primary-foreground/40"
@@ -54,91 +124,233 @@ const Events = () => {
         </div>
       </HeroSection>
 
-      {/* Filters + Grid */}
-      <section className="py-16 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-wrap gap-2 mb-8">
-            {categoryFilters.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setActiveFilter(cat)}
-                className={`px-5 py-2 rounded-full text-sm font-semibold transition-all
-                  ${activeFilter === cat ? "bg-primary text-primary-foreground" : "bg-surface text-foreground hover:bg-primary/10"}`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filtered.map((event, i) => (
-              <div key={i} className="bg-card rounded-xl overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all">
-                <div className="relative h-44 bg-cover bg-center" style={{ backgroundImage: `url('${event.img}')` }}>
-                  <div className="absolute top-3 left-3 bg-primary text-primary-foreground text-xs font-bold px-3 py-1.5 rounded-lg">{event.date}</div>
-                </div>
-                <div className="p-5">
-                  <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">{event.category}</span>
-                  <h4 className="font-semibold text-foreground mt-2 font-sans">{event.title}</h4>
-                  <div className="flex items-center justify-between mt-4">
-                    <span className={`text-xs font-semibold ${event.seats > 0 ? "text-success" : "text-destructive"}`}>
-                      {event.seats > 0 ? `${event.seats} seats available` : "Registration closed"}
-                    </span>
-                    <Button size="sm" disabled={event.seats === 0}>Register →</Button>
-                  </div>
-                </div>
-              </div>
-            ))}
+      {/* Loading/Error State */}
+      {loading && (
+        <div className="py-20 flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <span className="ml-3 text-muted-foreground">Loading events...</span>
+        </div>
+      )}
+
+      {error && !loading && (
+        <div className="py-12 container mx-auto px-4">
+          <div className="flex items-center gap-3 bg-destructive/10 border border-destructive/30 text-destructive rounded-lg px-4 py-3">
+            <AlertCircle className="h-5 w-5" />
+            <span>{error}</span>
+            <Button variant="outline" size="sm" onClick={loadData} className="ml-auto">
+              Retry
+            </Button>
           </div>
         </div>
-      </section>
+      )}
 
-      {/* Featured Event */}
-      <section className="py-16 bg-surface">
-        <div className="container mx-auto px-4">
-          <div className="bg-card rounded-xl overflow-hidden shadow-card border-l-4 border-l-primary">
-            <div className="grid lg:grid-cols-2">
-              <div className="p-8 lg:p-12 flex flex-col justify-center">
-                <span className="text-xs font-bold text-success bg-success/10 px-3 py-1 rounded-full w-fit mb-4">🔥 Registrations Open</span>
-                <h3 className="text-2xl md:text-3xl font-bold font-display text-foreground mb-4">Annual Cultural Festival 2026</h3>
-                <p className="text-muted-foreground text-sm mb-6">Join us for the biggest cultural celebration of the year featuring performances, food stalls, art exhibitions, and more.</p>
-                <div className="flex gap-6 mb-6">
-                  {[{ label: "Days", value: "37" }, { label: "Hours", value: "08" }, { label: "Mins", value: "42" }].map((t) => (
-                    <div key={t.label} className="text-center">
-                      <div className="text-3xl font-bold text-primary font-display">{t.value}</div>
-                      <div className="text-xs text-muted-foreground">{t.label}</div>
+      {!loading && !error && (
+        <>
+          {/* Filters + Grid */}
+          <section className="py-16 bg-background">
+            <div className="container mx-auto px-4">
+              <div className="flex flex-wrap gap-2 mb-8">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setActiveFilter(cat)}
+                    className={`px-5 py-2 rounded-full text-sm font-semibold transition-all
+                      ${activeFilter === cat ? "bg-primary text-primary-foreground" : "bg-surface text-foreground hover:bg-primary/10"}`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              {events.length === 0 ? (
+                <div className="text-center py-16 bg-surface rounded-xl">
+                  <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold text-foreground mb-2">No Events Found</h3>
+                  <p className="text-muted-foreground text-sm">
+                    {search ? "Try a different search term." : "Check back later for upcoming events."}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {events.map((event) => (
+                    <div key={event.id} className="bg-card rounded-xl overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all">
+                      <div
+                        className="relative h-44 bg-cover bg-center bg-muted"
+                        style={{ backgroundImage: event.imageUrl ? `url('${event.thumbnailUrl || event.imageUrl}')` : `url('/images/event-default.jpg')` }}
+                      >
+                        <div className="absolute top-3 left-3 bg-primary text-primary-foreground text-xs font-bold px-3 py-1.5 rounded-lg">
+                          {formatDate(event.eventDate)}
+                        </div>
+                        {event.isFeatured && (
+                          <div className="absolute top-3 right-3 bg-yellow-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+                            Featured
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-5">
+                        <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                          {event.category}
+                        </span>
+                        <h4 className="font-semibold text-foreground mt-2 font-sans line-clamp-2">{event.name}</h4>
+
+                        <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3" />
+                          <span className="truncate">{event.venue}</span>
+                        </div>
+
+                        <div className="flex items-center justify-between mt-4">
+                          {event.registrationRequired ? (
+                            <span className={`text-xs font-semibold flex items-center gap-1 ${
+                              event.registrationOpen && event.availableSeats !== 0
+                                ? "text-success"
+                                : "text-destructive"
+                            }`}>
+                              <Users className="h-3 w-3" />
+                              {event.availableSeats === -1
+                                ? "Open registration"
+                                : event.availableSeats > 0
+                                  ? `${event.availableSeats} seats left`
+                                  : "Registration closed"}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-muted-foreground">Free entry</span>
+                          )}
+
+                          {event.registrationRequired && event.registrationOpen && event.availableSeats !== 0 ? (
+                            <Button
+                              size="sm"
+                              onClick={() => handleRegister(event.id)}
+                              disabled={registering === event.id}
+                            >
+                              {registering === event.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>Register <ArrowRight className="h-3 w-3 ml-1" /></>
+                              )}
+                            </Button>
+                          ) : (
+                            <Button size="sm" variant="outline" asChild>
+                              <Link to={`/events/${event.id}`}>View Details</Link>
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
-                <Button size="lg" className="w-fit">Register Now →</Button>
-              </div>
-              <div className="h-64 lg:h-auto bg-cover bg-center" style={{ backgroundImage: "url('/images/events-hero.jpg')" }} />
+              )}
             </div>
-          </div>
-        </div>
-      </section>
+          </section>
 
-      {/* Past Events */}
-      <section className="py-16 bg-surface">
-        <div className="container mx-auto px-4">
-          <SectionLabel label="Archive" />
-          <SectionHeading>Past Events</SectionHeading>
-          <div className="mt-8 space-y-3">
-            {pastEvents.map((event, i) => (
-              <div key={i} className="bg-card rounded-lg p-4 flex items-center justify-between shadow-card">
-                <div className="flex items-center gap-4">
-                  <Clock className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <h4 className="font-semibold text-foreground text-sm font-sans">{event.title}</h4>
-                    <span className="text-xs text-muted-foreground">{event.date} · {event.attendance} attended</span>
+          {/* Featured Event */}
+          {featuredEvent && (
+            <section className="py-16 bg-surface">
+              <div className="container mx-auto px-4">
+                <div className="bg-card rounded-xl overflow-hidden shadow-card border-l-4 border-l-primary">
+                  <div className="grid lg:grid-cols-2">
+                    <div className="p-8 lg:p-12 flex flex-col justify-center">
+                      <span className="text-xs font-bold text-success bg-success/10 px-3 py-1 rounded-full w-fit mb-4">
+                        {featuredEvent.registrationOpen ? "Registrations Open" : "Coming Soon"}
+                      </span>
+                      <h3 className="text-2xl md:text-3xl font-bold font-display text-foreground mb-2">
+                        {featuredEvent.name}
+                      </h3>
+                      <p className="text-muted-foreground text-sm mb-4 line-clamp-3">
+                        {featuredEvent.description || "Join us for this exciting university event!"}
+                      </p>
+
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-4 w-4" />
+                          {formatFullDate(featuredEvent.eventDate)}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-4 w-4" />
+                          {featuredEvent.venue}
+                        </span>
+                      </div>
+
+                      {countdown && (
+                        <div className="flex gap-6 mb-6">
+                          {[
+                            { label: "Days", value: countdown.days },
+                            { label: "Hours", value: countdown.hours },
+                            { label: "Mins", value: countdown.mins }
+                          ].map((t) => (
+                            <div key={t.label} className="text-center">
+                              <div className="text-3xl font-bold text-primary font-display">{t.value}</div>
+                              <div className="text-xs text-muted-foreground">{t.label}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {featuredEvent.registrationOpen ? (
+                        <Button
+                          size="lg"
+                          className="w-fit"
+                          onClick={() => handleRegister(featuredEvent.id)}
+                          disabled={registering === featuredEvent.id}
+                        >
+                          {registering === featuredEvent.id ? (
+                            <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                          ) : null}
+                          Register Now <ArrowRight className="h-4 w-4 ml-2" />
+                        </Button>
+                      ) : (
+                        <Button size="lg" variant="outline" className="w-fit" asChild>
+                          <Link to={`/events/${featuredEvent.id}`}>View Details</Link>
+                        </Button>
+                      )}
+                    </div>
+                    <div
+                      className="h-64 lg:h-auto bg-cover bg-center"
+                      style={{
+                        backgroundImage: featuredEvent.imageUrl
+                          ? `url('${featuredEvent.imageUrl}')`
+                          : "url('/images/events-hero.jpg')"
+                      }}
+                    />
                   </div>
                 </div>
-                <Link to="#" className="text-primary text-sm font-semibold inline-flex items-center gap-1 hover:gap-2 transition-all">
-                  View Recap <ArrowRight className="h-3 w-3" />
-                </Link>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
+            </section>
+          )}
+
+          {/* Past Events */}
+          {pastEvents.length > 0 && (
+            <section className="py-16 bg-surface">
+              <div className="container mx-auto px-4">
+                <SectionLabel label="Archive" />
+                <SectionHeading>Past Events</SectionHeading>
+                <div className="mt-8 space-y-3">
+                  {pastEvents.map((event) => (
+                    <div key={event.id} className="bg-card rounded-lg p-4 flex items-center justify-between shadow-card">
+                      <div className="flex items-center gap-4">
+                        <div
+                          className="w-12 h-12 rounded-lg bg-cover bg-center bg-muted flex-shrink-0"
+                          style={{ backgroundImage: event.thumbnailUrl ? `url('${event.thumbnailUrl}')` : undefined }}
+                        >
+                          {!event.thumbnailUrl && <Clock className="h-5 w-5 text-muted-foreground m-auto" />}
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-foreground text-sm font-sans">{event.name}</h4>
+                          <span className="text-xs text-muted-foreground">
+                            {formatFullDate(event.eventDate)} · {event.currentAttendees} attended
+                          </span>
+                        </div>
+                      </div>
+                      <Link to={`/events/${event.id}`} className="text-primary text-sm font-semibold inline-flex items-center gap-1 hover:gap-2 transition-all">
+                        View Recap <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
       <Footer />
     </div>

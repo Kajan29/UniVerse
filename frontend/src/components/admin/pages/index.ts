@@ -7,3 +7,4 @@ export { AdminProfilePage } from './AdminProfilePage';
 export { SupportTicketsPage } from './SupportTicketsPage';
 export { default as ClubManagementPage } from './ClubManagementPage';
 export { default as StudyAreaCreatorPage } from './StudyAreaCreator';
+export { DatabaseSettingsPage } from './DatabaseSettingsPage';

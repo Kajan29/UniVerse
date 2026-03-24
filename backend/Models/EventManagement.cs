@@ -19,20 +19,83 @@ public static class VolunteerOpportunityStatus
     public static readonly string[] All = { Open, Closed };
 }
 
+public static class EventFunctionStatus
+{
+    public const string Planning = "Planning";
+    public const string Open = "Open";
+    public const string Closed = "Closed";
+    public const string Completed = "Completed";
+    public const string Cancelled = "Cancelled";
+
+    public static readonly string[] All = { Planning, Open, Closed, Completed, Cancelled };
+}
+
+public static class EventCategory
+{
+    public const string Academic = "Academic";
+    public const string Cultural = "Cultural";
+    public const string Sports = "Sports";
+    public const string Club = "Club";
+    public const string Workshops = "Workshops";
+    public const string Social = "Social";
+    public const string Career = "Career";
+    public const string Other = "Other";
+
+    public static readonly string[] All = { Academic, Cultural, Sports, Club, Workshops, Social, Career, Other };
+}
+
 public class EventFunction
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public DateTime EventDate { get; set; }
+    public DateTime? EndDate { get; set; }
     public string Venue { get; set; } = string.Empty;
-    public string Status { get; set; } = "Planning";
+    public string Status { get; set; } = EventFunctionStatus.Planning;
+    public string Category { get; set; } = EventCategory.Other;
+
+    // Image fields (Cloudinary)
+    public string? ImageUrl { get; set; }
+    public string? CloudinaryPublicId { get; set; }
+    public string? ThumbnailUrl { get; set; }
+
+    // Registration/Capacity fields
+    public int MaxAttendees { get; set; } = 0; // 0 = unlimited
+    public bool RegistrationRequired { get; set; } = false;
+    public DateTime? RegistrationDeadline { get; set; }
+    public bool IsFeatured { get; set; } = false;
+    public bool IsPublic { get; set; } = true;
 
     public int CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
 
     public User? CreatedByUser { get; set; }
     public ICollection<EventActivity> Activities { get; set; } = new List<EventActivity>();
+    public ICollection<EventRegistration> Registrations { get; set; } = new List<EventRegistration>();
+}
+
+public class EventRegistration
+{
+    public int Id { get; set; }
+    public int EventFunctionId { get; set; }
+    public int UserId { get; set; }
+    public DateTime RegisteredAt { get; set; } = DateTime.UtcNow;
+    public string Status { get; set; } = "Registered"; // Registered, Attended, NoShow, Cancelled
+    public DateTime? AttendedAt { get; set; }
+    public string? Notes { get; set; }
+
+    public EventFunction? EventFunction { get; set; }
+    public User? User { get; set; }
+}
+
+public static class ActivityType
+{
+    public const string Group = "Group";
+    public const string Single = "Single";
+
+    public static readonly string[] All = { Group, Single };
 }
 
 public class EventActivity
@@ -46,10 +109,28 @@ public class EventActivity
     public DateTime EndTime { get; set; }
     public string Status { get; set; } = "Planning";
 
+    // New fields for activity type and participants
+    public string ActivityType { get; set; } = Models.ActivityType.Group;
+    public int MaxParticipants { get; set; } = 0; // 0 = unlimited
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public EventFunction? EventFunction { get; set; }
     public ICollection<EventVolunteerOpportunity> VolunteerOpportunities { get; set; } = new List<EventVolunteerOpportunity>();
+    public ICollection<ActivityParticipant> Participants { get; set; } = new List<ActivityParticipant>();
+}
+
+public class ActivityParticipant
+{
+    public int Id { get; set; }
+    public int EventActivityId { get; set; }
+    public int UserId { get; set; }
+    public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
+    public string Status { get; set; } = "Joined"; // Joined, Cancelled
+    public string? Notes { get; set; }
+
+    public EventActivity? EventActivity { get; set; }
+    public User? User { get; set; }
 }
 
 public class EventVolunteerOpportunity

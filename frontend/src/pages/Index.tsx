@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowDown, Trophy, Camera, PartyPopper, BookOpen } from "lucide-react";
+import { ArrowRight, ArrowDown, Trophy, Camera, PartyPopper } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import StatCounter from "@/components/landing/StatCounter";
@@ -8,6 +8,7 @@ import { SectionLabel, SectionHeading, ViewAllButton } from "@/components/landin
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import StudyPlaceBooking from "@/components/landing/StudyPlaceBooking";
+import FeaturedEventCard from "@/components/landing/FeaturedEventCard";
 
 const Index = () => {
   return (
@@ -139,6 +140,9 @@ const Index = () => {
           </div>
         </div>
       </section>
+
+      {/* Featured Event */}
+      <FeaturedEventCard />
 
       {/* Study Place Booking */}
       <StudyPlaceBooking />

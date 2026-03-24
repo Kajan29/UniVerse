@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { profileService, ProfileDashboardSummary, UserProfile } from '@/services/profileService';
+import { profileService, ProfileDashboardSummary, UserProfile, type ClubMembershipDetail } from '@/services/profileService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import ProfileAvatarImage from '@/components/profile/ProfileAvatarImage';
@@ -51,6 +51,41 @@ const isPresidentPosition = (position?: string | null) =>
 
 const isVicePresidentPosition = (position?: string | null) =>
   normalizePosition(position) === 'vicepresident';
+
+const positionPriority: Record<string, number> = {
+  president: 5,
+  vicepresident: 4,
+  secretary: 3,
+  treasurer: 2,
+  member: 1,
+};
+
+const toTitleCase = (value?: string | null) => {
+  if (!value) return '';
+  return value
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+};
+
+const toReadableClubType = (value?: string | null) => {
+  if (!value) return '';
+  return value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]/g, ' ')
+    .trim();
+};
+
+const getClubLabel = (membership?: ClubMembershipDetail | null) => {
+  if (!membership) return 'Club';
+  return (
+    (membership.clubName || '').trim() ||
+    toReadableClubType(membership.clubType) ||
+    'Club'
+  );
+};
 
 export default function ProfileOverview() {
   const { user, isAdmin, getLeadershipClubs } = useAuth();
@@ -115,6 +150,23 @@ export default function ProfileOverview() {
   const isClubPresident = profile?.clubMemberships?.some(m => isPresidentPosition(m.position));
   const canAccessDashboard = isAdmin() || isClubPresident;
   const leadershipClubs = getLeadershipClubs();
+  const firstName = toTitleCase(profile?.firstName || user?.firstName);
+  const lastName = toTitleCase(profile?.lastName || user?.lastName);
+  const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || 'Student Profile';
+  const username = profile?.username || user?.username || user?.email?.split('@')[0] || 'student';
+  const highestMembership = (profile?.clubMemberships || []).reduce<ClubMembershipDetail | null>((highest, current) => {
+    if (!highest) return current;
+
+    const highestRank = positionPriority[normalizePosition(highest.position)] || 0;
+    const currentRank = positionPriority[normalizePosition(current.position)] || 0;
+
+    return currentRank > highestRank ? current : highest;
+  }, null);
+  const hasHighPosition = (positionPriority[normalizePosition(highestMembership?.position)] || 0) >= 2;
+  const highestClubName =
+    (highestMembership?.clubName || '').trim() ||
+    toReadableClubType(highestMembership?.clubType) ||
+    '';
 
   const statCards = [
     {
@@ -216,33 +268,20 @@ export default function ProfileOverview() {
                   version={imageVersion}
                 />
                 <AvatarFallback className="bg-gradient-to-br from-slate-700 to-slate-800 text-white text-3xl sm:text-4xl font-bold flex items-center justify-center">
-                  {profile?.firstName?.charAt(0)?.toLowerCase()}{profile?.lastName?.charAt(0)}
+                  {firstName.charAt(0).toUpperCase()}{lastName.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
             </div>
 
             {/* Name and Info */}
             <div className="flex-1 pt-2 sm:pt-4 min-w-0">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 truncate">
-                      {profile?.lastName?.toLowerCase()}, {profile?.firstName} {profile?.lastName?.charAt(0)}
-                    </h1>
-                    <Button
-                      asChild
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5 rounded-full border-2 border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 font-semibold px-4 h-8"
-                    >
-                      <Link to="/profile/edit">
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit Profile
-                      </Link>
-                    </Button>
-                  </div>
-                  <div className="flex items-center gap-3 text-slate-600">
-                    <span className="font-medium">@{profile?.username}</span>
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <h1 className="text-2xl sm:text-3xl font-bold leading-tight text-slate-900 break-words">
+                    {displayName}
+                  </h1>
+                  <div className="flex items-center gap-2 sm:gap-3 text-slate-600 flex-wrap">
+                    <span className="font-medium">@{username}</span>
                     {profile?.department && (
                       <>
                         <span className="text-slate-300">|</span>
@@ -250,7 +289,27 @@ export default function ProfileOverview() {
                       </>
                     )}
                   </div>
+                  {highestMembership && hasHighPosition && (
+                    <div className="inline-flex items-center gap-2 mt-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
+                      <Award className="h-4 w-4 text-amber-700" />
+                      <span className="font-semibold">{highestMembership.positionDisplayName}</span>
+                      {highestClubName && <span className="text-amber-400">|</span>}
+                      {highestClubName && <span className="font-medium">{highestClubName}</span>}
+                    </div>
+                  )}
                 </div>
+
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 rounded-full border-2 border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 font-semibold px-4 h-9 w-fit"
+                >
+                  <Link to="/profile/edit">
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit Profile
+                  </Link>
+                </Button>
               </div>
             </div>
           </div>
@@ -355,6 +414,8 @@ export default function ProfileOverview() {
                   const isPresidentMember = isPresidentPosition(membership.position);
                   const isVicePresidentMember = isVicePresidentPosition(membership.position);
                   const normalizedPosition = normalizePosition(membership.position);
+                  const membershipClubLabel = getClubLabel(membership);
+                  const positionLabel = membership.positionDisplayName || toTitleCase(membership.position) || 'Member';
 
                   return (
                     <div
@@ -371,7 +432,7 @@ export default function ProfileOverview() {
                         <div className="flex-1">
                           <div className="flex items-center gap-2 flex-wrap mb-2">
                             <Badge className={`${clubTypeColors[membership.clubType] || 'bg-gray-100'} text-xs font-semibold px-3 py-1`}>
-                              {membership.clubName}
+                              {membershipClubLabel}
                             </Badge>
                             {membership.isLeadership && (
                               <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-xs font-bold gap-1 flex items-center">
@@ -387,7 +448,7 @@ export default function ProfileOverview() {
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <Badge variant="outline" className={`${positionColors[membership.position] || ''} text-xs font-semibold`}>
-                              {membership.positionDisplayName}
+                              {positionLabel}
                             </Badge>
                             <span className="text-xs text-slate-600 font-medium">
                               • Joined {new Date(membership.joinedAt).toLocaleDateString('en-US', {

@@ -144,7 +144,7 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
     }
 
     if (error.response?.status === 500) {
-      return 'Cannot reach the study area API. Make sure the backend is running on http://localhost:5000.';
+      return 'Cannot reach the study area API. Make sure the backend is running on http://localhost:5001.';
     }
 
     return error.message ?? fallback;

@@ -6,24 +6,124 @@ using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.EventManagement;
 using UniVerse.Api.Models;
 using UniVerse.Api.Services.EventManagement;
+using UniVerse.Api.Services.Media;
 
 namespace UniVerse.Api.Controllers;
 
 [ApiController]
 [Route("api/event-management")]
-[Authorize]
 public class EventManagementController : ControllerBase
 {
     private readonly IEventManagementService _service;
+    private readonly ICloudinaryMediaService _cloudinaryService;
     private readonly AppDbContext _context;
 
-    public EventManagementController(IEventManagementService service, AppDbContext context)
+    public EventManagementController(
+        IEventManagementService service,
+        ICloudinaryMediaService cloudinaryService,
+        AppDbContext context)
     {
         _service = service;
+        _cloudinaryService = cloudinaryService;
         _context = context;
     }
 
+    #region Public Endpoints (No Auth Required)
+
+    [HttpGet("public/events")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetPublicEvents([FromQuery] string? category, [FromQuery] string? search)
+    {
+        var result = await _service.GetPublicEventsAsync(category, search);
+        return Ok(result.Data);
+    }
+
+    [HttpGet("public/events/{id:int}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetPublicEvent(int id)
+    {
+        var result = await _service.GetPublicEventAsync(id);
+        if (!result.Success)
+            return NotFound(new { message = result.Message });
+        return Ok(result.Data);
+    }
+
+    [HttpGet("public/featured")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetFeaturedEvents()
+    {
+        var result = await _service.GetFeaturedEventsAsync();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("public/past")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetPastEvents([FromQuery] int count = 10)
+    {
+        var result = await _service.GetPastEventsAsync(count);
+        return Ok(result.Data);
+    }
+
+    [HttpGet("public/categories")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetCategories()
+    {
+        var result = await _service.GetCategoriesAsync();
+        return Ok(new { categories = result.Data });
+    }
+
+    #endregion
+
+    #region Event Registration (Auth Required)
+
+    [HttpPost("events/{eventId:int}/register")]
+    [Authorize]
+    public async Task<IActionResult> RegisterForEvent(int eventId, [FromBody] RegisterForEventDto? dto)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.RegisterForEventAsync(eventId, userId, dto?.Notes);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(result.Data);
+    }
+
+    [HttpDelete("events/{eventId:int}/register")]
+    [Authorize]
+    public async Task<IActionResult> CancelRegistration(int eventId)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.CancelRegistrationAsync(eventId, userId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpGet("events/{eventId:int}/registration-status")]
+    [Authorize]
+    public async Task<IActionResult> CheckRegistrationStatus(int eventId)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.IsUserRegisteredAsync(eventId, userId);
+        return Ok(new { isRegistered = result.Data });
+    }
+
+    #endregion
+
+    #region Dashboard & Management (Event Mgmt Club + Admin)
+
     [HttpGet("dashboard")]
+    [Authorize]
     public async Task<IActionResult> GetDashboard()
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -34,6 +134,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpGet("functions")]
+    [Authorize]
     public async Task<IActionResult> GetFunctions()
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -44,6 +145,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpGet("functions/{id:int}")]
+    [Authorize]
     public async Task<IActionResult> GetFunction(int id)
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -57,6 +159,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpPost("functions")]
+    [Authorize]
     public async Task<IActionResult> CreateFunction([FromBody] CreateEventFunctionDto dto)
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -73,7 +176,139 @@ public class EventManagementController : ControllerBase
         return Ok(result.Data);
     }
 
+    [HttpPut("functions/{id:int}")]
+    [Authorize]
+    public async Task<IActionResult> UpdateFunction(int id, [FromBody] UpdateEventFunctionDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var userId = GetUserId();
+        var result = await _service.UpdateFunctionAsync(id, dto, userId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(result.Data);
+    }
+
+    [HttpDelete("functions/{id:int}")]
+    [Authorize]
+    public async Task<IActionResult> DeleteFunction(int id)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var userId = GetUserId();
+        var result = await _service.DeleteFunctionAsync(id, userId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpPost("functions/{id:int}/image")]
+    [Authorize]
+    public async Task<IActionResult> UploadEventImage(int id, IFormFile file)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "No file provided." });
+
+        var allowedTypes = new[] { "image/jpeg", "image/png", "image/webp", "image/gif" };
+        if (!allowedTypes.Contains(file.ContentType.ToLowerInvariant()))
+            return BadRequest(new { message = "Invalid file type. Only JPEG, PNG, WebP and GIF are allowed." });
+
+        if (file.Length > 10 * 1024 * 1024) // 10MB
+            return BadRequest(new { message = "File size exceeds 10MB limit." });
+
+        try
+        {
+            // Get existing function to delete old image
+            var existingFunction = await _context.EventFunctions.FindAsync(id);
+            if (existingFunction == null)
+                return NotFound(new { message = "Event not found." });
+
+            // Delete old image if exists
+            if (!string.IsNullOrEmpty(existingFunction.CloudinaryPublicId))
+            {
+                await _cloudinaryService.DeleteImageAsync(existingFunction.CloudinaryPublicId);
+            }
+
+            // Upload new image
+            var uploadResult = await _cloudinaryService.UploadEventImageAsync(file, id);
+
+            // Update function with image info
+            var result = await _service.UpdateFunctionImageAsync(id, uploadResult.SecureUrl, uploadResult.ThumbnailUrl, uploadResult.PublicId);
+            if (!result.Success)
+                return BadRequest(new { message = result.Message });
+
+            return Ok(result.Data);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = $"Failed to upload image: {ex.Message}" });
+        }
+    }
+
+    [HttpDelete("functions/{id:int}/image")]
+    [Authorize]
+    public async Task<IActionResult> DeleteEventImage(int id)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var function = await _context.EventFunctions.FindAsync(id);
+        if (function == null)
+            return NotFound(new { message = "Event not found." });
+
+        if (!string.IsNullOrEmpty(function.CloudinaryPublicId))
+        {
+            await _cloudinaryService.DeleteImageAsync(function.CloudinaryPublicId);
+        }
+
+        function.ImageUrl = null;
+        function.ThumbnailUrl = null;
+        function.CloudinaryPublicId = null;
+        function.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return Ok(new { message = "Image deleted successfully." });
+    }
+
+    [HttpGet("functions/{id:int}/registrations")]
+    [Authorize]
+    public async Task<IActionResult> GetEventRegistrations(int id)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.GetEventRegistrationsAsync(id);
+        return Ok(result.Data);
+    }
+
+    [HttpPost("registrations/{registrationId:int}/attendance")]
+    [Authorize]
+    public async Task<IActionResult> MarkAttendance(int registrationId, [FromBody] MarkAttendanceDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var userId = GetUserId();
+        var result = await _service.MarkAttendanceAsync(registrationId, dto.Attended, userId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
+    #endregion
+
+    #region Members Management
+
     [HttpGet("members")]
+    [Authorize]
     public async Task<IActionResult> GetMembers()
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -84,6 +319,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpGet("users/search")]
+    [Authorize]
     public async Task<IActionResult> SearchUsers([FromQuery] string? q)
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -94,6 +330,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpGet("member-requests")]
+    [Authorize]
     public async Task<IActionResult> GetPendingRequests()
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -104,6 +341,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpPost("member-requests")]
+    [Authorize]
     public async Task<IActionResult> CreateRequest([FromBody] CreateEventMemberRequestDto dto)
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -120,6 +358,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpPost("member-requests/{id:int}/review")]
+    [Authorize]
     public async Task<IActionResult> ReviewRequest(int id, [FromBody] ReviewEventMemberRequestDto dto)
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -133,6 +372,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpGet("members/summary")]
+    [Authorize]
     public async Task<IActionResult> GetMemberSummary()
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -143,6 +383,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpPut("members/{membershipId:int}/position")]
+    [Authorize]
     public async Task<IActionResult> UpdateMemberPosition(int membershipId, [FromBody] UpdateEventMemberPositionDto dto)
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -159,6 +400,7 @@ public class EventManagementController : ControllerBase
     }
 
     [HttpDelete("members/{membershipId:int}")]
+    [Authorize]
     public async Task<IActionResult> RemoveMember(int membershipId)
     {
         var allowed = await EnsureEventLeaderOrAdminAsync();
@@ -170,6 +412,168 @@ public class EventManagementController : ControllerBase
 
         return Ok(new { message = result.Message });
     }
+
+    #endregion
+
+    #region Activity Management
+
+    [HttpGet("functions/{functionId:int}/activities")]
+    [Authorize]
+    public async Task<IActionResult> GetActivities(int functionId)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.GetActivitiesAsync(functionId);
+        return Ok(result.Data);
+    }
+
+    [HttpGet("activities/{activityId:int}")]
+    [Authorize]
+    public async Task<IActionResult> GetActivity(int activityId)
+    {
+        var result = await _service.GetActivityAsync(activityId);
+        if (!result.Success)
+            return NotFound(new { message = result.Message });
+        return Ok(result.Data);
+    }
+
+    [HttpPost("functions/{functionId:int}/activities")]
+    [Authorize]
+    public async Task<IActionResult> CreateActivity(int functionId, [FromBody] CreateEventActivityDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.CreateActivityAsync(functionId, dto);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(result.Data);
+    }
+
+    [HttpPut("activities/{activityId:int}")]
+    [Authorize]
+    public async Task<IActionResult> UpdateActivity(int activityId, [FromBody] UpdateEventActivityDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.UpdateActivityAsync(activityId, dto);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(result.Data);
+    }
+
+    [HttpDelete("activities/{activityId:int}")]
+    [Authorize]
+    public async Task<IActionResult> DeleteActivity(int activityId)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.DeleteActivityAsync(activityId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    #endregion
+
+    #region Activity Participation
+
+    [HttpPost("activities/{activityId:int}/join")]
+    [Authorize]
+    public async Task<IActionResult> JoinActivity(int activityId, [FromBody] JoinActivityDto? dto)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.JoinActivityAsync(activityId, userId, dto?.Notes);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(result.Data);
+    }
+
+    [HttpDelete("activities/{activityId:int}/leave")]
+    [Authorize]
+    public async Task<IActionResult> LeaveActivity(int activityId)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.LeaveActivityAsync(activityId, userId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpGet("activities/{activityId:int}/participants")]
+    [Authorize]
+    public async Task<IActionResult> GetActivityParticipants(int activityId)
+    {
+        var result = await _service.GetActivityParticipantsAsync(activityId);
+        return Ok(result.Data);
+    }
+
+    [HttpGet("activities/{activityId:int}/participation-status")]
+    [Authorize]
+    public async Task<IActionResult> CheckActivityParticipation(int activityId)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.IsUserParticipantAsync(activityId, userId);
+        return Ok(new { isParticipant = result.Data });
+    }
+
+    #endregion
+
+    #region Volunteer Management
+
+    [HttpGet("volunteers")]
+    [Authorize]
+    public async Task<IActionResult> GetAllVolunteers()
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.GetAllVolunteerOpportunitiesAsync();
+        return Ok(result.Data);
+    }
+
+    [HttpPost("volunteer-opportunities/{opportunityId:int}/apply")]
+    [Authorize]
+    public async Task<IActionResult> ApplyForVolunteer(int opportunityId, [FromBody] ApplyForVolunteerDto? dto)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.ApplyForVolunteerAsync(opportunityId, userId, dto?.Notes);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpPost("volunteer-applications/{applicationId:int}/review")]
+    [Authorize]
+    public async Task<IActionResult> ReviewVolunteerApplication(int applicationId, [FromBody] ReviewVolunteerApplicationDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.ReviewVolunteerApplicationAsync(applicationId, dto.Approve, GetUserId());
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    #endregion
+
+    #region Helpers
 
     private int GetUserId()
     {
@@ -191,15 +595,13 @@ public class EventManagementController : ControllerBase
         if (userId <= 0)
             return Unauthorized(new { message = "Invalid user context." });
 
-        // Check if user has Event Management leadership position
-        // Inline the leadership check to avoid EF translation issues
         var canAccess = await _context.ClubMemberships.AnyAsync(m =>
             m.UserId == userId &&
             m.IsActive &&
             m.ClubType == Clubs.EventManagement &&
-            (m.Position == ClubPositions.President || 
-             m.Position == ClubPositions.VicePresident || 
-             m.Position == ClubPositions.Secretary || 
+            (m.Position == ClubPositions.President ||
+             m.Position == ClubPositions.VicePresident ||
+             m.Position == ClubPositions.Secretary ||
              m.Position == ClubPositions.Treasurer));
 
         if (!canAccess)
@@ -207,4 +609,6 @@ public class EventManagementController : ControllerBase
 
         return null;
     }
+
+    #endregion
 }
