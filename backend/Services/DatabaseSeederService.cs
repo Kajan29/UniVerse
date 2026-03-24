@@ -291,6 +291,16 @@ public class DatabaseSeederService : IDatabaseSeederService
             _logger.LogWarning(ex, "[Seeder] Admin seeding failed - admin may already exist");
         }
 
+        // Seed media gallery sample data
+        try
+        {
+            await SeedMediaGalleryAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Media gallery seeding failed");
+        }
+
         _logger.LogInformation("========================================");
         _logger.LogInformation("  Database Seeding Complete!");
         _logger.LogInformation("========================================");
@@ -391,5 +401,134 @@ public class DatabaseSeederService : IDatabaseSeederService
             pw[i] = all[rng.Next(all.Length)];
 
         return new string(pw.OrderBy(_ => rng.Next()).ToArray());
+    }
+
+    private async Task SeedMediaGalleryAsync()
+    {
+        // Check if media gallery images already exist
+        if (await _context.Set<MediaGalleryImage>().AnyAsync())
+        {
+            _logger.LogInformation("[Seeder] Media gallery images already exist, skipping...");
+            return;
+        }
+
+        // Get admin to use as uploader (fallback)
+        var admin = await _context.Admins.FirstOrDefaultAsync();
+
+        // Get media club members if any exist
+        var mediaMembers = await _context.ClubMemberships
+            .Where(m => m.ClubType == Clubs.MediaClub && m.IsActive)
+            .Include(m => m.User)
+            .ToListAsync();
+
+        var random = new Random();
+        var baseDate = DateTime.UtcNow;
+
+        // Sample university-related images using Unsplash (free to use)
+        var sampleImages = new List<(string Title, string Category, string[] Tags, string ImageUrl)>
+        {
+            // Events Category
+            ("Graduation Ceremony 2024", "Events", new[] { "graduation", "ceremony", "celebration" }, "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1200"),
+            ("Annual Tech Fest Opening", "Events", new[] { "tech", "fest", "innovation" }, "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200"),
+            ("Cultural Night Performance", "Events", new[] { "culture", "performance", "dance" }, "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200"),
+            ("Welcome Freshers Party", "Events", new[] { "freshers", "welcome", "party" }, "https://images.unsplash.com/photo-1529543544277-750e320ce553?w=1200"),
+            ("Annual Day Celebration", "Events", new[] { "annual", "celebration", "awards" }, "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=1200"),
+            ("Science Exhibition 2024", "Events", new[] { "science", "exhibition", "projects" }, "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=1200"),
+            ("Music Concert Night", "Events", new[] { "music", "concert", "band" }, "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=1200"),
+            ("Entrepreneurship Summit", "Events", new[] { "startup", "business", "summit" }, "https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=1200"),
+
+            // Sports Category
+            ("Inter-College Basketball Finals", "Sports", new[] { "basketball", "finals", "competition" }, "https://images.unsplash.com/photo-1546519638-68e109498ffc?w=1200"),
+            ("Football Championship Match", "Sports", new[] { "football", "championship", "team" }, "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1200"),
+            ("Swimming Competition", "Sports", new[] { "swimming", "pool", "competition" }, "https://images.unsplash.com/photo-1519315901367-f34ff9154487?w=1200"),
+            ("Cricket Tournament Victory", "Sports", new[] { "cricket", "tournament", "victory" }, "https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=1200"),
+            ("Tennis Singles Final", "Sports", new[] { "tennis", "singles", "final" }, "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=1200"),
+            ("Badminton Championship", "Sports", new[] { "badminton", "championship", "sports" }, "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=1200"),
+            ("Athletics Day", "Sports", new[] { "athletics", "track", "running" }, "https://images.unsplash.com/photo-1461896836934- voices-of-the-earth?w=1200"),
+            ("Volleyball Tournament", "Sports", new[] { "volleyball", "team", "tournament" }, "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?w=1200"),
+
+            // Academic Category
+            ("Library Study Session", "Academic", new[] { "library", "study", "books" }, "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=1200"),
+            ("Computer Lab Session", "Academic", new[] { "computer", "lab", "coding" }, "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200"),
+            ("Chemistry Lab Experiment", "Academic", new[] { "chemistry", "lab", "experiment" }, "https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200"),
+            ("Guest Lecture Series", "Academic", new[] { "lecture", "guest", "seminar" }, "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=1200"),
+            ("Research Presentation", "Academic", new[] { "research", "presentation", "thesis" }, "https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?w=1200"),
+            ("Workshop on AI/ML", "Academic", new[] { "workshop", "AI", "machine learning" }, "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=1200"),
+
+            // Campus Life Category
+            ("Campus Main Building", "General", new[] { "campus", "building", "architecture" }, "https://images.unsplash.com/photo-1562774053-701939374585?w=1200"),
+            ("Student Lounge Area", "General", new[] { "lounge", "students", "hangout" }, "https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=1200"),
+            ("Campus Garden View", "General", new[] { "garden", "nature", "campus" }, "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1200"),
+            ("Cafeteria During Lunch", "General", new[] { "cafeteria", "food", "students" }, "https://images.unsplash.com/photo-1567521464027-f127ff144326?w=1200"),
+            ("Sunset at Campus", "General", new[] { "sunset", "evening", "beautiful" }, "https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?w=1200"),
+            ("Campus Aerial View", "General", new[] { "aerial", "drone", "campus" }, "https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?w=1200"),
+
+            // Media Club Category
+            ("Photography Workshop", "Media Club", new[] { "photography", "workshop", "camera" }, "https://images.unsplash.com/photo-1542038784456-1ea8e935640e?w=1200"),
+            ("Video Production Team", "Media Club", new[] { "video", "production", "team" }, "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=1200"),
+            ("Media Club Meeting", "Media Club", new[] { "meeting", "club", "planning" }, "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=1200"),
+            ("Drone Photography Session", "Media Club", new[] { "drone", "photography", "aerial" }, "https://images.unsplash.com/photo-1473968512647-3e447244af8f?w=1200"),
+            ("Photo Editing Workshop", "Media Club", new[] { "editing", "photoshop", "workshop" }, "https://images.unsplash.com/photo-1572044162444-ad60f128bdea?w=1200"),
+            ("Behind the Scenes", "Media Club", new[] { "BTS", "filming", "production" }, "https://images.unsplash.com/photo-1485846234645-a62644f84728?w=1200"),
+        };
+
+        var galleryImages = new List<MediaGalleryImage>();
+
+        for (int i = 0; i < sampleImages.Count; i++)
+        {
+            var (title, category, tags, imageUrl) = sampleImages[i];
+
+            // Randomly assign to media club members or admin
+            int? uploadedByUserId = null;
+            int? uploadedByAdminId = null;
+            string uploadedByName;
+
+            if (mediaMembers.Count > 0 && random.NextDouble() > 0.3)
+            {
+                var member = mediaMembers[random.Next(mediaMembers.Count)];
+                uploadedByUserId = member.UserId;
+                uploadedByName = member.User != null
+                    ? $"{member.User.FirstName} {member.User.LastName}".Trim()
+                    : "Media Club Member";
+            }
+            else if (admin != null)
+            {
+                uploadedByAdminId = admin.Id;
+                uploadedByName = $"{admin.FirstName} {admin.LastName}".Trim();
+            }
+            else
+            {
+                uploadedByName = "System";
+            }
+
+            // Create image with varied dates over the past 3 months
+            var daysAgo = random.Next(0, 90);
+            var hoursAgo = random.Next(0, 24);
+            var createdAt = baseDate.AddDays(-daysAgo).AddHours(-hoursAgo);
+
+            galleryImages.Add(new MediaGalleryImage
+            {
+                Title = title,
+                ImageUrl = imageUrl,
+                CloudinaryPublicId = $"seed_{i}_{Guid.NewGuid():N}",
+                Category = category,
+                TagsJson = System.Text.Json.JsonSerializer.Serialize(tags),
+                IsApproved = random.NextDouble() > 0.1, // 90% approved
+                FileSizeBytes = random.Next(500000, 5000000), // 500KB to 5MB
+                Width = 1200,
+                Height = random.Next(700, 900),
+                Format = "jpg",
+                UploadedByUserId = uploadedByUserId,
+                UploadedByAdminId = uploadedByAdminId,
+                UploadedByName = uploadedByName,
+                CreatedAtUtc = createdAt,
+                UpdatedAtUtc = createdAt
+            });
+        }
+
+        await _context.Set<MediaGalleryImage>().AddRangeAsync(galleryImages);
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("[Seeder] ✅ Created {Count} media gallery images", galleryImages.Count);
     }
 }

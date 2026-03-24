@@ -1,5 +1,5 @@
 import api from './api';
-import type { GalleryImage, UploadPayload } from '@/types/media';
+import type { GalleryImage, UploadPayload, UpdatePayload } from '@/types/media';
 
 export const mediaGalleryService = {
   async list(includeAll = false, category?: string, search?: string): Promise<GalleryImage[]> {
@@ -22,6 +22,24 @@ export const mediaGalleryService = {
     formData.append('tags', payload.tags.join(','));
 
     const response = await api.post('/media/gallery', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+
+    return response.data?.data ?? response.data;
+  },
+
+  async update(imageId: number, payload: UpdatePayload): Promise<GalleryImage> {
+    const formData = new FormData();
+    if (payload.file) {
+      formData.append('file', payload.file);
+    }
+    formData.append('title', payload.title);
+    formData.append('category', payload.category);
+    formData.append('tags', payload.tags.join(','));
+
+    const response = await api.put(`/media/gallery/${imageId}`, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },

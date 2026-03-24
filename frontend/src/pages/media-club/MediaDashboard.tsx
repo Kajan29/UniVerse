@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, Sparkles, Image, CheckCircle, Camera, Palette, Clock, HardDrive, TrendingUp, ArrowRight } from 'lucide-react';
+import { Upload, Sparkles, Image, CheckCircle, Camera, Palette, Clock, HardDrive, ArrowRight, Loader2, AlertCircle, RefreshCw, Database } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useMediaAnalytics } from '@/hooks/useMediaAnalytics';
+import { mediaAnalyticsService } from '@/services/mediaAnalyticsService';
 import type { ActivityItem } from '@/types/media';
 
 const fadeIn = {
@@ -38,7 +39,55 @@ const activityColor = (type: ActivityItem['type']) => {
 
 const MediaDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { stats, recentActivity } = useMediaAnalytics();
+  const { stats, recentActivity, loading, error, refetch } = useMediaAnalytics();
+  const [seeding, setSeeding] = useState(false);
+  const [seedMessage, setSeedMessage] = useState<string | null>(null);
+
+  const handleSeedData = async () => {
+    setSeeding(true);
+    setSeedMessage(null);
+    try {
+      const result = await mediaAnalyticsService.seedSampleData(true);
+      setSeedMessage(result.message);
+      // Refresh data after seeding
+      setTimeout(() => {
+        refetch();
+        setSeedMessage(null);
+      }, 2000);
+    } catch (err) {
+      setSeedMessage('Failed to seed data. Make sure you are logged in as an admin.');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
+        <p className="text-gray-600">Loading dashboard...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <div className="p-4 rounded-full bg-red-50">
+          <AlertCircle className="w-10 h-10 text-red-500" />
+        </div>
+        <p className="text-gray-900 font-medium">Failed to load dashboard</p>
+        <p className="text-gray-600 text-sm">{error}</p>
+        <button
+          onClick={refetch}
+          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -66,6 +115,49 @@ const MediaDashboard: React.FC = () => {
         </div>
       </motion.div>
 
+      {/* Empty State - Seed Sample Data */}
+      {stats.totalImages === 0 && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-2xl p-6"
+        >
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="p-3 rounded-xl bg-white shadow-sm">
+              <Database className="w-8 h-8 text-indigo-600" />
+            </div>
+            <div className="flex-1 text-center sm:text-left">
+              <h3 className="font-semibold text-gray-900">No Images Yet</h3>
+              <p className="text-sm text-gray-600 mt-1">
+                Your gallery is empty. Add sample university images to get started with analytics.
+              </p>
+              {seedMessage && (
+                <p className={`text-sm mt-2 ${seedMessage.includes('Failed') ? 'text-red-600' : 'text-green-600'}`}>
+                  {seedMessage}
+                </p>
+              )}
+            </div>
+            <button
+              onClick={handleSeedData}
+              disabled={seeding}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/20"
+            >
+              {seeding ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Seeding...
+                </>
+              ) : (
+                <>
+                  <Database className="w-4 h-4" />
+                  Add Sample Data
+                </>
+              )}
+            </button>
+          </div>
+        </motion.div>
+      )}
+
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {statConfig.map(({ key, label, icon: Icon, colorClass }, i) => (
@@ -80,19 +172,13 @@ const MediaDashboard: React.FC = () => {
               <div>
                 <p className="text-sm text-gray-600">{label}</p>
                 <p className="text-2xl font-bold text-slate-900 mt-1">
-                  {stats?.[key]?.toLocaleString?.() ?? stats?.[key]}
+                  {stats?.[key]?.toLocaleString?.() ?? stats?.[key] ?? 0}
                 </p>
               </div>
               <div className={`w-10 h-10 rounded-lg ${colorClass} flex items-center justify-center text-white shadow-lg`}>
                 <Icon className="w-5 h-5" />
               </div>
             </div>
-            {key === 'storageUsed' ? null : (
-              <div className="mt-3 flex items-center gap-1 text-xs text-green-600">
-                <TrendingUp className="w-3 h-3" />
-                <span>+{12 + i * 3}% this month</span>
-              </div>
-            )}
           </motion.div>
         ))}
       </div>
@@ -108,24 +194,38 @@ const MediaDashboard: React.FC = () => {
         >
           <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
             <h2 className="font-semibold text-slate-900">Recent Activity</h2>
-            <span className="text-xs text-gray-500">Last 24 hours</span>
+            <button
+              onClick={refetch}
+              className="p-1.5 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              title="Refresh"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
           </div>
-          <div className="divide-y divide-gray-200">
-            {recentActivity.map((item) => (
-              <div key={item.id} className="px-5 py-3.5 flex items-center gap-4 hover:bg-gray-50 transition-colors">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${activityColor(item.type)}`}>
-                  {activityIcon(item.type)}
+          {recentActivity.length > 0 ? (
+            <div className="divide-y divide-gray-200">
+              {recentActivity.map((item) => (
+                <div key={item.id} className="px-5 py-3.5 flex items-center gap-4 hover:bg-gray-50 transition-colors">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${activityColor(item.type)}`}>
+                    {activityIcon(item.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-slate-900">
+                      <span className="font-medium">{item.user}</span>{' '}
+                      <span className="text-gray-600">{item.message}</span>
+                    </p>
+                  </div>
+                  <span className="text-xs text-gray-500 whitespace-nowrap">{item.time}</span>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-slate-900">
-                    <span className="font-medium">{item.user}</span>{' '}
-                    <span className="text-gray-600">{item.message}</span>
-                  </p>
-                </div>
-                <span className="text-xs text-gray-500 whitespace-nowrap">{item.time}</span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="px-5 py-12 text-center text-gray-500">
+              <Upload className="w-8 h-8 mx-auto mb-2 text-gray-400" />
+              <p>No recent activity</p>
+              <p className="text-sm mt-1">Upload images to see activity here</p>
+            </div>
+          )}
         </motion.div>
 
         {/* Quick Actions */}
@@ -143,7 +243,7 @@ const MediaDashboard: React.FC = () => {
               { icon: Upload, label: 'Upload Image', to: '/media/gallery', color: 'text-indigo-600' },
               { icon: Sparkles, label: 'Generate Poster', to: '/media/ai-poster', color: 'text-purple-600' },
               { icon: Image, label: 'Change Hero Image', to: '/media/hero', color: 'text-cyan-600' },
-              { icon: CheckCircle, label: `Review Approvals (${stats?.pendingApprovals})`, to: '/media/gallery', color: 'text-orange-600' },
+              { icon: CheckCircle, label: `Review Approvals (${stats?.pendingApprovals ?? 0})`, to: '/media/gallery', color: 'text-orange-600' },
             ].map(({ icon: Icon, label, to, color }) => (
               <button
                 key={label}

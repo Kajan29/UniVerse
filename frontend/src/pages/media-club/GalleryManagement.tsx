@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Upload, Search, Trash2, Tag, CheckCircle, X, ImageIcon } from 'lucide-react';
+import { Upload, Search, Trash2, Tag, CheckCircle, X, ImageIcon, Pencil } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGallery } from '@/hooks/useGallery';
 import type { GalleryImage } from '@/types/media';
@@ -20,9 +20,20 @@ const GalleryManagement: React.FC = () => {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Edit modal state
+  const [editingImage, setEditingImage] = useState<GalleryImage | null>(null);
+  const [editFile, setEditFile] = useState<File | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState('General');
+  const [editTags, setEditTags] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editPreviewUrl, setEditPreviewUrl] = useState<string | null>(null);
 
-  const { images, pagination, deleteImages, uploadImage, loading, error } = useGallery({
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const editFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const { images, pagination, deleteImages, uploadImage, updateImage, loading, error } = useGallery({
     category: activeCategory,
     search: searchQuery,
   });
@@ -47,6 +58,66 @@ const GalleryManagement: React.FC = () => {
     setUploadCategory('General');
     setUploadTags('');
     setUploadError(null);
+  };
+
+  const openEditModal = (image: GalleryImage) => {
+    setEditingImage(image);
+    setEditFile(null);
+    setEditTitle(image.title);
+    setEditCategory(image.category);
+    setEditTags(image.tags.join(', '));
+    setEditError(null);
+    setEditPreviewUrl(null);
+  };
+
+  const resetEditForm = () => {
+    setEditingImage(null);
+    setEditFile(null);
+    setEditTitle('');
+    setEditCategory('General');
+    setEditTags('');
+    setEditError(null);
+    setEditPreviewUrl(null);
+  };
+
+  const handleEditFileChange = (file: File | null) => {
+    setEditFile(file);
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setEditPreviewUrl(url);
+    } else {
+      setEditPreviewUrl(null);
+    }
+  };
+
+  const handleUpdate = async () => {
+    if (!editingImage) return;
+
+    if (!editTitle.trim()) {
+      setEditError('Please enter an image title.');
+      return;
+    }
+
+    setEditing(true);
+    setEditError(null);
+
+    try {
+      await updateImage(editingImage.id, {
+        file: editFile || undefined,
+        title: editTitle.trim(),
+        category: editCategory,
+        tags: editTags
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+      });
+
+      resetEditForm();
+    } catch (err: any) {
+      setEditError(err?.response?.data?.message || err?.message || 'Failed to update image.');
+    } finally {
+      setEditing(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -209,6 +280,17 @@ const GalleryManagement: React.FC = () => {
                   </span>
                 )}
 
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEditModal(img);
+                  }}
+                  className={`absolute ${img.isApproved ? 'top-2.5 right-2.5' : 'top-2.5 right-[70px]'} w-7 h-7 rounded-md bg-white/90 shadow-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all hover:bg-blue-50`}
+                  title="Edit image"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-blue-600" />
+                </button>
+
                 <div className="p-3">
                   <h3 className="text-sm font-medium text-gray-900 truncate">{img.title}</h3>
                   <div className="flex items-center justify-between mt-1.5">
@@ -346,6 +428,126 @@ const GalleryManagement: React.FC = () => {
                   className="px-6 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md disabled:opacity-60"
                 >
                   {uploading ? 'Uploading...' : 'Upload'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Image Modal */}
+      <AnimatePresence>
+        {editingImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40"
+            onClick={resetEditForm}
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg bg-white rounded-2xl shadow-lg border border-gray-200 p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-gray-900">Edit Image</h2>
+                <button
+                  onClick={resetEditForm}
+                  className="text-gray-600 hover:text-gray-900"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <input
+                ref={editFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => handleEditFileChange(e.target.files?.[0] ?? null)}
+                className="hidden"
+              />
+
+              {/* Current/Preview Image */}
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-gray-700">Image</label>
+                <div className="relative rounded-xl overflow-hidden border border-gray-200">
+                  <div className="aspect-video bg-gray-100">
+                    <img
+                      src={editPreviewUrl || editingImage.imageURL}
+                      alt={editingImage.title}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => editFileInputRef.current?.click()}
+                    className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 hover:opacity-100 transition-opacity"
+                  >
+                    <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/90 text-sm font-medium text-gray-900">
+                      <Upload className="w-4 h-4" />
+                      Change Image
+                    </div>
+                  </button>
+                </div>
+                {editFile && (
+                  <p className="text-xs text-green-600">New image selected: {editFile.name}</p>
+                )}
+                <p className="text-xs text-gray-500">Click the image to replace it. PNG, JPG, WEBP up to 10MB</p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-sm font-medium text-gray-700">Title</label>
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  placeholder="Image title"
+                  className="w-full px-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-sm font-medium text-gray-700">Category</label>
+                <select
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-sm font-medium text-gray-700">Tags</label>
+                <input
+                  type="text"
+                  value={editTags}
+                  onChange={(e) => setEditTags(e.target.value)}
+                  placeholder="Tags (comma-separated)"
+                  className="w-full px-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {editError && <p className="text-sm text-red-600">{editError}</p>}
+
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={resetEditForm}
+                  className="px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleUpdate}
+                  disabled={editing}
+                  className="px-6 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md disabled:opacity-60"
+                >
+                  {editing ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </motion.div>

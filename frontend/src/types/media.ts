@@ -69,6 +69,13 @@ export interface UploadPayload {
   tags: string[];
 }
 
+export interface UpdatePayload {
+  file?: File;
+  title: string;
+  category: string;
+  tags: string[];
+}
+
 export interface PosterGenerationPayload {
   prompt: string;
   style: PosterStyle;

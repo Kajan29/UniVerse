@@ -99,6 +99,84 @@ public class MediaGalleryService : IMediaGalleryService
         return true;
     }
 
+    public async Task<GalleryImageDto?> UpdateGalleryImageAsync(int imageId, UpdateGalleryImageDto dto, CancellationToken cancellationToken = default)
+    {
+        var image = await _context.Set<MediaGalleryImage>().FirstOrDefaultAsync(x => x.Id == imageId, cancellationToken);
+        if (image == null)
+        {
+            return null;
+        }
+
+        ValidateUpdate(dto);
+
+        // If a new file is provided, upload it to Cloudinary and delete the old one
+        if (dto.File != null && dto.File.Length > 0)
+        {
+            // Store old public ID to delete after successful upload
+            var oldCloudinaryPublicId = image.CloudinaryPublicId;
+
+            // Upload new image to Cloudinary
+            var uploadResult = await _cloudinaryMediaService.UploadImageAsync(dto.File, cancellationToken);
+
+            // Update image with new Cloudinary data
+            image.ImageUrl = uploadResult.SecureUrl;
+            image.CloudinaryPublicId = uploadResult.PublicId;
+            image.FileSizeBytes = uploadResult.Bytes;
+            image.Width = uploadResult.Width;
+            image.Height = uploadResult.Height;
+            image.Format = uploadResult.Format;
+
+            // Delete old image from Cloudinary (only if it's not a seed image)
+            if (!string.IsNullOrEmpty(oldCloudinaryPublicId) && !oldCloudinaryPublicId.StartsWith("seed_"))
+            {
+                await _cloudinaryMediaService.DeleteImageAsync(oldCloudinaryPublicId, cancellationToken);
+            }
+        }
+
+        // Update metadata fields
+        image.Title = dto.Title.Trim();
+        image.Category = dto.Category.Trim();
+        image.TagsJson = JsonSerializer.Serialize(ParseTags(dto.Tags));
+        image.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return MapToDto(image);
+    }
+
+    private static void ValidateUpdate(UpdateGalleryImageDto dto)
+    {
+        if (dto.File != null)
+        {
+            if (dto.File.Length > 10 * 1024 * 1024)
+            {
+                throw new InvalidOperationException("Image size must be less than or equal to 10MB.");
+            }
+
+            var extension = Path.GetExtension(dto.File.FileName).ToLowerInvariant();
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            if (!allowedExtensions.Contains(extension))
+            {
+                throw new InvalidOperationException("Only JPG, PNG and WEBP images are allowed.");
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            throw new InvalidOperationException("Image title is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Category))
+        {
+            throw new InvalidOperationException("Image category is required.");
+        }
+
+        if (!AllowedCategories.Contains(dto.Category.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Invalid image category.");
+        }
+    }
+
     private static GalleryImageDto MapToDto(MediaGalleryImage image)
     {
         var tags = ParseTagsFromJson(image.TagsJson);

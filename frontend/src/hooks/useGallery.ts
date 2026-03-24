@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import type { GalleryImage, UploadPayload } from '@/types/media';
+import type { GalleryImage, UploadPayload, UpdatePayload } from '@/types/media';
 import { mediaGalleryService } from '@/services/mediaGalleryService';
 
 interface UseGalleryOptions {
@@ -63,11 +63,18 @@ export const useGallery = ({ category, search, pageSize = 12 }: UseGalleryOption
     return uploaded;
   }, []);
 
+  const updateImage = useCallback(async (imageId: number, payload: UpdatePayload) => {
+    const updated = await mediaGalleryService.update(imageId, payload);
+    setImages((prev) => prev.map((img) => (img.id === imageId ? updated : img)));
+    return updated;
+  }, []);
+
   return {
     images: paged,
     allImages: filtered,
     pagination: { page, setPage, totalPages },
     uploadImage,
+    updateImage,
     deleteImages,
     loading,
     error,
