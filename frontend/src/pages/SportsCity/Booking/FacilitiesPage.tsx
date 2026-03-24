@@ -5,8 +5,11 @@ import { Facility } from '../../../types';
 import api from '../../../services/api';
 import { SportsCityLayout } from '../../../components/SportsCity/SportsCityLayout';
 
+const SPORT_FILTERS = ['All', 'Cricket', 'Football', 'Badminton', 'Basketball', 'Tennis', 'Swimming'];
+
 const FacilitiesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('All');
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,47 +32,52 @@ const FacilitiesPage: React.FC = () => {
     }
   };
 
-  // Filter facilities based on search query
-  const filteredFacilities = facilities.filter(facility =>
-    facility.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (facility.description && facility.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    facility.sportType.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredFacilities = facilities.filter(facility => {
+    const matchesSearch =
+      facility.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (facility.description?.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      facility.sportType.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter = activeFilter === 'All' || facility.sportType === activeFilter;
+    return matchesSearch && matchesFilter;
+  });
 
+  /* ── Loading ── */
   if (loading) {
     return (
       <SportsCityLayout>
-        <div className="min-h-screen flex items-center justify-center p-6">
-          <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-20 w-20 border-t-4 border-b-4 border-orange-500 mb-5"></div>
-            <p className="text-2xl font-black text-gray-900 uppercase tracking-wide">Loading Facilities...</p>
-            <p className="text-sm text-gray-500 font-semibold mt-2">Finding available sports venues</p>
+        <div className="min-h-screen flex items-center justify-center bg-gray-50">
+          <div className="text-center space-y-4">
+            <div className="w-12 h-12 mx-auto rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
+            <p className="text-sm font-medium text-gray-500">Loading facilities…</p>
           </div>
         </div>
       </SportsCityLayout>
     );
   }
 
+  /* ── Error ── */
   if (error) {
     return (
       <SportsCityLayout>
-        <div className="min-h-screen flex items-center justify-center p-6">
-          <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full text-center border-2 border-red-200">
-            <div className="inline-flex items-center justify-center w-24 h-24 bg-red-100 rounded-2xl mx-auto mb-6">
-              <svg className="w-12 h-12 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
+          <div className="bg-white rounded-2xl border border-gray-200 p-8 max-w-sm w-full text-center shadow-sm">
+            <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center">
+              <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
-            <h3 className="text-3xl font-black text-gray-900 mb-3 uppercase tracking-wide">Error Loading Facilities</h3>
-            <p className="text-gray-600 font-semibold mb-6">{error}</p>
-            <button 
+            <h3 className="text-base font-semibold text-gray-900 mb-1">Failed to load facilities</h3>
+            <p className="text-sm text-gray-500 mb-5">{error}</p>
+            <button
               onClick={fetchFacilities}
-              className="inline-flex items-center px-8 py-4 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-black uppercase tracking-wide rounded-xl transition-all duration-300 shadow-lg hover:shadow-2xl hover:scale-105 active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-semibold rounded-xl transition-all duration-200"
             >
-              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              Try Again
+              Try again
             </button>
           </div>
         </div>
@@ -77,47 +85,107 @@ const FacilitiesPage: React.FC = () => {
     );
   }
 
+  /* ── Main Page ── */
   return (
     <SportsCityLayout>
-      <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="text-center mb-10">
-            <h1 className="text-4xl sm:text-5xl font-black text-gray-900 mb-4 uppercase tracking-wide">
-              Sports Facilities
-            </h1>
-            <p className="text-lg text-gray-600 font-semibold max-w-2xl mx-auto">
-              Browse and book available sports facilities for your activities
-            </p>
-          </div>
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
 
-        {/* Search Bar */}
-        <div className="mb-8">
-          <SearchBar 
-            searchQuery={searchQuery} 
-            onSearchChange={setSearchQuery}
-            placeholder="Search facilities by name, sport, or description..."
-          />
-        </div>
-
-        {/* Facilities Grid */}
-        {filteredFacilities.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredFacilities.map(facility => (
-              <FacilityCard key={facility.id} facility={facility} />
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-20">
-            <div className="inline-flex items-center justify-center w-24 h-24 bg-gradient-to-br from-orange-50 to-red-50 rounded-2xl border-2 border-orange-200 mx-auto mb-6">
-              <svg className="w-12 h-12 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+          {/* ── Page header ── */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-2 h-2 rounded-full bg-green-500" />
+                <span className="text-xs font-medium text-green-600">
+                  {facilities.length} facilities available
+                </span>
+              </div>
+              <h1 className="text-2xl font-bold text-gray-900 leading-tight">
+                Sports Facilities
+              </h1>
+              <p className="text-sm text-gray-500 mt-0.5">
+                Browse and book campus sports venues
+              </p>
             </div>
-            <h3 className="text-2xl font-black text-gray-900 mb-2 uppercase tracking-wide">No Facilities Found</h3>
-            <p className="text-gray-600 font-semibold">Try adjusting your search criteria</p>
+
+            {/* Quick stats pill row */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {[
+                { label: 'Open now', value: String(facilities.length), color: 'bg-green-50 text-green-700 border-green-200' },
+                { label: 'Sports', value: String(SPORT_FILTERS.length - 1), color: 'bg-blue-50 text-blue-700 border-blue-200' },
+              ].map(stat => (
+                <div
+                  key={stat.label}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium ${stat.color}`}
+                >
+                  <span className="font-bold">{stat.value}</span>
+                  <span>{stat.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        )}
+
+          {/* ── Search + Filter row ── */}
+          <div className="space-y-3">
+            <SearchBar
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              placeholder="Search by name, sport, or description…"
+            />
+
+            {/* Sport filter chips */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {SPORT_FILTERS.map(sport => (
+                <button
+                  key={sport}
+                  onClick={() => setActiveFilter(sport)}
+                  className={[
+                    'px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-150',
+                    activeFilter === sport
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                      : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300 hover:text-blue-600',
+                  ].join(' ')}
+                >
+                  {sport}
+                </button>
+              ))}
+
+              {/* Results count — right side */}
+              {(searchQuery || activeFilter !== 'All') && (
+                <span className="ml-auto text-xs text-gray-400">
+                  {filteredFacilities.length} result{filteredFacilities.length !== 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* ── Grid or Empty state ── */}
+          {filteredFacilities.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              {filteredFacilities.map(facility => (
+                <FacilityCard key={facility.id} facility={facility} />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-gray-200 py-20 text-center">
+              <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-center">
+                <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+              <h3 className="text-sm font-semibold text-gray-800 mb-1">No facilities found</h3>
+              <p className="text-xs text-gray-400 mb-5">
+                Try a different sport filter or search term
+              </p>
+              <button
+                onClick={() => { setSearchQuery(''); setActiveFilter('All'); }}
+                className="px-4 py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors duration-150"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </SportsCityLayout>

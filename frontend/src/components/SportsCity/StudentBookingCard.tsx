@@ -1,86 +1,115 @@
 import React from 'react';
+import { Calendar, Clock, Zap, Users, ArrowRight, MapPin, MoreHorizontal } from 'lucide-react';
 import { BookingDto } from '../../types';
 
 interface StudentBookingCardProps {
   booking: BookingDto;
 }
 
+const STATUS_THEMES: Record<string, { label: string; chip: string; dot: string }> = {
+  Approved: { label: 'Confirmed', chip: 'bg-emerald-50 text-emerald-700 border-emerald-100/50', dot: 'bg-emerald-500' },
+  Pending: { label: 'In Review', chip: 'bg-amber-50 text-amber-700 border-amber-100/50', dot: 'bg-amber-500' },
+  Rejected: { label: 'Declined', chip: 'bg-rose-50 text-rose-700 border-rose-100/50', dot: 'bg-rose-500' },
+  Completed: { label: 'Past', chip: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' },
+  Cancelled: { label: 'Void', chip: 'bg-gray-50 text-gray-500 border-gray-100', dot: 'bg-gray-400' },
+};
+
 const StudentBookingCard: React.FC<StudentBookingCardProps> = ({ booking }) => {
-  const getStatusStyles = (status: string) => {
-    switch (status) {
-      case 'Approved': 
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'Pending': 
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'Rejected': 
-        return 'bg-red-100 text-red-800 border-red-200';
-      case 'Completed': 
-        return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'Cancelled': 
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-      default: 
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
+  const theme = STATUS_THEMES[booking.status] || STATUS_THEMES.Cancelled;
+
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    const now = new Date();
+    const isToday = d.toDateString() === now.toDateString();
+    
+    return isToday ? 'Today' : d.toLocaleDateString('en-US', { 
+      weekday: 'short', 
+      month: 'short', 
+      day: 'numeric' 
+    });
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-200 hover:border-blue-300">
-      <div className="p-5">
-        {/* Header */}
-        <div className="flex items-start justify-between mb-4">
-          <h4 className="text-lg font-bold text-gray-800 flex-1">{booking.facilityName}</h4>
-          <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${getStatusStyles(booking.status)}`}>
-            {booking.status}
-          </span>
-        </div>
+    <div className="group relative transition-all duration-500 ease-out">
+      {/* Background Glow Effect (Hover) */}
+      <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-[2rem] opacity-0 group-hover:opacity-15 blur-xl transition duration-500" />
+      
+      <div className="relative bg-white border border-slate-200/60 rounded-[1.75rem] overflow-hidden hover:border-blue-200 transition-colors duration-300 shadow-sm hover:shadow-md">
         
-        {/* Booking Details */}
-        <div className="space-y-3">
-          <div className="flex items-center text-gray-600">
-            <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center mr-3">
-              <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <span className="text-sm font-medium">{new Date(booking.bookingDate).toLocaleDateString('en-US', { 
-              weekday: 'short',
-              year: 'numeric', 
-              month: 'short', 
-              day: 'numeric' 
-            })}</span>
-          </div>
-
-          <div className="flex items-center text-gray-600">
-            <div className="w-9 h-9 rounded-lg bg-purple-50 flex items-center justify-center mr-3">
-              <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <span className="text-sm font-medium">{booking.startTime} - {booking.endTime}</span>
-          </div>
-
-          <div className="flex items-center text-gray-600">
-            <div className="w-9 h-9 rounded-lg bg-orange-50 flex items-center justify-center mr-3">
-              <svg className="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <span className="text-sm font-medium">{booking.pointsUsed} points used</span>
-          </div>
-
-          {booking.connectedPlayers && booking.connectedPlayers.length > 0 && (
-            <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
-              <div className="flex items-center text-gray-600">
-                <svg className="w-5 h-5 mr-2 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                <span className="text-sm font-medium text-gray-700">Connected Players</span>
+        {/* Top Header Section */}
+        <div className="p-6 pb-0">
+          <div className="flex justify-between items-start">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-slate-400">
+                <MapPin className="w-3.5 h-3.5" />
+                <span className="text-[10px] font-bold uppercase tracking-[0.15em]">On-Campus Facility</span>
               </div>
-              <span className="px-3 py-1 bg-indigo-100 text-indigo-800 rounded-full text-xs font-bold">
-                {booking.connectedPlayers.length}
-              </span>
+              <h3 className="text-xl font-bold text-slate-900 tracking-tight leading-tight">
+                {booking.facilityName}
+              </h3>
             </div>
-          )}
+            <button className="p-2 hover:bg-slate-50 rounded-full transition-colors">
+              <MoreHorizontal className="w-5 h-5 text-slate-400" />
+            </button>
+          </div>
+
+          {/* Status Badge */}
+          <div className={`mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-heavy tracking-wide ${theme.chip}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${theme.dot} shadow-sm animate-pulse`} />
+            {theme.label}
+          </div>
+        </div>
+
+        {/* Info Grid */}
+        <div className="px-6 py-6 grid grid-cols-2 gap-4">
+          <div className="flex items-start gap-3">
+            <div className="mt-1 w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 border border-blue-100/50">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Date</p>
+              <p className="text-sm font-bold text-slate-700">{formatDate(booking.bookingDate)}</p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <div className="mt-1 w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100/50">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Slot</p>
+              <p className="text-sm font-bold text-slate-700">{booking.startTime}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer / Connected Students */}
+        <div className="mx-6 mb-6 p-4 rounded-2xl bg-slate-50/50 border border-slate-100 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex -space-x-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="w-7 h-7 rounded-full border-2 border-white bg-slate-200 overflow-hidden ring-1 ring-slate-100">
+                  <div className="w-full h-full bg-gradient-to-br from-slate-300 to-slate-400" />
+                </div>
+              ))}
+            </div>
+            <span className="text-[11px] font-bold text-slate-500 tracking-wide">
+              {booking.connectedPlayers?.length || 0} Joined
+            </span>
+          </div>
+          
+          <button className="flex items-center gap-2 text-xs font-bold text-blue-600 hover:text-blue-700 transition-all group/btn">
+            Detail
+            <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
+          </button>
+        </div>
+
+        {/* Point/Credit Indicator (Sits at the bottom) */}
+        <div className="h-1.5 w-full bg-slate-100 flex">
+            <div 
+              className="h-full bg-blue-500 transition-all duration-1000" 
+              style={{ width: `${Math.min((booking.pointsUsed / 100) * 100, 100)}%` }}
+            />
         </div>
       </div>
     </div>

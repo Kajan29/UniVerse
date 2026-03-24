@@ -6,102 +6,90 @@ interface PointsSummaryCardProps {
 }
 
 const PointsSummaryCard: React.FC<PointsSummaryCardProps> = ({ points }) => {
-  const percentage = (points.remainingPoints / points.monthlyPoints) * 100;
-  
-  const getProgressColor = () => {
-    if (percentage >= 70) return 'bg-green-500';
-    if (percentage >= 40) return 'bg-yellow-500';
-    return 'bg-red-500';
-  };
+  const percentage = Math.round((points.remainingPoints / points.monthlyPoints) * 100);
+  const isLow = points.remainingPoints <= 5;
 
-  const getProgressGradient = () => {
-    if (percentage >= 70) return 'from-green-400 to-green-600';
-    if (percentage >= 40) return 'from-yellow-400 to-yellow-600';
-    return 'from-red-400 to-red-600';
-  };
+  const progressColor =
+    percentage >= 70 ? 'bg-green-500' :
+    percentage >= 40 ? 'bg-amber-500' :
+    'bg-red-500';
+
+  const valueColor =
+    percentage >= 70 ? 'text-green-600' :
+    percentage >= 40 ? 'text-amber-600' :
+    'text-red-600';
+
+  const badgeBg =
+    percentage >= 70 ? 'bg-green-50 text-green-700 border-green-200' :
+    percentage >= 40 ? 'bg-amber-50 text-amber-700 border-amber-200' :
+    'bg-red-50 text-red-700 border-red-200';
 
   return (
-    <div className="bg-gradient-to-br from-white to-blue-50 rounded-2xl shadow-lg p-6 border border-blue-100">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="text-2xl font-bold text-gray-800 flex items-center">
-          <svg className="w-7 h-7 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Monthly Points
-        </h3>
-        <div className={`px-4 py-2 rounded-full bg-gradient-to-r ${getProgressGradient()} text-white font-bold text-lg shadow-md`}>
-          {points.remainingPoints}/{points.monthlyPoints}
-        </div>
-      </div>
-      
-      <div className="space-y-4 mb-6">
-        <div className="flex items-center justify-between p-4 bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="flex items-center">
-            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center mr-3">
-              <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <span className="text-gray-700 font-medium">Total Points</span>
+    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+
+      {/* ── Header ── */}
+      <div className="px-6 py-5 flex items-center justify-between border-b border-gray-100">
+        <div className="flex items-center gap-3">
+          {/* Icon */}
+          <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center flex-shrink-0">
+            <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
           </div>
-          <span className="text-2xl font-bold text-gray-800">{points.monthlyPoints}</span>
+          <div>
+            <p className="text-sm font-semibold text-gray-900">Monthly Points</p>
+            <p className="text-xs text-gray-400">Your allowance for this month</p>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between p-4 bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="flex items-center">
-            <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center mr-3">
-              <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-              </svg>
-            </div>
-            <span className="text-gray-700 font-medium">Used Points</span>
-          </div>
-          <span className="text-2xl font-bold text-orange-600">{points.usedPoints}</span>
-        </div>
-
-        <div className="flex items-center justify-between p-4 bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="flex items-center">
-            <div className={`w-10 h-10 rounded-full ${percentage >= 40 ? 'bg-green-100' : 'bg-red-100'} flex items-center justify-center mr-3`}>
-              <svg className={`w-6 h-6 ${percentage >= 40 ? 'text-green-600' : 'text-red-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <span className="text-gray-700 font-medium">Remaining Points</span>
-          </div>
-          <span className={`text-2xl font-bold ${percentage >= 40 ? 'text-green-600' : 'text-red-600'}`}>
-            {points.remainingPoints}
-          </span>
+        {/* Remaining badge */}
+        <div className={`px-3 py-1 rounded-full border text-xs font-semibold ${badgeBg}`}>
+          {points.remainingPoints} left
         </div>
       </div>
 
-      {/* Progress Bar */}
-      <div className="mb-4">
-        <div className="flex justify-between items-center mb-2">
-          <span className="text-sm font-medium text-gray-600">Usage Progress</span>
-          <span className="text-sm font-bold text-gray-800">{percentage.toFixed(0)}% Remaining</span>
+      {/* ── Progress ── */}
+      <div className="px-6 py-5 space-y-2 border-b border-gray-100">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-gray-500">Usage this month</span>
+          <span className="text-xs font-semibold text-gray-700">{percentage}% remaining</span>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden shadow-inner">
-          <div 
-            className={`h-full bg-gradient-to-r ${getProgressGradient()} transition-all duration-500 ease-out rounded-full shadow-md`}
+        <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+          <div
+            className={`h-full ${progressColor} rounded-full transition-all duration-700`}
             style={{ width: `${percentage}%` }}
-          ></div>
+          />
         </div>
       </div>
 
-      {/* Warning Message */}
-      {points.remainingPoints <= 2 && (
-        <div className="flex items-center p-4 bg-red-50 border-l-4 border-red-500 rounded-lg">
-          <svg className="w-6 h-6 text-red-500 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth={2} 
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" 
-            />
+      {/* ── Stats row ── */}
+      <div className="grid grid-cols-3 divide-x divide-gray-100">
+        {[
+          { label: 'Total', value: points.monthlyPoints, sub: 'allocated', color: 'text-gray-800' },
+          { label: 'Used',  value: points.usedPoints,    sub: 'this month', color: 'text-amber-600' },
+          { label: 'Left',  value: points.remainingPoints, sub: 'remaining', color: valueColor },
+        ].map(stat => (
+          <div key={stat.label} className="py-4 text-center">
+            <p className="text-[10px] font-medium text-gray-400 uppercase tracking-wide mb-1">{stat.label}</p>
+            <p className={`text-xl font-bold ${stat.color}`}>{stat.value}</p>
+            <p className="text-[10px] text-gray-400 mt-0.5">{stat.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Low points alert ── */}
+      {isLow && (
+        <div className="mx-5 mb-5 mt-1 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl">
+          <svg className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
           <div>
-            <p className="text-sm font-semibold text-red-800">Low Points Alert!</p>
-            <p className="text-xs text-red-700 mt-1">You have limited points remaining this month.</p>
+            <p className="text-xs font-semibold text-red-800">Points running low</p>
+            <p className="text-xs text-red-600 mt-0.5 leading-relaxed">
+              Only {points.remainingPoints} points left. Contact admin to request more.
+            </p>
           </div>
         </div>
       )}
