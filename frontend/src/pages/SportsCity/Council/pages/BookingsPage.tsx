@@ -18,6 +18,25 @@ const getStatusStyles = (status: string) => {
   }
 };
 
+const AVATAR_PALETTES = [
+  'bg-blue-600',
+  'bg-violet-600',
+  'bg-emerald-600',
+  'bg-amber-600',
+  'bg-rose-600',
+  'bg-cyan-600',
+  'bg-pink-600',
+  'bg-indigo-600',
+];
+
+const getAvatarColour = (name: string): string => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) & 0xffff;
+  }
+  return AVATAR_PALETTES[hash % AVATAR_PALETTES.length];
+};
+
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat(undefined, {
     day: '2-digit',
@@ -43,6 +62,7 @@ const BookingsPage: React.FC = () => {
   const [dateFilter, setDateFilter] = useState('');
   const [sportFilter, setSportFilter] = useState('');
   const [userFilter, setUserFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   const loadBookings = async (options?: { silent?: boolean }) => {
     const silent = options?.silent ?? false;
@@ -77,9 +97,10 @@ const BookingsPage: React.FC = () => {
       const matchesDate = !dateFilter || row.date.slice(0, 10) === dateFilter;
       const matchesSport = !sportFilter || row.sport.toLowerCase().includes(sportFilter.toLowerCase());
       const matchesUser = !userFilter || row.requester.toLowerCase().includes(userFilter.toLowerCase());
-      return matchesDate && matchesSport && matchesUser;
+      const matchesStatus = !statusFilter || row.status === statusFilter;
+      return matchesDate && matchesSport && matchesUser && matchesStatus;
     });
-  }, [rows, dateFilter, sportFilter, userFilter]);
+  }, [rows, dateFilter, sportFilter, userFilter, statusFilter]);
 
   const onReview = async (bookingId: number, approve: boolean) => {
     try {
@@ -102,12 +123,13 @@ const BookingsPage: React.FC = () => {
     setDateFilter('');
     setSportFilter('');
     setUserFilter('');
+    setStatusFilter('');
   };
 
   const pendingCount = filteredRows.filter((row) => row.status === 'Pending').length;
   const approvedCount = filteredRows.filter((row) => row.status === 'Approved' || row.status === 'Confirmed').length;
   const rejectedCount = filteredRows.filter((row) => row.status === 'Rejected' || row.status === 'Cancelled').length;
-  const activeFilterCount = [dateFilter, sportFilter.trim(), userFilter.trim()].filter(Boolean).length;
+  const activeFilterCount = [dateFilter, sportFilter.trim(), userFilter.trim(), statusFilter].filter(Boolean).length;
   const hasFilters = activeFilterCount > 0;
   const resultsLabel = hasFilters
     ? `${filteredRows.length} of ${rows.length} bookings match your filters`
@@ -165,10 +187,10 @@ const BookingsPage: React.FC = () => {
               </span>
               <div className="max-w-2xl space-y-3">
                 <h2 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-                  Professional booking management that feels simple for every student.
+                  A professional booking experience built for every student.
                 </h2>
                 <p className="max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
-                  Review requests quickly, filter by the details you need, and keep the process clear and familiar across desktop and mobile.
+                  Every student's request is shown here in full detail. Filter by status, sport, date, or name to find exactly what you need and act on it quickly.
                 </p>
               </div>
             </div>
@@ -179,9 +201,9 @@ const BookingsPage: React.FC = () => {
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Visible bookings</p>
                   <p className="mt-2 text-3xl font-semibold text-slate-900">{filteredRows.length}</p>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Pending review</p>
-                  <p className="mt-2 text-3xl font-semibold text-slate-900">{pendingCount}</p>
+                <div className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">Pending review</p>
+                  <p className="mt-2 text-3xl font-semibold text-amber-900">{pendingCount}</p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Active filters</p>
@@ -229,14 +251,14 @@ const BookingsPage: React.FC = () => {
             </div>
           </article>
 
-          <article className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-sm">
+          <article className="rounded-[20px] border border-amber-100 bg-amber-50 p-5 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Needs attention</p>
-                <h3 className="mt-3 text-3xl font-semibold text-slate-900">{pendingCount}</h3>
-                <p className="mt-2 text-sm text-slate-600">Requests waiting for council approval.</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-700">Needs attention</p>
+                <h3 className="mt-3 text-3xl font-semibold text-amber-900">{pendingCount}</h3>
+                <p className="mt-2 text-sm text-amber-800">Requests waiting for council approval.</p>
               </div>
-              <div className="rounded-2xl bg-amber-50 p-3 text-amber-700">
+              <div className="rounded-2xl bg-amber-100 p-3 text-amber-700">
                 <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -244,14 +266,14 @@ const BookingsPage: React.FC = () => {
             </div>
           </article>
 
-          <article className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-sm">
+          <article className="rounded-[20px] border border-emerald-100 bg-emerald-50 p-5 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Approved flow</p>
-                <h3 className="mt-3 text-3xl font-semibold text-slate-900">{approvedCount}</h3>
-                <p className="mt-2 text-sm text-slate-600">Approved or confirmed reservations.</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-700">Approved flow</p>
+                <h3 className="mt-3 text-3xl font-semibold text-emerald-900">{approvedCount}</h3>
+                <p className="mt-2 text-sm text-emerald-800">Approved or confirmed reservations.</p>
               </div>
-              <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
+              <div className="rounded-2xl bg-emerald-100 p-3 text-emerald-700">
                 <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -259,14 +281,14 @@ const BookingsPage: React.FC = () => {
             </div>
           </article>
 
-          <article className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-sm">
+          <article className="rounded-[20px] border border-rose-100 bg-rose-50 p-5 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Closed requests</p>
-                <h3 className="mt-3 text-3xl font-semibold text-slate-900">{rejectedCount}</h3>
-                <p className="mt-2 text-sm text-slate-600">Rejected or cancelled bookings.</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-rose-700">Closed requests</p>
+                <h3 className="mt-3 text-3xl font-semibold text-rose-900">{rejectedCount}</h3>
+                <p className="mt-2 text-sm text-rose-800">Rejected or cancelled bookings.</p>
               </div>
-              <div className="rounded-2xl bg-rose-50 p-3 text-rose-700">
+              <div className="rounded-2xl bg-rose-100 p-3 text-rose-700">
                 <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -330,7 +352,7 @@ const BookingsPage: React.FC = () => {
         </div>
 
         <div className="p-6 sm:p-8">
-          <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr_1fr_auto]">
+          <div className="grid gap-4 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
             <label className="space-y-2">
               <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Date</span>
               <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 focus-within:border-slate-400 focus-within:ring-4 focus-within:ring-slate-100">
@@ -370,11 +392,32 @@ const BookingsPage: React.FC = () => {
                 </svg>
                 <input
                   type="text"
-                  placeholder="Search by user"
+                  placeholder="Search by student"
                   value={userFilter}
                   onChange={(event) => setUserFilter(event.target.value)}
                   className="w-full bg-transparent text-sm font-medium text-slate-700 outline-none placeholder:text-slate-400"
                 />
+              </div>
+            </label>
+
+            <label className="space-y-2">
+              <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Status</span>
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 focus-within:border-slate-400 focus-within:ring-4 focus-within:ring-slate-100">
+                <svg className="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
+                </svg>
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  className="w-full bg-transparent text-sm font-medium text-slate-700 outline-none"
+                >
+                  <option value="">All statuses</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Rejected">Rejected</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
               </div>
             </label>
 
@@ -408,7 +451,20 @@ const BookingsPage: React.FC = () => {
                 </svg>
               </div>
               <h3 className="mt-5 text-lg font-semibold text-slate-900">No bookings found</h3>
-              <p className="mt-2 text-sm text-slate-500">Try clearing a filter or broadening the search terms to see more requests.</p>
+              <p className="mt-2 text-sm text-slate-500">
+                {hasFilters
+                  ? 'Try clearing a filter or broadening the search terms to see more requests.'
+                  : 'No student booking requests have been submitted yet.'}
+              </p>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                >
+                  Clear all filters
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -430,19 +486,19 @@ const BookingsPage: React.FC = () => {
                           <p className="mt-1 text-sm text-slate-500">{row.venue}</p>
                         </div>
                       </div>
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-sm font-semibold text-white shadow-sm">
+                      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-semibold text-white shadow-sm ${getAvatarColour(row.requester)}`}>
                         {getInitials(row.requester)}
                       </div>
                     </div>
 
                     <div className="mt-5 grid gap-4 sm:grid-cols-2">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Requester</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Student</p>
                         <p className="mt-1 text-sm font-medium text-slate-900">{row.requester}</p>
                       </div>
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Amount</p>
-                        <p className="mt-1 text-sm font-medium text-slate-900">{row.amount > 0 ? row.amount.toFixed(2) : 'Free booking'}</p>
+                        <p className="mt-1 text-sm font-medium text-slate-900">{row.amount > 0 ? `R ${row.amount.toFixed(2)}` : 'Free booking'}</p>
                       </div>
                     </div>
 
@@ -464,7 +520,7 @@ const BookingsPage: React.FC = () => {
                     <thead className="bg-slate-50">
                       <tr>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Booking</th>
-                        <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Requester</th>
+                        <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Student</th>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Date</th>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Status</th>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Action</th>
@@ -477,7 +533,9 @@ const BookingsPage: React.FC = () => {
                             <div className="space-y-2">
                               <div className="flex items-center gap-3">
                                 <span className="text-sm font-semibold text-slate-900">{row.sport}</span>
-                                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{row.amount > 0 ? row.amount.toFixed(2) : 'Free'}</span>
+                                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                                  {row.amount > 0 ? `R ${row.amount.toFixed(2)}` : 'Free'}
+                                </span>
                               </div>
                               <p className="text-sm text-slate-600">{row.venue}</p>
                               {row.description && <p className="max-w-md text-sm leading-6 text-slate-500">{row.description}</p>}
@@ -485,12 +543,12 @@ const BookingsPage: React.FC = () => {
                           </td>
                           <td className="px-6 py-5">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-xs font-semibold text-white shadow-sm">
+                              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-semibold text-white shadow-sm ${getAvatarColour(row.requester)}`}>
                                 {getInitials(row.requester)}
                               </div>
                               <div>
                                 <p className="text-sm font-semibold text-slate-900">{row.requester}</p>
-                                <p className="text-sm text-slate-500">Booking requester</p>
+                                <p className="text-sm text-slate-500">Student</p>
                               </div>
                             </div>
                           </td>
