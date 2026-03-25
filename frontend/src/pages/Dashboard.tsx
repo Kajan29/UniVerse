@@ -44,6 +44,18 @@ function Dashboard() {
     return <Navigate to="/media" replace />;
   }
 
+  if (user?.teamRole === 'President' || user?.teamRole === 'Coach') {
+    return <Navigate to="/team-management/coach" replace />;
+  }
+
+  if (user?.teamRole === 'Captain') {
+    return <Navigate to="/team-management/captain" replace />;
+  }
+
+  if (user?.teamRole === 'Member' || user?.teamRole === 'NormalStudent') {
+    return <Navigate to="/team-management/member" replace />;
+  }
+
   // Auto-redirect Event Management leaders to their dashboard
   if (isClubLeader('EventManagement')) {
     return <Navigate to="/events-manage" replace />;

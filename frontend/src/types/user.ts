@@ -26,6 +26,9 @@ export interface User {
   createdAt?: string;
   lastLoginAt?: string;
   clubMemberships?: ClubMembershipInfo[];
+  teamId?: number;
+  teamRole?: 'President' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
+  teamName?: string;
 }
 
 export interface Student extends User {
@@ -61,6 +64,9 @@ export interface AuthResponse {
   isFirstLogin: boolean;
   role: string;
   clubMemberships?: ClubMembershipInfo[];
+  teamId?: number;
+  teamRole?: 'President' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
+  teamName?: string;
 }
 
 export interface Club {

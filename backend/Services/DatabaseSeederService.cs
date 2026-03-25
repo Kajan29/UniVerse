@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using UniVerse.Api.Data;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
@@ -311,6 +312,16 @@ public class DatabaseSeederService : IDatabaseSeederService
             _logger.LogWarning(ex, "[Seeder] Event function seeding failed");
         }
 
+        try
+        {
+            await EnsureTeamManagementTablesAsync();
+            await SeedTeamManagementSampleDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Team management seeding failed");
+        }
+
         _logger.LogInformation("========================================");
         _logger.LogInformation("  Database Seeding Complete!");
         _logger.LogInformation("========================================");
@@ -390,6 +401,514 @@ public class DatabaseSeederService : IDatabaseSeederService
                 _logger.LogWarning(ex, "[Seeder] ⚠ Failed to email admin credentials. Logging password as fallback.");
             }
         }
+    }
+
+    private async Task EnsureTeamManagementTablesAsync()
+    {
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_teams` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `Name` varchar(120) NOT NULL,
+                `SportType` varchar(80) NOT NULL,
+                `CaptainUserId` int NULL,
+                `CoachUserId` int NULL,
+                `CreatedAt` datetime(6) NOT NULL,
+                PRIMARY KEY (`Id`),
+                UNIQUE KEY `IX_tm_teams_Name_SportType` (`Name`,`SportType`)
+            );
+        ");
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_team_memberships` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `TeamId` int NOT NULL,
+                `UserId` int NOT NULL,
+                `Role` varchar(20) NOT NULL,
+                `IsActive` tinyint(1) NOT NULL,
+                `JoinedAt` datetime(6) NOT NULL,
+                PRIMARY KEY (`Id`),
+                UNIQUE KEY `IX_tm_team_memberships_TeamId_UserId` (`TeamId`,`UserId`),
+                INDEX `IX_tm_team_memberships_UserId_IsActive` (`UserId`,`IsActive`)
+            );
+        ");
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_matches` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `TeamId` int NOT NULL,
+                `SportType` varchar(80) NOT NULL,
+                `MatchTitle` varchar(140) NOT NULL,
+                `Purpose` varchar(300) NOT NULL,
+                `Opponent` varchar(120) NOT NULL,
+                `MatchDate` datetime(6) NOT NULL,
+                `Notes` varchar(1000) NULL,
+                `Status` varchar(40) NOT NULL,
+                `CreatedByUserId` int NOT NULL,
+                `BookingId` int NULL,
+                `CreatedAt` datetime(6) NOT NULL,
+                PRIMARY KEY (`Id`),
+                INDEX `IX_tm_matches_TeamId_MatchDate` (`TeamId`,`MatchDate`)
+            );
+        ");
+
+        await EnsureColumnExistsAsync("tm_matches", "SportType", "varchar(80) NOT NULL DEFAULT ''");
+        await EnsureColumnExistsAsync("tm_matches", "MatchTitle", "varchar(140) NOT NULL DEFAULT ''");
+        await EnsureColumnExistsAsync("tm_matches", "Purpose", "varchar(300) NOT NULL DEFAULT ''");
+        await EnsureColumnExistsAsync("tm_matches", "Notes", "varchar(1000) NULL");
+        await EnsureColumnExistsAsync("tm_matches", "Status", "varchar(40) NOT NULL DEFAULT 'Pending Booking'");
+        await EnsureLegacyMatchSchemaCompatibilityAsync();
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_bookings` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `FacilityId` int NOT NULL,
+                `MatchId` int NULL,
+                `SportType` varchar(80) NOT NULL DEFAULT '',
+                `UserId` int NOT NULL DEFAULT 0,
+                `Role` varchar(30) NOT NULL DEFAULT 'NormalStudent',
+                `Date` datetime(6) NOT NULL,
+                `StartTime` time(6) NOT NULL,
+                `EndTime` time(6) NOT NULL,
+                `Status` varchar(20) NOT NULL,
+                `RequestedAt` datetime(6) NOT NULL,
+                `ApprovedBy` int NULL,
+                `ApprovedAt` datetime(6) NULL,
+                `RejectionReason` varchar(1000) NULL,
+                `CreatedByUserId` int NOT NULL,
+                `CreatedAt` datetime(6) NOT NULL,
+                PRIMARY KEY (`Id`),
+                INDEX `IX_tm_bookings_FacilityId_Date_StartTime_EndTime` (`FacilityId`,`Date`,`StartTime`,`EndTime`)
+            );
+        ");
+
+        await EnsureColumnExistsAsync("tm_bookings", "SportType", "varchar(80) NOT NULL DEFAULT ''");
+        await EnsureColumnExistsAsync("tm_bookings", "UserId", "int NOT NULL DEFAULT 0");
+        await EnsureColumnExistsAsync("tm_bookings", "Role", "varchar(30) NOT NULL DEFAULT 'NormalStudent'");
+        await EnsureColumnExistsAsync("tm_bookings", "RequestedAt", "datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)");
+        await EnsureColumnExistsAsync("tm_bookings", "ApprovedBy", "int NULL");
+        await EnsureColumnExistsAsync("tm_bookings", "ApprovedAt", "datetime(6) NULL");
+        await EnsureColumnExistsAsync("tm_bookings", "RejectionReason", "varchar(1000) NULL");
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            ALTER TABLE `tm_bookings`
+            MODIFY COLUMN `MatchId` int NULL;
+        ");
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_announcements` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `TeamId` int NOT NULL,
+                `Message` varchar(1200) NOT NULL,
+                `CreatedByUserId` int NOT NULL,
+                `CreatedAt` datetime(6) NOT NULL,
+                PRIMARY KEY (`Id`),
+                INDEX `IX_tm_announcements_TeamId_CreatedAt` (`TeamId`,`CreatedAt`)
+            );
+        ");
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_points` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `UserId` int NOT NULL,
+                `TeamId` int NOT NULL,
+                `Points` int NOT NULL,
+                `UpdatedByUserId` int NOT NULL,
+                `UpdatedAt` datetime(6) NOT NULL,
+                PRIMARY KEY (`Id`),
+                UNIQUE KEY `IX_tm_points_TeamId_UserId` (`TeamId`,`UserId`)
+            );
+        ");
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_notifications` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `UserId` int NOT NULL,
+                `Message` varchar(600) NOT NULL,
+                `IsRead` tinyint(1) NOT NULL,
+                `CreatedAt` datetime(6) NOT NULL,
+                PRIMARY KEY (`Id`),
+                INDEX `IX_tm_notifications_UserId_IsRead_CreatedAt` (`UserId`,`IsRead`,`CreatedAt`)
+            );
+        ");
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS `tm_join_requests` (
+                `Id` int NOT NULL AUTO_INCREMENT,
+                `Name` varchar(120) NOT NULL,
+                `Phone` varchar(20) NOT NULL,
+                `SportType` varchar(80) NOT NULL,
+                `TeamId` int NOT NULL,
+                `Message` varchar(1000) NULL,
+                `Status` varchar(20) NOT NULL,
+                `CreatedAt` datetime(6) NOT NULL,
+                `UserId` int NULL,
+                PRIMARY KEY (`Id`),
+                INDEX `IX_tm_join_requests_TeamId_Phone_Status` (`TeamId`,`Phone`,`Status`)
+            );
+        ");
+
+        _logger.LogInformation("[Seeder] Team management table checks completed.");
+    }
+
+    private async Task EnsureColumnExistsAsync(string tableName, string columnName, string columnDefinition)
+    {
+        if (await ColumnExistsAsync(tableName, columnName))
+        {
+            return;
+        }
+
+        var connection = _context.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync();
+        }
+
+        await using var alterCommand = connection.CreateCommand();
+        alterCommand.CommandText = $"ALTER TABLE `{tableName}` ADD COLUMN `{columnName}` {columnDefinition};";
+        await alterCommand.ExecuteNonQueryAsync();
+    }
+
+    private async Task<bool> ColumnExistsAsync(string tableName, string columnName)
+    {
+        var connection = _context.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync();
+        }
+
+        await using var checkCommand = connection.CreateCommand();
+        checkCommand.CommandText = @"
+            SELECT COUNT(*)
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = @tableName
+              AND COLUMN_NAME = @columnName;";
+
+        var tableParam = checkCommand.CreateParameter();
+        tableParam.ParameterName = "@tableName";
+        tableParam.Value = tableName;
+        checkCommand.Parameters.Add(tableParam);
+
+        var columnParam = checkCommand.CreateParameter();
+        columnParam.ParameterName = "@columnName";
+        columnParam.Value = columnName;
+        checkCommand.Parameters.Add(columnParam);
+
+        var count = Convert.ToInt32(await checkCommand.ExecuteScalarAsync());
+        return count > 0;
+    }
+
+    private async Task EnsureLegacyMatchSchemaCompatibilityAsync()
+    {
+        if (!await ColumnExistsAsync("tm_matches", "Location"))
+        {
+            return;
+        }
+
+        await _context.Database.ExecuteSqlRawAsync(@"
+            ALTER TABLE `tm_matches`
+            MODIFY COLUMN `Location` varchar(255) NULL DEFAULT '';
+        ");
+    }
+
+    private async Task SeedTeamManagementSampleDataAsync()
+    {
+        var sports = new[]
+        {
+            "football", "badminton", "basketball", "swimming", "volleyball", "cricket", "tennis", "chess", "carrom"
+        };
+
+        foreach (var sport in sports)
+        {
+            var sportTitle = char.ToUpperInvariant(sport[0]) + sport[1..];
+            var teamName = $"{sportTitle} Team";
+
+            var coach = await EnsureSampleUserAsync($"coach_{sport}@test.com", "Coach", sportTitle, $"coach_{sport}", $"0199000{sports.ToList().IndexOf(sport):00}1");
+            var captain = await EnsureSampleUserAsync($"captain_{sport}@test.com", "Captain", sportTitle, $"captain_{sport}", $"0199000{sports.ToList().IndexOf(sport):00}2");
+            var member1 = await EnsureSampleUserAsync($"member1_{sport}@test.com", "Member", sportTitle, $"member1_{sport}", $"0199000{sports.ToList().IndexOf(sport):00}3");
+            var member2 = await EnsureSampleUserAsync($"member2_{sport}@test.com", "Member", sportTitle, $"member2_{sport}", $"0199000{sports.ToList().IndexOf(sport):00}4");
+            var member3 = await EnsureSampleUserAsync($"member3_{sport}@test.com", "Member", sportTitle, $"member3_{sport}", $"0199000{sports.ToList().IndexOf(sport):00}5");
+
+            var team = await _context.TeamManagementTeams.FirstOrDefaultAsync(t => t.SportType == sportTitle);
+            if (team == null)
+            {
+                team = new Models.TeamManagement.TeamManagementTeam
+                {
+                    Name = teamName,
+                    SportType = sportTitle,
+                    CaptainUserId = captain.Id,
+                    CoachUserId = coach.Id,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.TeamManagementTeams.Add(team);
+                await _context.SaveChangesAsync();
+            }
+
+            await EnsureMembershipAsync(team.Id, coach.Id, "Coach");
+            await EnsureMembershipAsync(team.Id, captain.Id, "Captain");
+            await EnsureMembershipAsync(team.Id, member1.Id, "Member");
+            await EnsureMembershipAsync(team.Id, member2.Id, "Member");
+            await EnsureMembershipAsync(team.Id, member3.Id, "Member");
+
+            await EnsurePointsAsync(team.Id, member1.Id, 15, captain.Id);
+            await EnsurePointsAsync(team.Id, member2.Id, 10, captain.Id);
+            await EnsurePointsAsync(team.Id, member3.Id, 8, captain.Id);
+
+            await EnsureSampleFacilityForSportAsync(sportTitle);
+            await EnsureCaptainModuleSampleDataAsync(team, captain, coach, member1, member2, member3);
+        }
+
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("[Seeder] ✅ Team management sample users and teams are ready.");
+    }
+
+    private async Task EnsureSampleFacilityForSportAsync(string sportType)
+    {
+        var hasFacility = await _context.Facilities
+            .AnyAsync(f => f.IsActive && f.SportType.ToLower() == sportType.ToLower());
+
+        if (hasFacility)
+        {
+            return;
+        }
+
+        _context.Facilities.Add(new UniVerse.Api.Models.SportsBooking.Facility
+        {
+            Name = $"{sportType} Main Ground",
+            SportType = sportType,
+            Location = "UniVerse Sports Complex",
+            Description = $"Sample facility for {sportType} team management demo.",
+            Capacity = 30,
+            PricePerHour = 0,
+            OpeningTime = new TimeSpan(8, 0, 0),
+            ClosingTime = new TimeSpan(22, 0, 0),
+            MinBookingDuration = 1,
+            MaxBookingDuration = 3,
+            AdvanceBookingDaysLimit = 14,
+            CancellationDeadlineHours = 12,
+            MaxConsecutiveBookingsPerDay = 2,
+            RequiresApproval = false,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        });
+
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task EnsureCaptainModuleSampleDataAsync(
+        Models.TeamManagement.TeamManagementTeam team,
+        User captain,
+        User coach,
+        User member1,
+        User member2,
+        User member3)
+    {
+        var hasMatch = await _context.TeamMatches.AnyAsync(m => m.TeamId == team.Id);
+        if (!hasMatch)
+        {
+            var now = DateTime.UtcNow;
+
+            var pendingMatch = new Models.TeamManagement.TeamMatch
+            {
+                TeamId = team.Id,
+                SportType = team.SportType,
+                MatchTitle = $"{team.SportType} Friendly Session",
+                Purpose = "Practice and squad coordination",
+                Opponent = "Campus Sparring Team",
+                MatchDate = now.AddDays(3),
+                Notes = "Warm-up drills and strategy review.",
+                Status = Models.TeamManagement.TeamMatchStatuses.PendingBooking,
+                CreatedByUserId = captain.Id,
+                CreatedAt = now
+            };
+
+            var scheduledMatch = new Models.TeamManagement.TeamMatch
+            {
+                TeamId = team.Id,
+                SportType = team.SportType,
+                MatchTitle = $"{team.SportType} Inter-Department Match",
+                Purpose = "Competitive preparation",
+                Opponent = "Engineering Rivals",
+                MatchDate = now.AddDays(7),
+                Notes = "Bring full squad and match kit.",
+                Status = Models.TeamManagement.TeamMatchStatuses.Scheduled,
+                CreatedByUserId = captain.Id,
+                CreatedAt = now
+            };
+
+            _context.TeamMatches.AddRange(pendingMatch, scheduledMatch);
+            await _context.SaveChangesAsync();
+
+            var facility = await _context.Facilities
+                .AsNoTracking()
+                .Where(f => f.IsActive && f.SportType.ToLower() == team.SportType.ToLower())
+                .OrderBy(f => f.Id)
+                .FirstOrDefaultAsync();
+
+            if (facility != null)
+            {
+                var booking = new Models.TeamManagement.TeamFacilityBooking
+                {
+                    FacilityId = facility.Id,
+                    MatchId = scheduledMatch.Id,
+                    SportType = team.SportType,
+                    UserId = captain.Id,
+                    Role = Models.TeamManagement.TeamManagementRoles.Captain,
+                    Date = scheduledMatch.MatchDate.Date,
+                    StartTime = new TimeSpan(10, 0, 0),
+                    EndTime = new TimeSpan(11, 0, 0),
+                    Status = Models.TeamManagement.TeamFacilityBookingStatuses.Approved,
+                    RequestedAt = DateTime.UtcNow,
+                    ApprovedBy = coach.Id,
+                    ApprovedAt = DateTime.UtcNow,
+                    CreatedByUserId = captain.Id,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                _context.TeamFacilityBookings.Add(booking);
+                await _context.SaveChangesAsync();
+
+                scheduledMatch.BookingId = booking.Id;
+                await _context.SaveChangesAsync();
+            }
+        }
+
+        var hasAnnouncement = await _context.TeamAnnouncements.AnyAsync(a => a.TeamId == team.Id);
+        if (!hasAnnouncement)
+        {
+            _context.TeamAnnouncements.AddRange(
+                new Models.TeamManagement.TeamAnnouncement
+                {
+                    TeamId = team.Id,
+                    Message = "Captain note: Weekly practice starts at 10:00 AM.",
+                    CreatedByUserId = captain.Id,
+                    CreatedAt = DateTime.UtcNow.AddDays(-1)
+                },
+                new Models.TeamManagement.TeamAnnouncement
+                {
+                    TeamId = team.Id,
+                    Message = "Bring hydration and training gear for the next session.",
+                    CreatedByUserId = captain.Id,
+                    CreatedAt = DateTime.UtcNow
+                });
+        }
+
+        var hasPendingJoinRequest = await _context.JoinRequests
+            .AnyAsync(r => r.TeamId == team.Id && r.Status == Models.TeamManagement.JoinRequestStatuses.Pending);
+
+        if (!hasPendingJoinRequest)
+        {
+            var seedPhone = $"01777{team.Id:D5}";
+            _context.JoinRequests.Add(new Models.TeamManagement.JoinRequest
+            {
+                Name = $"Applicant {team.SportType}",
+                Phone = seedPhone,
+                SportType = team.SportType,
+                TeamId = team.Id,
+                Message = "Interested in joining training and competitions.",
+                Status = Models.TeamManagement.JoinRequestStatuses.Pending,
+                CreatedAt = DateTime.UtcNow.AddHours(-6)
+            });
+        }
+
+        await EnsureNotificationSeedAsync(captain.Id, "You are assigned as captain for your team.");
+        await EnsureNotificationSeedAsync(coach.Id, "Coach dashboard has fresh updates for your team.");
+        await EnsureNotificationSeedAsync(member1.Id, "New captain announcements are available.");
+        await EnsureNotificationSeedAsync(member2.Id, "Check your latest points and team schedule.");
+        await EnsureNotificationSeedAsync(member3.Id, "Practice session reminder from captain.");
+    }
+
+    private async Task EnsureNotificationSeedAsync(int userId, string message)
+    {
+        var exists = await _context.TeamNotifications
+            .AnyAsync(n => n.UserId == userId && n.Message == message);
+
+        if (exists)
+        {
+            return;
+        }
+
+        _context.TeamNotifications.Add(new Models.TeamManagement.TeamNotification
+        {
+            UserId = userId,
+            Message = message,
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
+
+    private async Task<User> EnsureSampleUserAsync(string email, string firstName, string lastName, string username, string phone)
+    {
+        var existing = await _context.Users.FirstOrDefaultAsync(x => x.Email == email);
+        if (existing != null)
+        {
+            if (string.IsNullOrWhiteSpace(existing.PhoneNumber)) existing.PhoneNumber = phone;
+            if (existing.Role != "ClubMember") existing.Role = "ClubMember";
+            return existing;
+        }
+
+        var user = new User
+        {
+            Email = email,
+            Username = username,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("123456"),
+            FirstName = firstName,
+            LastName = lastName,
+            PhoneNumber = phone,
+            Role = "ClubMember",
+            ApprovalStatus = "approved",
+            EmailVerified = true,
+            IsActive = true,
+            MustChangePassword = false,
+            IsFirstLogin = false,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
+        return user;
+    }
+
+    private async Task EnsureMembershipAsync(int teamId, int userId, string role)
+    {
+        var membership = await _context.TeamManagementMemberships.FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId);
+        if (membership == null)
+        {
+            _context.TeamManagementMemberships.Add(new Models.TeamManagement.TeamManagementMembership
+            {
+                TeamId = teamId,
+                UserId = userId,
+                Role = role,
+                IsActive = true,
+                JoinedAt = DateTime.UtcNow
+            });
+            return;
+        }
+
+        membership.Role = role;
+        membership.IsActive = true;
+    }
+
+    private async Task EnsurePointsAsync(int teamId, int userId, int points, int updatedByUserId)
+    {
+        var row = await _context.TeamPoints.FirstOrDefaultAsync(p => p.TeamId == teamId && p.UserId == userId);
+        if (row == null)
+        {
+            _context.TeamPoints.Add(new Models.TeamManagement.TeamPoint
+            {
+                TeamId = teamId,
+                UserId = userId,
+                Points = points,
+                UpdatedByUserId = updatedByUserId,
+                UpdatedAt = DateTime.UtcNow
+            });
+            return;
+        }
+
+        row.Points = points;
+        row.UpdatedByUserId = updatedByUserId;
+        row.UpdatedAt = DateTime.UtcNow;
     }
 
     private static string GenerateSecurePassword()

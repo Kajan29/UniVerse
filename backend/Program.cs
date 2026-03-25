@@ -18,7 +18,7 @@ using UniVerse.Api.Services.Media;
 using UniVerse.Api.Services.Notifications;
 using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
-using UniVerse.Api.Services.SportsCouncil;
+using UniVerse.Api.Services.TeamManagement;
 using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.Security;
 using UniVerse.Api.Services.Profile;
@@ -229,7 +229,7 @@ builder.Services.AddDbContext<SportsDbContext>(options =>
 
 // Add Sports Services
 builder.Services.AddScoped<ISportsService, SportsService>();
-builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<UniVerse.Api.Services.SportsCity.ITeamService, UniVerse.Api.Services.SportsCity.TeamService>();
 builder.Services.AddScoped<IPlayerService, PlayerService>();
 
 // Add Sports Booking Repositories
@@ -245,6 +245,16 @@ builder.Services.AddScoped<IStudentPointsService, StudentPointsService>();
 builder.Services.AddScoped<IStudentSportPointsService, StudentSportPointsService>();
 builder.Services.AddScoped<IFacilityBookingService, FacilityBookingService>();
 builder.Services.AddScoped<ISportsCouncilService, SportsCouncilService>();
+
+// Team Management services
+builder.Services.AddScoped<ITeamManagementAccessService, TeamManagementAccessService>();
+builder.Services.AddScoped<UniVerse.Api.Services.TeamManagement.ITeamService, UniVerse.Api.Services.TeamManagement.TeamService>();
+builder.Services.AddScoped<IMatchService, MatchService>();
+builder.Services.AddScoped<UniVerse.Api.Services.TeamManagement.IBookingService, UniVerse.Api.Services.TeamManagement.BookingService>();
+builder.Services.AddScoped<IPointsService, PointsService>();
+builder.Services.AddScoped<IJoinRequestService, JoinRequestService>();
+builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
+builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 
 builder.Services.AddCors(options =>
 {

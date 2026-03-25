@@ -28,6 +28,11 @@ public class AuthResponseDto
     /// Club memberships for the user (empty for Admin users)
     /// </summary>
     public List<ClubMembershipResponse> ClubMemberships { get; set; } = new();
+
+    // Team management context for test login and role-based UI
+    public int? TeamId { get; set; }
+    public string? TeamName { get; set; }
+    public string? TeamRole { get; set; }
 }
 
 /// <summary>

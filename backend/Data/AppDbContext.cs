@@ -4,6 +4,7 @@ using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Models.SportsBooking;
 using UniVerse.Api.Models.SportsCity;
 using UniVerse.Api.Models.SportsCouncil;
+using UniVerse.Api.Models.TeamManagement;
 
 namespace UniVerse.Api.Data;
 
@@ -57,6 +58,16 @@ public class AppDbContext : DbContext
     public DbSet<TeamMember> TeamMembers { get; set; }
     public DbSet<CouncilEvent> CouncilEvents { get; set; }
     public DbSet<EventParticipant> EventParticipants { get; set; }
+
+    // Team Management tables
+    public DbSet<TeamManagementTeam> TeamManagementTeams { get; set; }
+    public DbSet<TeamManagementMembership> TeamManagementMemberships { get; set; }
+    public DbSet<TeamMatch> TeamMatches { get; set; }
+    public DbSet<TeamFacilityBooking> TeamFacilityBookings { get; set; }
+    public DbSet<TeamAnnouncement> TeamAnnouncements { get; set; }
+    public DbSet<TeamPoint> TeamPoints { get; set; }
+    public DbSet<TeamNotification> TeamNotifications { get; set; }
+    public DbSet<JoinRequest> JoinRequests { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -669,6 +680,83 @@ public class AppDbContext : DbContext
             entity.ToTable("eventparticipants");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.EventId, e.UserId }).IsUnique();
+        });
+
+        modelBuilder.Entity<TeamManagementTeam>(entity =>
+        {
+            entity.ToTable("tm_teams");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.SportType).IsRequired().HasMaxLength(80);
+            entity.HasIndex(e => new { e.Name, e.SportType }).IsUnique();
+        });
+
+        modelBuilder.Entity<TeamManagementMembership>(entity =>
+        {
+            entity.ToTable("tm_team_memberships");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Role).IsRequired().HasMaxLength(20);
+            entity.HasIndex(e => new { e.TeamId, e.UserId }).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.IsActive });
+        });
+
+        modelBuilder.Entity<TeamMatch>(entity =>
+        {
+            entity.ToTable("tm_matches");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.SportType).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.MatchTitle).IsRequired().HasMaxLength(140);
+            entity.Property(e => e.Purpose).IsRequired().HasMaxLength(300);
+            entity.Property(e => e.Opponent).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(40);
+            entity.HasIndex(e => new { e.TeamId, e.MatchDate });
+        });
+
+        modelBuilder.Entity<TeamFacilityBooking>(entity =>
+        {
+            entity.ToTable("tm_bookings");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.SportType).HasMaxLength(80);
+            entity.Property(e => e.Role).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.RejectionReason).HasMaxLength(1000);
+            entity.HasIndex(e => new { e.FacilityId, e.Date, e.StartTime, e.EndTime });
+        });
+
+        modelBuilder.Entity<TeamAnnouncement>(entity =>
+        {
+            entity.ToTable("tm_announcements");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Message).IsRequired().HasMaxLength(1200);
+            entity.HasIndex(e => new { e.TeamId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<TeamPoint>(entity =>
+        {
+            entity.ToTable("tm_points");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.TeamId, e.UserId }).IsUnique();
+        });
+
+        modelBuilder.Entity<TeamNotification>(entity =>
+        {
+            entity.ToTable("tm_notifications");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Message).IsRequired().HasMaxLength(600);
+            entity.HasIndex(e => new { e.UserId, e.IsRead, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<JoinRequest>(entity =>
+        {
+            entity.ToTable("tm_join_requests");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Phone).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.SportType).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.Message).HasMaxLength(1000);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+            entity.HasIndex(e => new { e.TeamId, e.Phone, e.Status });
         });
 
         modelBuilder.Entity<SupportTicket>(entity =>

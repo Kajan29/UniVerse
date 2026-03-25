@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.DTOs.Auth;
 using UniVerse.Api.Data;
 using UniVerse.Api.Helpers;
+using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
@@ -48,6 +49,9 @@ public class AuthService : IAuthService
         string role = "";
         string? username = null;
         List<ClubMembershipResponse> clubMemberships = new();
+        int? teamId = null;
+        string? teamName = null;
+        string? teamRole = null;
 
         var identifier = dto.Identifier.Trim();
         var lookupIdentifier = identifier.Contains('@')
@@ -63,6 +67,24 @@ public class AuthService : IAuthService
             userType = "User";
             role = user.Role;
             username = user.Username;
+        }
+
+        if (user != null)
+        {
+            var teamMembership = await _context.TeamManagementMemberships
+                .Where(m => m.UserId == user.Id && m.IsActive)
+                .Join(_context.TeamManagementTeams,
+                    m => m.TeamId,
+                    t => t.Id,
+                    (m, t) => new { m.TeamId, m.Role, TeamName = t.Name })
+                .FirstOrDefaultAsync();
+
+            if (teamMembership != null)
+            {
+                teamId = teamMembership.TeamId;
+                teamRole = teamMembership.Role;
+                teamName = teamMembership.TeamName;
+            }
         }
         else
         {
@@ -247,6 +269,11 @@ public class AuthService : IAuthService
             token.IsRevoked = true;
             token.RevokedAt = now;
         }
+            ClubMemberships = clubMemberships,
+            TeamId = teamId,
+            TeamRole = teamRole,
+            TeamName = teamName
+        });
     }
 
     public async Task<ServiceResult<AuthResponseDto>> RegisterAsync(RegisterDto dto)
@@ -372,7 +399,19 @@ public class AuthService : IAuthService
             LastName = baseUser.LastName,
             PhoneNumber = storedToken.UserType == "User" ? ((User)baseUser).PhoneNumber : null,
             IsFirstLogin = baseUser.MustChangePassword,
-            Role = role
+            Role = role,
+            TeamId = storedToken.UserType == "User"
+                ? await _context.TeamManagementMemberships.Where(m => m.UserId == baseUser.Id && m.IsActive).Select(m => (int?)m.TeamId).FirstOrDefaultAsync()
+                : null,
+            TeamRole = storedToken.UserType == "User"
+                ? await _context.TeamManagementMemberships.Where(m => m.UserId == baseUser.Id && m.IsActive).Select(m => m.Role).FirstOrDefaultAsync()
+                : null,
+            TeamName = storedToken.UserType == "User"
+                ? await _context.TeamManagementMemberships
+                    .Where(m => m.UserId == baseUser.Id && m.IsActive)
+                    .Join(_context.TeamManagementTeams, m => m.TeamId, t => t.Id, (m, t) => t.Name)
+                    .FirstOrDefaultAsync()
+                : null
         });
     }
 

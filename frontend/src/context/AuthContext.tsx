@@ -135,6 +135,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileImageUrl: response.profileImageUrl,
       userType: response.userType as 'User' | 'Admin',
       role: response.role,
+      teamId: response.teamId,
+      teamRole: response.teamRole,
+      teamName: response.teamName,
       isFirstLogin: response.isFirstLogin,
       clubMemberships: response.clubMemberships || [],
     };

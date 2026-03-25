@@ -1,0 +1,102 @@
+export type TeamRole = 'President' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
+
+export interface TeamInfo {
+  id: number;
+  name: string;
+  sportType: string;
+  captainUserId?: number;
+  coachUserId?: number;
+}
+
+export interface TeamMember {
+  userId: number;
+  name: string;
+  phone?: string;
+  role: TeamRole | string;
+}
+
+export interface TeamMatch {
+  id: number;
+  teamId: number;
+  sportType: string;
+  matchTitle: string;
+  purpose: string;
+  opponent: string;
+  matchDate: string;
+  notes?: string;
+  status: string;
+  bookingId?: number;
+  createdByUserId: number;
+}
+
+export interface FacilityOption {
+  id: number;
+  name: string;
+  sportType: string;
+  location: string;
+}
+
+export interface TeamBooking {
+  id: number;
+  facilityId: number;
+  facilityName: string;
+  matchId?: number;
+  matchTitle: string;
+  requestedByUserId: number;
+  role: TeamRole | string;
+  sportType: string;
+  requestedAt: string;
+  approvedBy?: number;
+  approvedAt?: string;
+  rejectionReason?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+}
+
+export interface BlockedSlot {
+  startTime: string;
+  endTime: string;
+  status: string;
+  blockReason: string;
+}
+
+export interface FacilityAvailability {
+  facilityId: number;
+  date: string;
+  blockedSlots: BlockedSlot[];
+}
+
+export interface TeamAnnouncement {
+  id: number;
+  teamId: number;
+  message: string;
+  createdAt: string;
+}
+
+export interface LeaderboardItem {
+  userId: number;
+  name: string;
+  points: number;
+  rank: number;
+}
+
+export interface JoinRequest {
+  id: number;
+  name: string;
+  phone: string;
+  sportType: string;
+  teamId: number;
+  message?: string;
+  status: 'Pending' | 'Approved' | 'Rejected' | string;
+  createdAt: string;
+}
+
+export interface TeamNotification {
+  id: number;
+  userId: number;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}

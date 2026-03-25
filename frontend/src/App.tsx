@@ -35,6 +35,11 @@ import About from './pages/About';
 import Contact from './pages/Contact';
 import SupportTickets from './pages/SupportTickets';
 import NotFound from './pages/NotFound';
+import CoachDashboardPage from './pages/TeamManagement/CoachDashboardPage';
+import CaptainDashboardPage from './pages/TeamManagement/CaptainDashboardPage';
+import MemberDashboardPage from './pages/TeamManagement/MemberDashboardPage';
+import JoinTeamPage from './pages/TeamManagement/JoinTeamPage';
+import MyRequestStatusPage from './pages/TeamManagement/MyRequestStatusPage';
 
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -163,6 +168,13 @@ function App() {
             <Route path="bookings" element={<ProfileBookings />} />
             <Route path="settings" element={<ProfileSettings />} />
           </Route>
+
+          {/* Team management routes */}
+          <Route path="/team-management/coach" element={<ProtectedRoute><CoachDashboardPage /></ProtectedRoute>} />
+          <Route path="/team-management/captain" element={<ProtectedRoute><CaptainDashboardPage /></ProtectedRoute>} />
+          <Route path="/team-management/member" element={<ProtectedRoute><MemberDashboardPage /></ProtectedRoute>} />
+          <Route path="/team-management/join" element={<ProtectedRoute><JoinTeamPage /></ProtectedRoute>} />
+          <Route path="/team-management/request-status" element={<ProtectedRoute><MyRequestStatusPage /></ProtectedRoute>} />
 
           {/* Role-based dashboards for club members */}
           <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
