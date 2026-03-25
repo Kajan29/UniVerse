@@ -439,6 +439,34 @@ public class MediaGalleryController : ControllerBase
     }
 
     [Authorize]
+    [HttpPatch("{id:int}/approval")]
+    public async Task<IActionResult> UpdateGalleryImageApproval([FromRoute] int id, [FromBody] UpdateGalleryImageApprovalDto dto, CancellationToken cancellationToken = default)
+    {
+        if (!ModelState.IsValid)
+        {
+            var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
+            return BadRequest(new { message = "Validation failed.", errors });
+        }
+
+        if (!await CanManageMediaGalleryAsync(cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to update gallery visibility." });
+        }
+
+        var image = await _mediaGalleryService.UpdateGalleryImageApprovalAsync(id, dto.IsApproved, cancellationToken);
+        if (image == null)
+        {
+            return NotFound(new { message = "Gallery image not found." });
+        }
+
+        return Ok(new
+        {
+            message = dto.IsApproved ? "Image is now visible in the public gallery." : "Image has been restricted from the public gallery.",
+            data = image
+        });
+    }
+
+    [Authorize]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteGalleryImage([FromRoute] int id, CancellationToken cancellationToken = default)
     {

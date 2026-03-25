@@ -144,6 +144,22 @@ public class MediaGalleryService : IMediaGalleryService
         return MapToDto(image);
     }
 
+    public async Task<GalleryImageDto?> UpdateGalleryImageApprovalAsync(int imageId, bool isApproved, CancellationToken cancellationToken = default)
+    {
+        var image = await _context.Set<MediaGalleryImage>().FirstOrDefaultAsync(x => x.Id == imageId, cancellationToken);
+        if (image == null)
+        {
+            return null;
+        }
+
+        image.IsApproved = isApproved;
+        image.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return MapToDto(image);
+    }
+
     private static void ValidateUpdate(UpdateGalleryImageDto dto)
     {
         if (dto.File != null)

@@ -7,9 +7,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UniVerse.Api.Data;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.DTOs.SupportTickets;
 using UniVerse.Api.Models;
 using UniVerse.Api.Services.Email;
+using UniVerse.Api.Services.Notifications;
 
 namespace UniVerse.Api.Controllers;
 
@@ -22,16 +24,19 @@ public class SupportTicketsController : ControllerBase
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<SupportTicketsController> _logger;
+    private readonly INotificationService _notificationService;
 
     public SupportTicketsController(
         AppDbContext context,
         IEmailService emailService,
+        INotificationService notificationService,
         IServiceScopeFactory scopeFactory,
         IConfiguration configuration,
         ILogger<SupportTicketsController> logger)
     {
         _context = context;
         _emailService = emailService;
+        _notificationService = notificationService;
         _scopeFactory = scopeFactory;
         _configuration = configuration;
         _logger = logger;
@@ -114,6 +119,8 @@ public class SupportTicketsController : ControllerBase
         _context.SupportTickets.Add(ticket);
         await _context.SaveChangesAsync();
 
+        await PublishTicketCreatedNotificationAsync(ticket);
+
         // Queue notifications so ticket creation is not delayed by SMTP latency.
         QueueTicketNotifications(ticket);
 
@@ -149,6 +156,50 @@ public class SupportTicketsController : ControllerBase
                 _logger.LogError(ex, "Failed to queue support ticket notifications for {TicketCode}", snapshot.TicketCode);
             }
         });
+    }
+
+    private async Task PublishTicketCreatedNotificationAsync(SupportTicket ticket)
+    {
+        try
+        {
+            await _notificationService.NotifyAdminsAsync(new NotificationMessageDto
+            {
+                Type = "support-ticket-created",
+                Title = "New support ticket",
+                Message = $"{ticket.TicketCode}: {ticket.Subject}",
+                Data = new
+                {
+                    ticket.Id,
+                    ticket.TicketCode,
+                    ticket.Subject,
+                    ticket.Status,
+                    ticket.Priority,
+                    ticket.Category,
+                    ticket.CreatedAtUtc
+                }
+            });
+
+            if (ticket.UserId.HasValue)
+            {
+                await _notificationService.NotifyUserAsync(ticket.UserId.Value, new NotificationMessageDto
+                {
+                    Type = "support-ticket-received",
+                    Title = "Support request received",
+                    Message = $"Your ticket {ticket.TicketCode} has been received.",
+                    Data = new
+                    {
+                        ticket.Id,
+                        ticket.TicketCode,
+                        ticket.Status,
+                        ticket.CreatedAtUtc
+                    }
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to publish support ticket create notifications for {TicketCode}", ticket.TicketCode);
+        }
     }
 
     [Authorize]

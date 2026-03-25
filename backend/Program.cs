@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using UniVerse.Api.Data;
 using UniVerse.Api.Helpers;
+using UniVerse.Api.Hubs;
 using UniVerse.Api.Middleware;
 using UniVerse.Api.Repositories;
 using UniVerse.Api.Repositories.Auth;
@@ -14,6 +15,7 @@ using UniVerse.Api.Services.Auth;
 using UniVerse.Api.Services.Email;
 using UniVerse.Api.Services.EventManagement;
 using UniVerse.Api.Services.Media;
+using UniVerse.Api.Services.Notifications;
 using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
 using UniVerse.Api.Services.SportsCouncil;
@@ -138,6 +140,23 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            // Allow SignalR clients to send JWT in query string when using WebSockets.
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+
+            if (!string.IsNullOrWhiteSpace(accessToken) && path.StartsWithSegments("/hubs/notifications"))
+            {
+                context.Token = accessToken;
+            }
+
+            return Task.CompletedTask;
+        }
+    };
 });
 
 builder.Services.AddAuthorization();
@@ -154,6 +173,7 @@ builder.Services.AddScoped<ISportsCouncilRepository, SportsCouncilRepository>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IEmailValidationService, EmailValidationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<ISecurityService, SecurityService>();
 builder.Services.AddScoped<ILoginAttemptTrackingService, LoginAttemptTrackingService>();
 builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
@@ -189,6 +209,7 @@ builder.Services.AddHttpClient<IAiSupportTicketResponseService, AiSupportTicketR
 
 // ---- Controllers ----
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
 
 // Add SportsDbContext
 builder.Services.AddDbContext<SportsDbContext>(options =>
@@ -291,6 +312,7 @@ app.UseAuthentication();
 app.UseMiddleware<JwtMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 // ---- Database Seeding (run before accepting requests) ----
 using (var scope = app.Services.CreateScope())

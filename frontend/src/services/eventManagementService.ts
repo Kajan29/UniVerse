@@ -98,6 +98,11 @@ export const eventManagementService = {
     return response.data;
   },
 
+  getHomePageEvents: async (): Promise<PublicEvent[]> => {
+    const response = await api.get(`${BASE_URL}/public/homepage`);
+    return response.data;
+  },
+
   getPastEvents: async (count: number = 10): Promise<PublicEvent[]> => {
     const response = await api.get(`${BASE_URL}/public/past?count=${count}`);
     return response.data;

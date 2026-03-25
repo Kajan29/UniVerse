@@ -56,6 +56,45 @@ public class EventManagementController : ControllerBase
         return Ok(result.Data);
     }
 
+    /// <summary>
+    /// Get events that admin has marked to show on home page
+    /// </summary>
+    [HttpGet("public/homepage")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetHomePageEvents()
+    {
+        var now = DateTime.UtcNow;
+        var events = await _context.EventFunctions
+            .AsNoTracking()
+            .Include(f => f.Registrations)
+            .Where(f => f.ShowOnHomePage && f.IsPublic && f.EventDate >= now && f.Status != EventFunctionStatus.Cancelled)
+            .OrderBy(f => f.EventDate)
+            .Take(6)
+            .Select(f => new
+            {
+                f.Id,
+                f.Name,
+                f.Description,
+                f.EventDate,
+                f.EndDate,
+                f.Venue,
+                f.Status,
+                f.Category,
+                f.ImageUrl,
+                f.ThumbnailUrl,
+                f.MaxAttendees,
+                CurrentAttendees = f.Registrations.Count(r => r.Status != "Cancelled"),
+                AvailableSeats = f.MaxAttendees > 0 ? f.MaxAttendees - f.Registrations.Count(r => r.Status != "Cancelled") : -1,
+                f.RegistrationRequired,
+                RegistrationOpen = f.Status == EventFunctionStatus.Open && (!f.RegistrationDeadline.HasValue || f.RegistrationDeadline.Value > now),
+                f.RegistrationDeadline,
+                f.IsFeatured
+            })
+            .ToListAsync();
+
+        return Ok(events);
+    }
+
     [HttpGet("public/past")]
     [AllowAnonymous]
     public async Task<IActionResult> GetPastEvents([FromQuery] int count = 10)

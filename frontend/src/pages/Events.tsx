@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock, Calendar, MapPin, Users, Loader2, AlertCircle } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
@@ -20,6 +20,7 @@ const Events = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [registering, setRegistering] = useState<number | null>(null);
+  const isInitialLoadCompleted = useRef(false);
   const { isAuthenticated } = useAuth();
 
   useEffect(() => {
@@ -27,25 +28,45 @@ const Events = () => {
   }, []);
 
   useEffect(() => {
-    loadEvents();
+    if (!isInitialLoadCompleted.current) return;
+
+    const debounceTimer = window.setTimeout(() => {
+      loadEvents();
+    }, 300);
+
+    return () => {
+      window.clearTimeout(debounceTimer);
+    };
   }, [activeFilter, search]);
 
   const loadData = async () => {
     setLoading(true);
     setError("");
     try {
-      const [eventsData, featuredData, pastData, categoriesData] = await Promise.all([
+      const [eventsData, categoriesData] = await Promise.all([
         eventManagementService.getPublicEvents(),
-        eventManagementService.getFeaturedEvents(),
-        eventManagementService.getPastEvents(5),
         eventManagementService.getCategories(),
       ]);
+
       setEvents(eventsData);
-      setFeaturedEvents(featuredData);
-      setPastEvents(pastData);
       setCategories(["All", ...categoriesData]);
+      isInitialLoadCompleted.current = true;
+
+      // Load non-critical sections after the main events grid is visible.
+      void Promise.allSettled([
+        eventManagementService.getFeaturedEvents(),
+        eventManagementService.getPastEvents(5),
+      ]).then(([featuredResult, pastResult]) => {
+        if (featuredResult.status === "fulfilled") {
+          setFeaturedEvents(featuredResult.value);
+        }
+        if (pastResult.status === "fulfilled") {
+          setPastEvents(pastResult.value);
+        }
+      });
     } catch (err: any) {
       setError(err?.response?.data?.message || "Failed to load events.");
+      isInitialLoadCompleted.current = false;
     } finally {
       setLoading(false);
     }

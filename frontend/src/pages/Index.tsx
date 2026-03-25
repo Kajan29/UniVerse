@@ -9,6 +9,7 @@ import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import StudyPlaceBooking from "@/components/landing/StudyPlaceBooking";
 import FeaturedEventCard from "@/components/landing/FeaturedEventCard";
+import UpcomingEventsSection from "@/components/landing/UpcomingEventsSection";
 
 const Index = () => {
   return (
@@ -148,49 +149,7 @@ const Index = () => {
       <StudyPlaceBooking />
 
       {/* Upcoming Events Preview */}
-      <section className="py-20 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col lg:flex-row gap-12 items-start">
-            <div className="lg:w-1/3">
-              <SectionLabel label="Upcoming" />
-              <SectionHeading>Don't Miss What's Next</SectionHeading>
-              <p className="text-muted-foreground mt-4">Stay updated with the latest happenings across campus.</p>
-            </div>
-            <div className="lg:w-2/3 grid md:grid-cols-3 gap-6">
-              {[
-                { date: "MAR 15", title: "Inter-University Cricket Finals", category: "Sports", img: "/images/sports-cricket.jpg" },
-                { date: "MAR 22", title: "AI Poster Design Workshop", category: "Academic", img: "/images/gallery-5.jpg" },
-                { date: "APR 05", title: "Annual Cultural Festival", category: "Cultural", img: "/images/events-hero.jpg" },
-              ].map((event, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.1 }}
-                  className="bg-card rounded-xl overflow-hidden shadow-card hover:shadow-card-hover transition-all hover:-translate-y-1 group"
-                >
-                  <div className="relative h-40 bg-cover bg-center" style={{ backgroundImage: `url('${event.img}')` }}>
-                    <div className="absolute top-3 left-3 bg-primary text-primary-foreground text-xs font-bold px-3 py-1.5 rounded-lg">
-                      {event.date}
-                    </div>
-                  </div>
-                  <div className="p-4">
-                    <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">{event.category}</span>
-                    <h4 className="font-semibold text-foreground mt-2 text-sm font-sans">{event.title}</h4>
-                    <Link to="/events" className="text-primary text-xs font-semibold mt-2 inline-flex items-center gap-1 hover:gap-2 transition-all">
-                      Register Now <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-          <div className="mt-10 text-center">
-            <ViewAllButton to="/events" label="View All Events" />
-          </div>
-        </div>
-      </section>
+      <UpcomingEventsSection />
 
       {/* Sports Highlights */}
       <section className="py-20 bg-navy">

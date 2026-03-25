@@ -48,6 +48,11 @@ export const mediaGalleryService = {
     return response.data?.data ?? response.data;
   },
 
+  async toggleApproval(imageId: number, isApproved: boolean): Promise<GalleryImage> {
+    const response = await api.patch(`/media/gallery/${imageId}/approval`, { isApproved });
+    return response.data?.data ?? response.data;
+  },
+
   async remove(imageId: number): Promise<void> {
     await api.delete(`/media/gallery/${imageId}`);
   },

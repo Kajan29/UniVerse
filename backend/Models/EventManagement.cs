@@ -66,6 +66,7 @@ public class EventFunction
     public DateTime? RegistrationDeadline { get; set; }
     public bool IsFeatured { get; set; } = false;
     public bool IsPublic { get; set; } = true;
+    public bool ShowOnHomePage { get; set; } = false; // Admin controls if event appears on home page
 
     public int CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

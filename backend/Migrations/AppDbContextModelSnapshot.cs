@@ -697,6 +697,9 @@ namespace UniVerse.Api.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("ShowOnHomePage")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -855,6 +858,65 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("EventActivityId");
 
                     b.ToTable("eventvolunteeropportunities", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.HeroLayout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("CreatedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsPublished")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("ThumbnailUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("UpdatedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByAdminId");
+
+                    b.HasIndex("IsPublished");
+
+                    b.HasIndex("UpdatedByAdminId");
+
+                    b.HasIndex("IsDeleted", "UpdatedAtUtc");
+
+                    b.ToTable("HeroLayouts", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.MediaGalleryImage", b =>
@@ -1862,6 +1924,23 @@ namespace UniVerse.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("EventActivity");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.HeroLayout", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "CreatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "UpdatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByAdmin");
+
+                    b.Navigation("UpdatedByAdmin");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.MediaGalleryImage", b =>

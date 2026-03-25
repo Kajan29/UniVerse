@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.DTOs.SupportTickets;
 using UniVerse.Api.Models;
 using UniVerse.Api.Services.Email;
+using UniVerse.Api.Services.Notifications;
 using UniVerse.Api.Services.SupportTickets;
 
 namespace UniVerse.Api.Controllers.Admin;
@@ -19,17 +21,20 @@ public class SupportTicketsController : ControllerBase
     private readonly AppDbContext _context;
     private readonly IEmailService _emailService;
     private readonly IAiSupportTicketResponseService _aiSupportTicketResponseService;
+    private readonly INotificationService _notificationService;
     private readonly ILogger<SupportTicketsController> _logger;
 
     public SupportTicketsController(
         AppDbContext context,
         IEmailService emailService,
         IAiSupportTicketResponseService aiSupportTicketResponseService,
+        INotificationService notificationService,
         ILogger<SupportTicketsController> logger)
     {
         _context = context;
         _emailService = emailService;
         _aiSupportTicketResponseService = aiSupportTicketResponseService;
+        _notificationService = notificationService;
         _logger = logger;
     }
 
@@ -241,9 +246,59 @@ public class SupportTicketsController : ControllerBase
         if (statusChanged || responseChanged || resolutionChanged)
         {
             await NotifyRequesterUpdatedAsync(ticket, admin);
+            await PublishTicketUpdatedNotificationAsync(ticket, admin);
         }
 
         return Ok(MapTicket(ticket));
+    }
+
+    private async Task PublishTicketUpdatedNotificationAsync(SupportTicket ticket, Models.Authentication.Admin? admin)
+    {
+        try
+        {
+            var adminName = admin == null ? "UniVerse support team" : BuildUserName(admin.FirstName, admin.LastName);
+
+            await _notificationService.NotifyAdminsAsync(new NotificationMessageDto
+            {
+                Type = "support-ticket-updated-admin",
+                Title = "Support ticket updated",
+                Message = $"{ticket.TicketCode} is now {FormatLabel(ticket.Status)}",
+                Data = new
+                {
+                    ticket.Id,
+                    ticket.TicketCode,
+                    ticket.Status,
+                    ticket.Priority,
+                    ticket.UpdatedAtUtc,
+                    UpdatedBy = adminName
+                }
+            });
+
+            if (ticket.UserId.HasValue)
+            {
+                await _notificationService.NotifyUserAsync(ticket.UserId.Value, new NotificationMessageDto
+                {
+                    Type = "support-ticket-updated",
+                    Title = "Support ticket updated",
+                    Message = $"{ticket.TicketCode} updated: {FormatLabel(ticket.Status)}",
+                    Data = new
+                    {
+                        ticket.Id,
+                        ticket.TicketCode,
+                        ticket.Status,
+                        ticket.Priority,
+                        ticket.AdminResponse,
+                        ticket.ResolutionSummary,
+                        ticket.UpdatedAtUtc,
+                        UpdatedBy = adminName
+                    }
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to publish support ticket update notifications for {TicketCode}", ticket.TicketCode);
+        }
     }
 
     private async Task NotifyRequesterUpdatedAsync(SupportTicket ticket, Models.Authentication.Admin? admin)
