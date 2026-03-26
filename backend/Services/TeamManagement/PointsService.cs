@@ -18,7 +18,12 @@ public class PointsService : IPointsService
 
     public async Task AssignPointsAsync(AssignPointsDto dto)
     {
-        await _access.EnsureCaptainAsync(dto.ActorUserId, dto.TeamId);
+        await _access.EnsureCoachAsync(dto.ActorUserId, dto.TeamId);
+
+        if (dto.Points < 0)
+        {
+            throw new InvalidOperationException("Points cannot be negative.");
+        }
 
         var targetMembership = await _context.TeamManagementMemberships
             .FirstOrDefaultAsync(m => m.TeamId == dto.TeamId && m.UserId == dto.UserId && m.IsActive);

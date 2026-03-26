@@ -3,7 +3,8 @@ import { Navigate } from 'react-router-dom';
 import TeamModuleShell from './TeamModuleShell';
 import { useAuth } from '../../context/AuthContext';
 import { teamManagementService } from '../../services/teamManagementService';
-import type { JoinRequest, LeaderboardItem, TeamBooking, TeamMatch, TeamNotification } from '../../types/teamManagement';
+import type { JoinRequest, LeaderboardItem, TeamBooking, TeamMatch, TeamMember, TeamNotification } from '../../types/teamManagement';
+import TeamDetails from './components/TeamDetails';
 
 const statusClass: Record<string, string> = {
   Pending: 'bg-yellow-100 text-yellow-700',
@@ -18,6 +19,7 @@ export default function CoachDashboardPage() {
   }
 
   const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [members, setMembers] = useState<TeamMember[]>([]);
   const [pendingBookings, setPendingBookings] = useState<TeamBooking[]>([]);
   const [matches, setMatches] = useState<TeamMatch[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
@@ -29,18 +31,20 @@ export default function CoachDashboardPage() {
 
   const load = async () => {
     if (!teamId || !userId) return;
-    const [r, pb, m, l, n] = await Promise.all([
+    const [r, membersList, pendingList, matchList, leaderboardList, notificationsList] = await Promise.all([
       teamManagementService.getTeamJoinRequests(teamId, userId),
+      teamManagementService.getMembers(teamId, userId),
       teamManagementService.getPendingBookingApprovals(teamId, userId),
       teamManagementService.getMatches(teamId, userId),
       teamManagementService.getLeaderboard(teamId, userId),
       teamManagementService.getNotifications(userId),
     ]);
     setRequests(r);
-    setPendingBookings(pb);
-    setMatches(m);
-    setLeaderboard(l);
-    setNotifications(n);
+    setMembers(membersList);
+    setPendingBookings(pendingList);
+    setMatches(matchList);
+    setLeaderboard(leaderboardList);
+    setNotifications(notificationsList);
   };
 
   useEffect(() => {
@@ -132,6 +136,18 @@ export default function CoachDashboardPage() {
           {pendingBookings.length === 0 && <p className="text-slate-500">No pending facility booking requests.</p>}
         </div>
       </section>
+
+      {teamId && userId && (
+        <section className="mt-4">
+          <TeamDetails
+            members={members}
+            teamId={teamId}
+            actorUserId={userId}
+            actorRole={user?.teamRole}
+            onPointsUpdated={load}
+          />
+        </section>
+      )}
 
       <div className="grid lg:grid-cols-2 gap-4 mt-4">
         <section className="bg-white rounded-xl border border-slate-200 p-4">

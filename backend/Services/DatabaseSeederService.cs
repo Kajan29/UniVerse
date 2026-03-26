@@ -650,9 +650,11 @@ public class DatabaseSeederService : IDatabaseSeederService
             await EnsureMembershipAsync(team.Id, member2.Id, "Member");
             await EnsureMembershipAsync(team.Id, member3.Id, "Member");
 
-            await EnsurePointsAsync(team.Id, member1.Id, 15, captain.Id);
-            await EnsurePointsAsync(team.Id, member2.Id, 10, captain.Id);
-            await EnsurePointsAsync(team.Id, member3.Id, 8, captain.Id);
+            await EnsurePointsAsync(team.Id, captain.Id, 20, coach.Id);
+            await EnsurePointsAsync(team.Id, coach.Id, 12, coach.Id);
+            await EnsurePointsAsync(team.Id, member1.Id, 15, coach.Id);
+            await EnsurePointsAsync(team.Id, member2.Id, 10, coach.Id);
+            await EnsurePointsAsync(team.Id, member3.Id, 8, coach.Id);
 
             await EnsureSampleFacilityForSportAsync(sportTitle);
             await EnsureCaptainModuleSampleDataAsync(team, captain, coach, member1, member2, member3);

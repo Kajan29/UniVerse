@@ -13,6 +13,7 @@ export interface TeamMember {
   name: string;
   phone?: string;
   role: TeamRole | string;
+  points: number;
 }
 
 export interface TeamMatch {

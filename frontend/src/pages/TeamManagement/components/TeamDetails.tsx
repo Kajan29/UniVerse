@@ -1,14 +1,21 @@
 import { useMemo, useState } from 'react';
-import { Search, User, Phone, Shield, Filter, MoreHorizontal, Mail } from 'lucide-react';
+import { Search, User, Phone, Shield, Save } from 'lucide-react';
 import type { TeamMember } from '../../../types/teamManagement';
-import PanelCard from './ui/PanelCard';
+import { teamManagementService } from '../../../services/teamManagementService';
 
 interface Props {
   members: TeamMember[];
+  teamId: number;
+  actorUserId: number;
+  actorRole?: string;
+  onPointsUpdated?: () => void;
 }
 
-export default function TeamDetails({ members }: Props) {
+export default function TeamDetails({ members, teamId, actorUserId, actorRole, onPointsUpdated }: Props) {
   const [query, setQuery] = useState('');
+  const [draftPoints, setDraftPoints] = useState<Record<number, string>>({});
+  const [savingUserId, setSavingUserId] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState('');
 
   const filteredMembers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -16,13 +23,57 @@ export default function TeamDetails({ members }: Props) {
     return members.filter((m) => 
       m.name.toLowerCase().includes(q) || 
       (m.phone || '').toLowerCase().includes(q) || 
-      (m.role || '').toLowerCase().includes(q)
+      (m.role || '').toLowerCase().includes(q) ||
+      String(m.points ?? 0).includes(q)
     );
   }, [members, query]);
+
+  const canManagePoints = actorRole === 'Coach';
 
   // Design Tokens
   const thStyle = "px-6 py-3 text-left text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] border-b border-slate-100";
   const tdStyle = "px-6 py-4 text-sm text-slate-600 border-b border-slate-50";
+
+  const getDraftValue = (member: TeamMember) => {
+    const existing = draftPoints[member.userId];
+    return existing ?? String(member.points ?? 0);
+  };
+
+  const savePoints = async (member: TeamMember) => {
+    const raw = (draftPoints[member.userId] ?? String(member.points ?? 0)).trim();
+    if (raw === '') {
+      setFeedback('Points cannot be empty.');
+      return;
+    }
+
+    const parsed = Number(raw);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      setFeedback('Points must be a non-negative integer.');
+      return;
+    }
+
+    setSavingUserId(member.userId);
+    setFeedback('');
+    try {
+      await teamManagementService.assignPoints({
+        actorUserId,
+        teamId,
+        userId: member.userId,
+        points: parsed,
+      });
+      setFeedback(`Updated points for ${member.name}.`);
+      setDraftPoints((prev) => {
+        const next = { ...prev };
+        delete next[member.userId];
+        return next;
+      });
+      await onPointsUpdated?.();
+    } catch (err: any) {
+      setFeedback(err?.response?.data?.message || 'Failed to update points.');
+    } finally {
+      setSavingUserId(null);
+    }
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
@@ -52,7 +103,7 @@ export default function TeamDetails({ members }: Props) {
               <th className={thStyle}>Member Profile</th>
               <th className={thStyle}>Contact Identity</th>
               <th className={thStyle}>Organization Role</th>
-              <th className={`${thStyle} text-right`}>Actions</th>
+              <th className={thStyle}>Performance Points</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
@@ -94,10 +145,34 @@ export default function TeamDetails({ members }: Props) {
                     </span>
                   </td>
 
-                  <td className={`${tdStyle} text-right`}>
-                    <button className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-all">
-                      <MoreHorizontal size={18} />
-                    </button>
+                  <td className={tdStyle}>
+                    <div className="flex items-center gap-2 justify-end sm:justify-start">
+                      <input
+                        type="number"
+                        min={0}
+                        disabled={!canManagePoints}
+                        value={getDraftValue(m)}
+                        onChange={(e) => setDraftPoints((prev) => ({ ...prev, [m.userId]: e.target.value }))}
+                        className={`w-24 border rounded-lg px-2 py-1.5 text-sm ${
+                          canManagePoints
+                            ? 'bg-white border-slate-200 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none'
+                            : 'bg-slate-50 border-slate-100 text-slate-500'
+                        }`}
+                      />
+                      {canManagePoints ? (
+                        <button
+                          type="button"
+                          disabled={savingUserId === m.userId}
+                          onClick={() => savePoints(m)}
+                          className="inline-flex items-center gap-1 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg disabled:opacity-60"
+                        >
+                          <Save size={12} />
+                          {savingUserId === m.userId ? 'Saving' : 'Save'}
+                        </button>
+                      ) : (
+                        <span className="text-xs font-semibold text-slate-500">pts</span>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))
@@ -118,14 +193,20 @@ export default function TeamDetails({ members }: Props) {
         </table>
       </div>
 
+      {feedback && (
+        <div className="px-6 py-2 border-t border-slate-100 text-xs font-semibold text-slate-600 bg-slate-50/70">
+          {feedback}
+        </div>
+      )}
+
       {/* Footer Stats */}
       <div className="px-6 py-3 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
         <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
           Displaying {filteredMembers.length} of {members.length} Athletes
         </span>
-        <div className="flex gap-2">
-            <button className="px-3 py-1 text-[10px] font-bold uppercase border border-slate-200 bg-white rounded hover:bg-slate-50 transition-colors">Export CSV</button>
-        </div>
+        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          {canManagePoints ? 'Coach can update points' : 'Points managed by coach'}
+        </span>
       </div>
     </div>
   );

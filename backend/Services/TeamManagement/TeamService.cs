@@ -119,17 +119,30 @@ public class TeamService : ITeamService
 
         return await _context.TeamManagementMemberships
             .Where(m => m.TeamId == teamId && m.IsActive)
-            .Join(_context.Users,
+            .Join(
+                _context.Users,
                 m => m.UserId,
                 u => u.Id,
-                (m, u) => new TeamMemberResponseDto
+                (m, u) => new
                 {
-                    UserId = u.Id,
-                    Name = (u.FirstName + " " + u.LastName).Trim(),
-                    Phone = u.PhoneNumber,
-                    Role = m.Role
-                })
-            .OrderBy(m => m.Role)
+                    Membership = m,
+                    User = u
+                }
+            )
+            .GroupJoin(
+                _context.TeamPoints.Where(p => p.TeamId == teamId),
+                row => row.User.Id,
+                point => point.UserId,
+                (row, points) => new TeamMemberResponseDto
+                {
+                    UserId = row.User.Id,
+                    Name = (row.User.FirstName + " " + row.User.LastName).Trim(),
+                    Phone = row.User.PhoneNumber,
+                    Role = row.Membership.Role,
+                    Points = points.Select(p => (int?)p.Points).FirstOrDefault() ?? 0
+                }
+            )
+            .OrderByDescending(m => m.Points)
             .ThenBy(m => m.Name)
             .ToListAsync();
     }

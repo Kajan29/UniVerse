@@ -186,7 +186,15 @@ export default function CaptainDashboardPage() {
             />
           )}
 
-          {activeTab === 'team' && <TeamDetails members={members} />}
+          {teamId && userId && activeTab === 'team' && (
+            <TeamDetails
+              members={members}
+              teamId={teamId}
+              actorUserId={userId}
+              actorRole={user?.teamRole}
+              onPointsUpdated={load}
+            />
+          )}
 
           {teamId && userId && activeTab === 'announcement' && (
             <Announcement teamId={teamId} userId={userId} announcements={announcements} onPosted={load} />

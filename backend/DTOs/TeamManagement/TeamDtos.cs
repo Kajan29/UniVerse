@@ -36,4 +36,5 @@ public class TeamMemberResponseDto
     public string Name { get; set; } = string.Empty;
     public string? Phone { get; set; }
     public string Role { get; set; } = string.Empty;
+    public int Points { get; set; }
 }
