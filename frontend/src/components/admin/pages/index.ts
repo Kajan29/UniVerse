@@ -8,3 +8,5 @@ export { SupportTicketsPage } from './SupportTicketsPage';
 export { default as ClubManagementPage } from './ClubManagementPage';
 export { default as StudyAreaCreatorPage } from './StudyAreaCreator';
 export { DatabaseSettingsPage } from './DatabaseSettingsPage';
+export { ReportsAnalyticsPage } from './ReportsAnalyticsPage';
+export { SettingsPage } from './SettingsPage';

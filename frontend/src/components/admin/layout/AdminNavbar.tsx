@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { Bell, Search, Sun, Moon, ChevronDown, User, Settings, LogOut } from "lucide-react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { Bell, Search, Sun, Moon, ChevronDown, User, Settings, LogOut, Calendar, BookOpen, LifeBuoy, Users, Loader2, X } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { supportTicketService } from "@/services/supportTicketService";
+import { adminSearchService, SearchResult } from "@/services/adminSearchService";
 
 interface NavbarProps {
   darkMode: boolean;
@@ -11,10 +12,30 @@ interface NavbarProps {
   onNavigate?: (id: string) => void;
 }
 
+const searchIcons: Record<string, React.ElementType> = {
+  user: Users,
+  event: Calendar,
+  booking: BookOpen,
+  ticket: LifeBuoy,
+};
+
+const searchTypeColors: Record<string, string> = {
+  user: "bg-blue-500",
+  event: "bg-purple-500",
+  booking: "bg-green-500",
+  ticket: "bg-orange-500",
+};
+
 export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [ticketNotifications, setTicketNotifications] = useState<Array<{
     id: number;
     ticketCode: string;
@@ -61,6 +82,76 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
     };
   }, []);
 
+  // Handle search with debouncing
+  const handleSearch = useCallback(async (query: string) => {
+    if (query.trim().length < 2) {
+      setSearchResults([]);
+      setShowSearchResults(false);
+      return;
+    }
+
+    setIsSearching(true);
+    setShowSearchResults(true);
+    
+    try {
+      const results = await adminSearchService.globalSearch(query);
+      setSearchResults(results);
+    } catch (error) {
+      console.error("Search failed:", error);
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  }, []);
+
+  // Debounced search
+  useEffect(() => {
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+
+    if (searchQuery.trim().length >= 2) {
+      searchTimeoutRef.current = setTimeout(() => {
+        handleSearch(searchQuery);
+      }, 300);
+    } else {
+      setSearchResults([]);
+      setShowSearchResults(false);
+    }
+
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
+  }, [searchQuery, handleSearch]);
+
+  // Close search results when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+        setShowSearchResults(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSearchResultClick = (result: SearchResult) => {
+    if (onNavigate) {
+      onNavigate(result.route);
+    }
+    setSearchQuery("");
+    setShowSearchResults(false);
+  };
+
+  const clearSearch = () => {
+    setSearchQuery("");
+    setSearchResults([]);
+    setShowSearchResults(false);
+  };
+
   const unreadCount = ticketNotifications.filter((item) => new Date(item.createdAtUtc) > new Date(lastSeenAt)).length;
 
   const notifTypeColor: Record<string, string> = {
@@ -91,21 +182,92 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
       "bg-card border-b border-border"
     )}>
       {/* Search */}
-      <div
-        className={cn(
-          "flex items-center gap-2 px-3 py-2 rounded-xl border transition-all duration-200",
-          "max-w-md w-full bg-muted",
-          searchFocused ? "border-primary ring-2 ring-primary/10" : "border-border"
+      <div ref={searchRef} className="relative max-w-md w-full">
+        <div
+          className={cn(
+            "flex items-center gap-2 px-3 py-2 rounded-xl border transition-all duration-200",
+            "w-full bg-muted",
+            searchFocused ? "border-primary ring-2 ring-primary/10" : "border-border"
+          )}
+        >
+          {isSearching ? (
+            <Loader2 size={16} className="flex-shrink-0 text-primary animate-spin" />
+          ) : (
+            <Search size={16} className="flex-shrink-0 text-muted-foreground" />
+          )}
+          <input
+            type="text"
+            placeholder="Search users, events, bookings, tickets..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="bg-transparent border-none outline-none text-sm w-full text-foreground placeholder:text-muted-foreground"
+            onFocus={() => {
+              setSearchFocused(true);
+              if (searchQuery.length >= 2) setShowSearchResults(true);
+            }}
+            onBlur={() => setSearchFocused(false)}
+          />
+          {searchQuery && (
+            <button
+              onClick={clearSearch}
+              className="flex-shrink-0 w-5 h-5 rounded-full bg-muted-foreground/20 hover:bg-muted-foreground/30 flex items-center justify-center transition-colors"
+            >
+              <X size={12} className="text-muted-foreground" />
+            </button>
+          )}
+          <kbd className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground bg-background border border-border rounded">
+            ⌘K
+          </kbd>
+        </div>
+
+        {/* Search Results Dropdown */}
+        {showSearchResults && (
+          <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-[400px] overflow-y-auto">
+            {isSearching ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 size={20} className="animate-spin text-primary" />
+                <span className="ml-2 text-sm text-muted-foreground">Searching...</span>
+              </div>
+            ) : searchResults.length === 0 ? (
+              <div className="p-6 text-center">
+                <Search size={32} className="mx-auto text-muted-foreground/50 mb-2" />
+                <p className="text-sm text-muted-foreground">No results found for "{searchQuery}"</p>
+                <p className="text-xs text-muted-foreground/70 mt-1">Try different keywords or check your spelling</p>
+              </div>
+            ) : (
+              <>
+                <div className="px-4 py-2.5 border-b border-border bg-muted/30">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Found {searchResults.length} result{searchResults.length !== 1 ? "s" : ""}
+                  </p>
+                </div>
+                <div className="divide-y divide-border">
+                  {searchResults.map((result) => {
+                    const Icon = searchIcons[result.type] || Users;
+                    return (
+                      <button
+                        key={`${result.type}-${result.id}`}
+                        onClick={() => handleSearchResultClick(result)}
+                        className="w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors text-left"
+                      >
+                        <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0", searchTypeColors[result.type])}>
+                          <Icon size={16} className="text-white" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{result.title}</p>
+                          <p className="text-xs text-muted-foreground truncate">{result.subtitle}</p>
+                        </div>
+                        <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full capitalize flex-shrink-0">
+                          {result.type}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         )}
-      >
-        <Search size={16} className="flex-shrink-0 text-muted-foreground" />
-        <input
-          type="text"
-          placeholder="Search users, events, bookings..."
-          className="bg-transparent border-none outline-none text-sm w-full text-foreground"
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
-        />
       </div>
 
       {/* Right Actions */}

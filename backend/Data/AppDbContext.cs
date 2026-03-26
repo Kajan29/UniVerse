@@ -36,6 +36,7 @@ public class AppDbContext : DbContext
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
+    public DbSet<SystemSettings> SystemSettings { get; set; }
     
     // Sports Booking tables
     public DbSet<Facility> Facilities { get; set; }

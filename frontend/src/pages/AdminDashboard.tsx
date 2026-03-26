@@ -13,6 +13,8 @@ import {
   ClubManagementPage,
   StudyAreaCreatorPage,
   DatabaseSettingsPage,
+  ReportsAnalyticsPage,
+  SettingsPage,
 } from "../components/admin";
 import { Menu } from "lucide-react";
 import { cn } from "../utils/cn";
@@ -29,6 +31,8 @@ const pageComponents: Record<string, React.ComponentType> = {
   bookings: BookingsPage,
   "study-area": StudyAreaCreatorPage,
   "database-settings": DatabaseSettingsPage,
+  reports: ReportsAnalyticsPage,
+  settings: SettingsPage,
   profile: AdminProfilePage,
 };
 
@@ -44,6 +48,7 @@ const pageTitles: Record<string, string> = {
   "study-area": "Study Area Creator",
   "database-settings": "Database Settings",
   reports: "Reports & Analytics",
+  settings: "Settings",
   profile: "My Profile",
 };
 

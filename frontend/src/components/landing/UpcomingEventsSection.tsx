@@ -1,11 +1,25 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, Loader2, Calendar } from "lucide-react";
+import { ArrowRight, Calendar } from "lucide-react";
 import { format } from "date-fns";
 import { SectionLabel, SectionHeading, ViewAllButton } from "./SectionComponents";
 import { eventManagementService } from "@/services/eventManagementService";
 import type { PublicEvent } from "@/types/eventManagement";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// Skeleton loading component for event cards
+const EventCardSkeleton = () => (
+  <div className="bg-card rounded-xl overflow-hidden shadow-card">
+    <Skeleton className="h-40 w-full rounded-none" />
+    <div className="p-4">
+      <Skeleton className="h-5 w-20 rounded-full" />
+      <Skeleton className="mt-2 h-4 w-full" />
+      <Skeleton className="mt-1 h-4 w-2/3" />
+      <Skeleton className="mt-2 h-4 w-24" />
+    </div>
+  </div>
+);
 
 const UpcomingEventsSection = () => {
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -60,9 +74,11 @@ const UpcomingEventsSection = () => {
           </div>
           <div className="lg:w-2/3 grid md:grid-cols-3 gap-6">
             {loading ? (
-              <div className="col-span-3 flex justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
+              <>
+                <EventCardSkeleton />
+                <EventCardSkeleton />
+                <EventCardSkeleton />
+              </>
             ) : events.length === 0 ? (
               <div className="col-span-3 text-center py-12">
                 <Calendar className="h-12 w-12 mx-auto text-muted-foreground/30 mb-4" />

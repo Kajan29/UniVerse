@@ -1,10 +1,42 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, CalendarDays, MapPin, Loader2 } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
 import { format, differenceInDays, differenceInHours, differenceInMinutes } from "date-fns";
 import { eventManagementService } from "@/services/eventManagementService";
 import type { PublicEvent } from "@/types/eventManagement";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// Skeleton loading component for FeaturedEventCard
+const FeaturedEventSkeleton = () => (
+  <section className="py-14 bg-surface">
+    <div className="container mx-auto px-4">
+      <div className="relative overflow-hidden rounded-[28px] border border-primary/20 bg-card shadow-card">
+        <div className="grid lg:grid-cols-2">
+          <div className="relative p-7 md:p-10 lg:p-12">
+            <div className="absolute inset-y-0 left-0 w-1 bg-primary/30" />
+            <Skeleton className="h-8 w-40 rounded-full" />
+            <Skeleton className="mt-6 h-12 w-3/4" />
+            <Skeleton className="mt-2 h-12 w-1/2" />
+            <Skeleton className="mt-4 h-5 w-full max-w-xl" />
+            <Skeleton className="mt-2 h-5 w-4/5 max-w-xl" />
+            <div className="mt-6 flex flex-wrap items-center gap-5">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-5 w-32" />
+            </div>
+            <div className="mt-8 grid max-w-sm grid-cols-3 gap-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-20 rounded-xl" />
+              ))}
+            </div>
+            <Skeleton className="mt-8 h-12 w-40 rounded-xl" />
+          </div>
+          <Skeleton className="min-h-[280px] md:min-h-[420px] rounded-none" />
+        </div>
+      </div>
+    </div>
+  </section>
+);
 
 const FeaturedEventCard = () => {
   const [featuredEvent, setFeaturedEvent] = useState<PublicEvent | null>(null);
@@ -47,15 +79,9 @@ const FeaturedEventCard = () => {
     return { days, hours, mins };
   }, [featuredEvent]);
 
-  // Don't render if no featured event
+  // Show skeleton while loading
   if (loading) {
-    return (
-      <section className="py-14 bg-surface">
-        <div className="container mx-auto px-4 flex justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      </section>
-    );
+    return <FeaturedEventSkeleton />;
   }
 
   if (!featuredEvent) {

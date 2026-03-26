@@ -1447,6 +1447,174 @@ public class AdminController : ControllerBase
         });
     }
 
+    // ============ SYSTEM SETTINGS ============
+
+    /// <summary>
+    /// Get all system settings
+    /// </summary>
+    [HttpGet("settings")]
+    public async Task<IActionResult> GetSystemSettings()
+    {
+        var settings = await _context.SystemSettings.ToListAsync();
+        
+        var result = new SystemSettingsDto();
+        
+        foreach (var setting in settings)
+        {
+            switch (setting.SettingKey)
+            {
+                // General
+                case "siteName": result.SiteName = setting.SettingValue; break;
+                case "siteDescription": result.SiteDescription = setting.SettingValue; break;
+                case "contactEmail": result.ContactEmail = setting.SettingValue; break;
+                case "timezone": result.Timezone = setting.SettingValue; break;
+                case "language": result.Language = setting.SettingValue; break;
+                // Notifications
+                case "emailNotifications": result.EmailNotifications = setting.SettingValue == "true"; break;
+                case "pushNotifications": result.PushNotifications = setting.SettingValue == "true"; break;
+                case "weeklyReports": result.WeeklyReports = setting.SettingValue == "true"; break;
+                case "securityAlerts": result.SecurityAlerts = setting.SettingValue == "true"; break;
+                // Security
+                case "twoFactorAuth": result.TwoFactorAuth = setting.SettingValue == "true"; break;
+                case "sessionTimeout": result.SessionTimeout = setting.SettingValue; break;
+                case "passwordExpiry": result.PasswordExpiry = setting.SettingValue; break;
+                // Appearance
+                case "theme": result.Theme = setting.SettingValue; break;
+                case "compactMode": result.CompactMode = setting.SettingValue == "true"; break;
+                case "animationsEnabled": result.AnimationsEnabled = setting.SettingValue == "true"; break;
+                // System
+                case "maintenanceMode": result.MaintenanceMode = setting.SettingValue == "true"; break;
+                case "debugMode": result.DebugMode = setting.SettingValue == "true"; break;
+                case "cacheEnabled": result.CacheEnabled = setting.SettingValue == "true"; break;
+            }
+        }
+        
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Update system settings
+    /// </summary>
+    [HttpPut("settings")]
+    [Authorize(Roles = "superadmin")]
+    public async Task<IActionResult> UpdateSystemSettings([FromBody] UpdateSystemSettingsDto dto)
+    {
+        var settingsToUpdate = new Dictionary<string, (string Value, string Category)>();
+        
+        // General
+        if (dto.SiteName != null) settingsToUpdate["siteName"] = (dto.SiteName, "general");
+        if (dto.SiteDescription != null) settingsToUpdate["siteDescription"] = (dto.SiteDescription, "general");
+        if (dto.ContactEmail != null) settingsToUpdate["contactEmail"] = (dto.ContactEmail, "general");
+        if (dto.Timezone != null) settingsToUpdate["timezone"] = (dto.Timezone, "general");
+        if (dto.Language != null) settingsToUpdate["language"] = (dto.Language, "general");
+        
+        // Notifications
+        if (dto.EmailNotifications.HasValue) settingsToUpdate["emailNotifications"] = (dto.EmailNotifications.Value.ToString().ToLower(), "notifications");
+        if (dto.PushNotifications.HasValue) settingsToUpdate["pushNotifications"] = (dto.PushNotifications.Value.ToString().ToLower(), "notifications");
+        if (dto.WeeklyReports.HasValue) settingsToUpdate["weeklyReports"] = (dto.WeeklyReports.Value.ToString().ToLower(), "notifications");
+        if (dto.SecurityAlerts.HasValue) settingsToUpdate["securityAlerts"] = (dto.SecurityAlerts.Value.ToString().ToLower(), "notifications");
+        
+        // Security
+        if (dto.TwoFactorAuth.HasValue) settingsToUpdate["twoFactorAuth"] = (dto.TwoFactorAuth.Value.ToString().ToLower(), "security");
+        if (dto.SessionTimeout != null) settingsToUpdate["sessionTimeout"] = (dto.SessionTimeout, "security");
+        if (dto.PasswordExpiry != null) settingsToUpdate["passwordExpiry"] = (dto.PasswordExpiry, "security");
+        
+        // Appearance
+        if (dto.Theme != null) settingsToUpdate["theme"] = (dto.Theme, "appearance");
+        if (dto.CompactMode.HasValue) settingsToUpdate["compactMode"] = (dto.CompactMode.Value.ToString().ToLower(), "appearance");
+        if (dto.AnimationsEnabled.HasValue) settingsToUpdate["animationsEnabled"] = (dto.AnimationsEnabled.Value.ToString().ToLower(), "appearance");
+        
+        // System
+        if (dto.MaintenanceMode.HasValue) settingsToUpdate["maintenanceMode"] = (dto.MaintenanceMode.Value.ToString().ToLower(), "system");
+        if (dto.DebugMode.HasValue) settingsToUpdate["debugMode"] = (dto.DebugMode.Value.ToString().ToLower(), "system");
+        if (dto.CacheEnabled.HasValue) settingsToUpdate["cacheEnabled"] = (dto.CacheEnabled.Value.ToString().ToLower(), "system");
+        
+        foreach (var (key, (value, category)) in settingsToUpdate)
+        {
+            var existing = await _context.SystemSettings.FirstOrDefaultAsync(s => s.SettingKey == key);
+            if (existing != null)
+            {
+                existing.SettingValue = value;
+                existing.UpdatedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                _context.SystemSettings.Add(new SystemSettings
+                {
+                    SettingKey = key,
+                    SettingValue = value,
+                    Category = category,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                });
+            }
+        }
+        
+        await _context.SaveChangesAsync();
+        
+        _logger.LogInformation("Admin {AdminId} updated system settings", GetAdminId());
+        
+        return Ok(new { message = "Settings updated successfully" });
+    }
+
+    /// <summary>
+    /// Reset system settings to defaults
+    /// </summary>
+    [HttpPost("settings/reset")]
+    [Authorize(Roles = "superadmin")]
+    public async Task<IActionResult> ResetSystemSettings()
+    {
+        var defaultSettings = new Dictionary<string, (string Value, string Category)>
+        {
+            // General
+            ["siteName"] = ("UniVerse", "general"),
+            ["siteDescription"] = ("University Management System", "general"),
+            ["contactEmail"] = ("admin@universe.edu", "general"),
+            ["timezone"] = ("UTC", "general"),
+            ["language"] = ("en", "general"),
+            // Notifications
+            ["emailNotifications"] = ("true", "notifications"),
+            ["pushNotifications"] = ("true", "notifications"),
+            ["weeklyReports"] = ("true", "notifications"),
+            ["securityAlerts"] = ("true", "notifications"),
+            // Security
+            ["twoFactorAuth"] = ("false", "security"),
+            ["sessionTimeout"] = ("30", "security"),
+            ["passwordExpiry"] = ("90", "security"),
+            // Appearance
+            ["theme"] = ("dark", "appearance"),
+            ["compactMode"] = ("false", "appearance"),
+            ["animationsEnabled"] = ("true", "appearance"),
+            // System
+            ["maintenanceMode"] = ("false", "system"),
+            ["debugMode"] = ("false", "system"),
+            ["cacheEnabled"] = ("true", "system")
+        };
+        
+        // Remove all existing settings
+        var existingSettings = await _context.SystemSettings.ToListAsync();
+        _context.SystemSettings.RemoveRange(existingSettings);
+        
+        // Add default settings
+        foreach (var (key, (value, category)) in defaultSettings)
+        {
+            _context.SystemSettings.Add(new SystemSettings
+            {
+                SettingKey = key,
+                SettingValue = value,
+                Category = category,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
+        
+        await _context.SaveChangesAsync();
+        
+        _logger.LogInformation("Admin {AdminId} reset system settings to defaults", GetAdminId());
+        
+        return Ok(new { message = "Settings reset to defaults" });
+    }
+
     // ============ HELPERS ============
 
     private int GetAdminId()

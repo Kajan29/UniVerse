@@ -16,4 +16,6 @@ export {
   ClubManagementPage,
   StudyAreaCreatorPage,
   DatabaseSettingsPage,
+  ReportsAnalyticsPage,
+  SettingsPage,
 } from './pages';

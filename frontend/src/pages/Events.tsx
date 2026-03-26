@@ -6,9 +6,87 @@ import Footer from "@/components/landing/Footer";
 import HeroSection from "@/components/landing/HeroSection";
 import { SectionLabel, SectionHeading } from "@/components/landing/SectionComponents";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { eventManagementService } from "@/services/eventManagementService";
 import type { PublicEvent } from "@/types/eventManagement";
 import { useAuth } from "@/context/AuthContext";
+
+// Skeleton components for loading states
+const EventCardSkeleton = () => (
+  <div className="bg-card rounded-xl overflow-hidden shadow-card">
+    <Skeleton className="h-44 w-full rounded-none" />
+    <div className="p-5">
+      <Skeleton className="h-5 w-20 rounded-full" />
+      <Skeleton className="mt-2 h-5 w-full" />
+      <Skeleton className="mt-1 h-5 w-3/4" />
+      <Skeleton className="mt-2 h-4 w-1/2" />
+      <div className="flex items-center justify-between mt-4">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-20 rounded-md" />
+      </div>
+    </div>
+  </div>
+);
+
+const FilterSkeleton = () => (
+  <div className="flex flex-wrap gap-2 mb-8">
+    {[1, 2, 3, 4, 5].map((i) => (
+      <Skeleton key={i} className="h-10 w-24 rounded-full" />
+    ))}
+  </div>
+);
+
+const FeaturedEventSkeleton = () => (
+  <section className="py-16 bg-surface">
+    <div className="container mx-auto px-4">
+      <div className="bg-card rounded-xl overflow-hidden shadow-card border-l-4 border-l-primary">
+        <div className="grid lg:grid-cols-2">
+          <div className="p-8 lg:p-12">
+            <Skeleton className="h-6 w-36 rounded-full" />
+            <Skeleton className="mt-4 h-10 w-3/4" />
+            <Skeleton className="mt-2 h-10 w-1/2" />
+            <Skeleton className="mt-4 h-5 w-full" />
+            <Skeleton className="mt-2 h-5 w-4/5" />
+            <div className="flex items-center gap-4 mt-4">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-5 w-32" />
+            </div>
+            <div className="flex gap-6 mt-6">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-16 w-16" />
+              ))}
+            </div>
+            <Skeleton className="mt-6 h-12 w-40 rounded-lg" />
+          </div>
+          <Skeleton className="h-64 lg:h-auto rounded-none" />
+        </div>
+      </div>
+    </div>
+  </section>
+);
+
+const PastEventsSkeleton = () => (
+  <section className="py-16 bg-surface">
+    <div className="container mx-auto px-4">
+      <Skeleton className="h-4 w-16 mb-2" />
+      <Skeleton className="h-8 w-32 mb-8" />
+      <div className="space-y-3">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="bg-card rounded-lg p-4 flex items-center justify-between shadow-card">
+            <div className="flex items-center gap-4">
+              <Skeleton className="w-12 h-12 rounded-lg" />
+              <div>
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="mt-1 h-3 w-32" />
+              </div>
+            </div>
+            <Skeleton className="h-4 w-24" />
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+);
 
 const Events = () => {
   const [activeFilter, setActiveFilter] = useState("All");
@@ -145,12 +223,22 @@ const Events = () => {
         </div>
       </HeroSection>
 
-      {/* Loading/Error State */}
+      {/* Loading State with Skeletons */}
       {loading && (
-        <div className="py-20 flex items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-3 text-muted-foreground">Loading events...</span>
-        </div>
+        <>
+          <section className="py-16 bg-background">
+            <div className="container mx-auto px-4">
+              <FilterSkeleton />
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <EventCardSkeleton key={i} />
+                ))}
+              </div>
+            </div>
+          </section>
+          <FeaturedEventSkeleton />
+          <PastEventsSkeleton />
+        </>
       )}
 
       {error && !loading && (

@@ -14,6 +14,8 @@ import {
   GraduationCap,
   Building2,
   LifeBuoy,
+  Home,
+  UserCircle,
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
@@ -38,7 +40,8 @@ const navItems = [
   { id: "study-area", label: "Study Area Creator", icon: BookOpen },
   { id: "database-settings", label: "Database Settings", icon: Database },
   { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
-  { id: "profile", label: "My Profile", icon: Settings },
+  { id: "settings", label: "Settings", icon: Settings },
+  { id: "profile", label: "My Profile", icon: UserCircle },
 ];
 
 export const AdminSidebar = ({ activeItem, onItemClick, collapsed, onToggle }: SidebarProps) => {
@@ -140,8 +143,20 @@ export const AdminSidebar = ({ activeItem, onItemClick, collapsed, onToggle }: S
         })}
       </nav>
 
-      {/* Logout */}
-      <div className="px-2 pb-4 border-t border-sidebar-border pt-3">
+      {/* Back to Home & Logout */}
+      <div className="px-2 pb-4 border-t border-sidebar-border pt-3 space-y-1">
+        <button 
+          onClick={() => navigate("/")}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:bg-blue-500/20 hover:text-blue-400 transition-all duration-200 group"
+        >
+          <Home size={18} className="flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
+          {!collapsed && <span>Back to Home</span>}
+          {collapsed && (
+            <div className="absolute left-full ml-2 px-2 py-1 text-white text-xs rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-lg bg-sidebar-accent">
+              Back to Home
+            </div>
+          )}
+        </button>
         <button 
           onClick={handleLogout}
           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:bg-red-500/20 hover:text-red-400 transition-all duration-200 group"
