@@ -1,18 +1,14 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  Bell,
-  CalendarCheck,
   ClipboardList,
-  CreditCard,
-  Gauge,
   Layers,
-  Medal,
-  NotebookText,
+  Megaphone,
+  CalendarDays,
   ShoppingBasket,
   Trophy,
   Users,
+  UserCircle2,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { useAuth } from '../../context/AuthContext';
@@ -33,19 +29,14 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', path: '/sports-manage', permission: 'dashboard:view', icon: <Gauge className="w-5 h-5" /> },
-  { id: 'bookings', label: 'Bookings', path: '/sports-manage/bookings', permission: 'bookings:view', icon: <ShoppingBasket className="w-5 h-5" /> },
-  { id: 'tasks', label: 'Tasks', path: '/sports-manage/tasks', permission: 'tasks:view', icon: <ClipboardList className="w-5 h-5" /> },
-  { id: 'points', label: 'Points', path: '/sports-manage/points', permission: 'points:view', icon: <Medal className="w-5 h-5" /> },
-  { id: 'attendance', label: 'Attendance', path: '/sports-manage/attendance', permission: 'attendance:view', icon: <CalendarCheck className="w-5 h-5" /> },
-  { id: 'teams', label: 'Teams', path: '/sports-manage/teams', permission: 'teams:view', icon: <Users className="w-5 h-5" /> },
-  { id: 'events', label: 'Events', path: '/sports-manage/events', permission: 'events:view', icon: <Trophy className="w-5 h-5" /> },
-  { id: 'payments', label: 'Payments', path: '/sports-manage/payments', permission: 'payments:view', icon: <CreditCard className="w-5 h-5" /> },
-  { id: 'notifications', label: 'Notifications', path: '/sports-manage/notifications', permission: 'notifications:view', icon: <Bell className="w-5 h-5" /> },
+  { id: 'bookings', label: 'Booking Desk', path: '/sports-manage/bookings', permission: 'bookings:view', icon: <ShoppingBasket className="w-5 h-5" /> },
+  { id: 'members', label: 'Member Hub', path: '/sports-manage/members', permission: 'members:view', icon: <Users className="w-5 h-5" /> },
+  { id: 'tasks', label: 'Task Board', path: '/sports-manage/tasks', permission: 'tasks:view', icon: <ClipboardList className="w-5 h-5" /> },
+  { id: 'announcements', label: 'Announcements', path: '/sports-manage/announcements', permission: 'announcements:view', icon: <Megaphone className="w-5 h-5" /> },
+  { id: 'meetings', label: 'Meetings', path: '/sports-manage/meetings', permission: 'meetings:view', icon: <CalendarDays className="w-5 h-5" /> },
+  { id: 'sports', label: 'Sports Setup', path: '/sports-manage/sports', permission: 'sports:view', icon: <Trophy className="w-5 h-5" /> },
   { id: 'reports', label: 'Reports', path: '/sports-manage/reports', permission: 'reports:view', icon: <Layers className="w-5 h-5" /> },
-  { id: 'activity-log', label: 'Activity Log', path: '/sports-manage/activity-log', permission: 'activity:view', icon: <Activity className="w-5 h-5" /> },
-  { id: 'facilities', label: 'Facilities', path: '/sports-manage/facilities', permission: 'bookings:view', icon: <NotebookText className="w-5 h-5" /> },
-  { id: 'my-bookings', label: 'My Bookings', path: '/sports-manage/my-bookings', permission: 'bookings:view', icon: <ShoppingBasket className="w-5 h-5" /> },
+  { id: 'profile', label: 'Profile', path: '/sports-manage/profile', permission: 'profile:view', icon: <UserCircle2 className="w-5 h-5" /> },
 ];
 
 export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed = false, onToggle }) => {
@@ -57,10 +48,6 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
   const visibleItems = navItems.filter((item) => hasCouncilPermission(role, item.permission));
 
   const isActive = (path: string) => {
-    if (path === '/sports-manage') {
-      return location.pathname === '/sports-manage';
-    }
-
     return location.pathname.startsWith(path);
   };
 

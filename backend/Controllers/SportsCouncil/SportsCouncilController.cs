@@ -21,6 +21,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/users")]
     public async Task<IActionResult> GetUsers()
     {
+        await EnsureCouncilMemberAsync();
         var users = await _service.GetUsersAsync();
         return Ok(users);
     }
@@ -28,6 +29,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/dashboard-summary")]
     public async Task<IActionResult> GetDashboardSummary()
     {
+        await EnsureCouncilMemberAsync();
         var summary = await _service.GetDashboardSummaryAsync();
         return Ok(summary);
     }
@@ -38,6 +40,7 @@ public class SportsCouncilController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var actorUserId = GetCurrentUserId();
+        await _service.ResolveCouncilRoleAsync(actorUserId);
         var task = await _service.CreateTaskAsync(actorUserId, dto);
         return Ok(task);
     }
@@ -45,6 +48,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/tasks")]
     public async Task<IActionResult> GetTasks()
     {
+        await EnsureCouncilMemberAsync();
         var tasks = await _service.GetTasksAsync();
         return Ok(tasks);
     }
@@ -55,6 +59,7 @@ public class SportsCouncilController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var actorUserId = GetCurrentUserId();
+        await _service.ResolveCouncilRoleAsync(actorUserId);
         var result = await _service.UpdateTaskStatusAsync(actorUserId, id, dto);
         return Ok(result);
     }
@@ -65,6 +70,7 @@ public class SportsCouncilController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var actorUserId = GetCurrentUserId();
+        await _service.ResolveCouncilRoleAsync(actorUserId);
         var result = await _service.AddPointsAsync(actorUserId, dto);
         return Ok(result);
     }
@@ -72,6 +78,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/points/{userId:int}")]
     public async Task<IActionResult> GetPointsForUser(int userId)
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetPointsForUserAsync(userId);
         return Ok(result);
     }
@@ -82,6 +89,7 @@ public class SportsCouncilController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var actorUserId = GetCurrentUserId();
+        await _service.ResolveCouncilRoleAsync(actorUserId);
         var result = await _service.AddAttendanceAsync(actorUserId, dto);
         return Ok(result);
     }
@@ -89,6 +97,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/attendance/{userId:int}")]
     public async Task<IActionResult> GetAttendance(int userId)
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetAttendanceForUserAsync(userId);
         return Ok(result);
     }
@@ -96,6 +105,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/bookings")]
     public async Task<IActionResult> GetBookings()
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetBookingsAsync();
         return Ok(result);
     }
@@ -106,6 +116,7 @@ public class SportsCouncilController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var actorUserId = GetCurrentUserId();
+        await _service.ResolveCouncilRoleAsync(actorUserId);
         var result = await _service.ApproveBookingAsync(actorUserId, id, dto);
         return Ok(new { message = result });
     }
@@ -113,6 +124,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/leaderboard")]
     public async Task<IActionResult> GetLeaderboard()
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetLeaderboardAsync();
         return Ok(result);
     }
@@ -120,6 +132,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/reports")]
     public async Task<IActionResult> GetReports()
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetReportsAsync();
         return Ok(result);
     }
@@ -127,6 +140,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/activity-log")]
     public async Task<IActionResult> GetActivityLog([FromQuery] int count = 100)
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetActivityLogAsync(count);
         return Ok(result);
     }
@@ -134,6 +148,7 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/council/teams")]
     public async Task<IActionResult> GetTeams()
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetTeamsAsync();
         return Ok(result);
     }
@@ -141,8 +156,15 @@ public class SportsCouncilController : ControllerBase
     [HttpGet("api/council/events")]
     public async Task<IActionResult> GetEvents()
     {
+        await EnsureCouncilMemberAsync();
         var result = await _service.GetEventsAsync();
         return Ok(result);
+    }
+
+    private async Task EnsureCouncilMemberAsync()
+    {
+        var actorUserId = GetCurrentUserId();
+        await _service.ResolveCouncilRoleAsync(actorUserId);
     }
 
     private int GetCurrentUserId()

@@ -4,83 +4,44 @@ import { CouncilPermission, CouncilRole } from './types';
 const normalizeText = (value: string) => value.toLowerCase().replace(/[^a-z]/g, '');
 
 const fullPermissions: CouncilPermission[] = [
-  'dashboard:view',
   'bookings:view',
-  'bookings:approve',
-  'bookings:reject',
+  'bookings:review',
+  'members:view',
+  'members:manage',
   'tasks:view',
-  'tasks:create',
   'tasks:assign',
-  'points:view',
-  'points:assign',
-  'points:override',
-  'points:reset',
-  'attendance:view',
-  'attendance:record',
-  'teams:view',
-  'teams:manage',
-  'teams:feedback',
-  'events:view',
-  'events:manage',
-  'payments:view',
-  'payments:manage',
-  'notifications:view',
-  'notifications:manage',
+  'announcements:view',
+  'announcements:post',
+  'meetings:view',
+  'meetings:manage',
+  'sports:view',
+  'sports:create',
   'reports:view',
-  'activity:view',
+  'profile:view',
 ];
 
 export const rolePermissions: Record<CouncilRole, CouncilPermission[]> = {
   President: fullPermissions,
-  'Vice President': fullPermissions.filter((permission) => !['points:override', 'points:reset'].includes(permission)),
   Secretary: [
-    'dashboard:view',
-    'bookings:view',
-    'tasks:view',
-    'tasks:create',
-    'tasks:assign',
-    'attendance:view',
-    'attendance:record',
-    'events:view',
-    'events:manage',
-    'notifications:view',
-    'notifications:manage',
+    'members:view',
+    'announcements:view',
+    'announcements:post',
     'reports:view',
-    'activity:view',
+    'profile:view',
   ],
   Treasurer: [
-    'dashboard:view',
-    'bookings:view',
-    'payments:view',
-    'payments:manage',
+    'members:view',
     'reports:view',
-    'points:view',
-    'activity:view',
+    'profile:view',
   ],
-  'Committee Member': [
-    'dashboard:view',
-    'bookings:view',
-    'tasks:view',
-    'points:view',
-    'attendance:view',
-    'events:view',
-    'notifications:view',
-  ],
-  'Team Captain': [
-    'dashboard:view',
-    'bookings:view',
-    'tasks:view',
-    'points:view',
-    'attendance:view',
-    'teams:view',
-    'teams:feedback',
-    'events:view',
-    'notifications:view',
+  'Council Member': [
+    'members:view',
+    'profile:view',
   ],
 };
 
 export const resolveCouncilRole = (user: User | null): CouncilRole => {
-  if (!user) return 'Committee Member';
+  if (!user) return 'Council Member';
   if (user.userType === 'Admin') return 'President';
 
   const sportsClubMembership = user.clubMemberships?.find((membership) =>
@@ -89,15 +50,19 @@ export const resolveCouncilRole = (user: User | null): CouncilRole => {
 
   const normalizedPosition = normalizeText(sportsClubMembership?.position || user.role || '');
 
-  if (normalizedPosition.includes('president') && !normalizedPosition.includes('vice')) return 'President';
-  if (normalizedPosition.includes('vicepresident')) return 'Vice President';
+  if (normalizedPosition.includes('vicepresident')) return 'Council Member';
+  if (normalizedPosition.includes('president')) return 'President';
   if (normalizedPosition.includes('secretary')) return 'Secretary';
   if (normalizedPosition.includes('treasurer')) return 'Treasurer';
-  if (normalizedPosition.includes('captain')) return 'Team Captain';
 
-  return 'Committee Member';
+  return 'Council Member';
 };
 
 export const hasCouncilPermission = (role: CouncilRole, permission: CouncilPermission): boolean => {
   return rolePermissions[role].includes(permission);
+};
+
+export const getCouncilLandingPath = (role: CouncilRole): string => {
+  if (role === 'President') return '/sports-manage/bookings';
+  return '/sports-manage/members';
 };

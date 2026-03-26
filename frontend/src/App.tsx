@@ -178,7 +178,7 @@ function App() {
 
           {/* Role-based dashboards for club members */}
           <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />
-          <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub" leadershipOnly><SportsCouncilModule /></ClubRoute>} />
+          <Route path="/sports-manage/*" element={<ClubRoute clubType="SportsClub"><SportsCouncilModule /></ClubRoute>} />
           <Route path="/events-manage/*" element={<ClubRoute clubType="EventManagement" leadershipOnly><EventsDashboard /></ClubRoute>} />
 
           {/* 404 page */}

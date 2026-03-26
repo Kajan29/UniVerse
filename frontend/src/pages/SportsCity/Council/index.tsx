@@ -5,20 +5,17 @@ import FacilitiesPage from '../Booking/FacilitiesPage';
 import NewFacilityBookingPage from '../Booking/NewFacilityBookingPage';
 import MyBookingsPage from '../../Booking/MyBookingsPage';
 import { SportsCityLayout } from '../../../components/SportsCity/SportsCityLayout';
-import { hasCouncilPermission, resolveCouncilRole } from './roleAccess';
+import { getCouncilLandingPath, hasCouncilPermission, resolveCouncilRole } from './roleAccess';
 import { CouncilPermission } from './types';
 import AccessDeniedPage from './pages/AccessDeniedPage';
-import ActivityLogPage from './pages/ActivityLogPage';
-import AttendancePage from './pages/AttendancePage';
 import BookingsPage from './pages/BookingsPage';
-import DashboardPage from './pages/DashboardPage';
-import EventsPage from './pages/EventsPage';
-import NotificationsPage from './pages/NotificationsPage';
-import PaymentsPage from './pages/PaymentsPage';
-import PointsPage from './pages/PointsPage';
 import ReportsPage from './pages/ReportsPage';
 import TasksPage from './pages/TasksPage';
-import TeamsPage from './pages/TeamsPage';
+import MembersPage from './pages/MembersPage';
+import AnnouncementsPage from './pages/AnnouncementsPage';
+import MeetingsPage from './pages/MeetingsPage';
+import SportsPage from './pages/SportsPage';
+import ProfilePage from './pages/ProfilePage';
 
 const ProtectedModule: React.FC<{ permission: CouncilPermission; children: React.ReactNode }> = ({ permission, children }) => {
   const { user } = useAuth();
@@ -38,26 +35,28 @@ const WrappedMyBookings: React.FC = () => (
 );
 
 const SportsCouncilModule: React.FC = () => {
+  const { user } = useAuth();
+  const role = resolveCouncilRole(user);
+  const landingPath = getCouncilLandingPath(role);
+
   return (
     <Routes>
-      <Route path="" element={<ProtectedModule permission="dashboard:view"><DashboardPage /></ProtectedModule>} />
+      <Route path="" element={<Navigate to={landingPath} replace />} />
       <Route path="bookings" element={<ProtectedModule permission="bookings:view"><BookingsPage /></ProtectedModule>} />
+      <Route path="members" element={<ProtectedModule permission="members:view"><MembersPage /></ProtectedModule>} />
       <Route path="tasks" element={<ProtectedModule permission="tasks:view"><TasksPage /></ProtectedModule>} />
-      <Route path="points" element={<ProtectedModule permission="points:view"><PointsPage /></ProtectedModule>} />
-      <Route path="attendance" element={<ProtectedModule permission="attendance:view"><AttendancePage /></ProtectedModule>} />
-      <Route path="teams" element={<ProtectedModule permission="teams:view"><TeamsPage /></ProtectedModule>} />
-      <Route path="events" element={<ProtectedModule permission="events:view"><EventsPage /></ProtectedModule>} />
-      <Route path="payments" element={<ProtectedModule permission="payments:view"><PaymentsPage /></ProtectedModule>} />
-      <Route path="notifications" element={<ProtectedModule permission="notifications:view"><NotificationsPage /></ProtectedModule>} />
+      <Route path="announcements" element={<ProtectedModule permission="announcements:view"><AnnouncementsPage /></ProtectedModule>} />
+      <Route path="meetings" element={<ProtectedModule permission="meetings:view"><MeetingsPage /></ProtectedModule>} />
+      <Route path="sports" element={<ProtectedModule permission="sports:view"><SportsPage /></ProtectedModule>} />
       <Route path="reports" element={<ProtectedModule permission="reports:view"><ReportsPage /></ProtectedModule>} />
-      <Route path="activity-log" element={<ProtectedModule permission="activity:view"><ActivityLogPage /></ProtectedModule>} />
+      <Route path="profile" element={<ProtectedModule permission="profile:view"><ProfilePage /></ProtectedModule>} />
 
       {/* Existing booking system integration routes */}
       <Route path="facilities" element={<FacilitiesPage />} />
       <Route path="booking/:facilityId" element={<NewFacilityBookingPage />} />
       <Route path="my-bookings" element={<WrappedMyBookings />} />
 
-      <Route path="*" element={<Navigate to="/sports-manage" replace />} />
+      <Route path="*" element={<Navigate to={landingPath} replace />} />
     </Routes>
   );
 };

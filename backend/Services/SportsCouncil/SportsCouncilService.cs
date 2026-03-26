@@ -42,11 +42,7 @@ public class SportsCouncilService : ISportsCouncilService
 
     public async Task<TaskDto> CreateTaskAsync(int actorUserId, CreateTaskDto dto)
     {
-        var role = await ResolveCouncilRoleAsync(actorUserId);
-        if (!new[] { "President", "Vice President", "Secretary" }.Contains(role))
-        {
-            throw new UnauthorizedAccessException("You do not have permission to create tasks.");
-        }
+        await EnsureRoleAsync(actorUserId, "President");
 
         var assignee = await _repository.GetUserByIdAsync(dto.AssignedTo)
             ?? throw new InvalidOperationException("Assigned user not found.");
@@ -98,8 +94,16 @@ public class SportsCouncilService : ISportsCouncilService
 
     public async Task<TaskDto> UpdateTaskStatusAsync(int actorUserId, int taskId, UpdateTaskStatusDto dto)
     {
+        var role = await ResolveCouncilRoleAsync(actorUserId);
         var task = await _repository.GetTaskByIdAsync(taskId)
             ?? throw new InvalidOperationException("Task not found.");
+
+        var canUpdate = task.AssignedTo == actorUserId
+                        || role == "President";
+        if (!canUpdate)
+        {
+            throw new UnauthorizedAccessException("You do not have permission to update this task.");
+        }
 
         var previous = task.Status;
         task.Status = dto.Status;
@@ -139,17 +143,7 @@ public class SportsCouncilService : ISportsCouncilService
 
     public async Task<PointsLogDto> AddPointsAsync(int actorUserId, AddPointsDto dto)
     {
-        var role = await ResolveCouncilRoleAsync(actorUserId);
-
-        if (role != "President" && role != "Vice President" && role != "Team Captain")
-        {
-            throw new UnauthorizedAccessException("You do not have permission to add points.");
-        }
-
-        if ((role == "Vice President" || role == "Team Captain") && Math.Abs(dto.Points) > 5)
-        {
-            throw new UnauthorizedAccessException("Only President can apply point changes larger than 5.");
-        }
+        await EnsureRoleAsync(actorUserId, "President");
 
         var user = await _repository.GetUserByIdAsync(dto.UserId)
             ?? throw new InvalidOperationException("Target user not found.");
@@ -210,6 +204,8 @@ public class SportsCouncilService : ISportsCouncilService
 
     public async Task<AttendanceDto> AddAttendanceAsync(int actorUserId, CreateAttendanceDto dto)
     {
+        await EnsureRoleAsync(actorUserId, "President", "Secretary");
+
         if (await _repository.AttendanceExistsAsync(dto.UserId, dto.Date))
         {
             throw new InvalidOperationException("Attendance already recorded for this date.");
@@ -307,11 +303,7 @@ public class SportsCouncilService : ISportsCouncilService
 
     public async Task<string> ApproveBookingAsync(int actorUserId, int bookingId, ApproveCouncilBookingDto dto)
     {
-        var role = await ResolveCouncilRoleAsync(actorUserId);
-        if (role != "President" && role != "Vice President" && role != "Team Captain")
-        {
-            throw new UnauthorizedAccessException("You do not have permission to approve bookings.");
-        }
+        await EnsureRoleAsync(actorUserId, "President");
 
         var booking = await _repository.GetBookingByIdAsync(bookingId)
             ?? throw new InvalidOperationException("Booking not found.");
@@ -454,17 +446,29 @@ public class SportsCouncilService : ISportsCouncilService
         }
 
         var sportsMembership = user.ClubMemberships.FirstOrDefault(m =>
-            NormalizeText(m.ClubType).Contains("sportsclub"));
+            m.IsActive && NormalizeText(m.ClubType).Contains("sportsclub"));
+
+        if (sportsMembership == null)
+        {
+            throw new UnauthorizedAccessException("Sports council access requires an active SportsClub membership.");
+        }
 
         var position = NormalizeText(sportsMembership?.Position ?? string.Empty);
 
         if (position.Contains("president") && !position.Contains("vice")) return "President";
-        if (position.Contains("vicepresident")) return "Vice President";
         if (position.Contains("secretary")) return "Secretary";
         if (position.Contains("treasurer")) return "Treasurer";
-        if (position.Contains("captain")) return "Team Captain";
 
-        return "Committee Member";
+        return "Council Member";
+    }
+
+    private async Task EnsureRoleAsync(int actorUserId, params string[] allowedRoles)
+    {
+        var role = await ResolveCouncilRoleAsync(actorUserId);
+        if (!allowedRoles.Contains(role, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException("You do not have permission to perform this action.");
+        }
     }
 
     private static string NormalizeText(string text)

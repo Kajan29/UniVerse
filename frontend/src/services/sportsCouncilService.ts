@@ -17,6 +17,13 @@ export interface CouncilTask {
   status: 'Pending' | 'In Progress' | 'Completed';
 }
 
+export interface CreateCouncilTaskRequest {
+  title: string;
+  description?: string;
+  assignedTo: number;
+  deadline: string;
+}
+
 export interface AttendanceItem {
   id: number;
   userId: number;
@@ -116,6 +123,11 @@ export const sportsCouncilService = {
 
   async getTasks(): Promise<CouncilTask[]> {
     const response = await api.get('/tasks');
+    return response.data;
+  },
+
+  async createTask(payload: CreateCouncilTaskRequest): Promise<CouncilTask> {
+    const response = await api.post('/tasks', payload);
     return response.data;
   },
 

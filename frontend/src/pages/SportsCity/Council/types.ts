@@ -1,36 +1,25 @@
 export type CouncilRole =
   | 'President'
-  | 'Vice President'
   | 'Secretary'
   | 'Treasurer'
-  | 'Committee Member'
-  | 'Team Captain';
+  | 'Council Member';
 
 export type CouncilPermission =
   | 'dashboard:view'
   | 'bookings:view'
-  | 'bookings:approve'
-  | 'bookings:reject'
+  | 'bookings:review'
+  | 'members:view'
+  | 'members:manage'
   | 'tasks:view'
-  | 'tasks:create'
   | 'tasks:assign'
-  | 'points:view'
-  | 'points:assign'
-  | 'points:override'
-  | 'points:reset'
-  | 'attendance:view'
-  | 'attendance:record'
-  | 'teams:view'
-  | 'teams:manage'
-  | 'teams:feedback'
-  | 'events:view'
-  | 'events:manage'
-  | 'payments:view'
-  | 'payments:manage'
-  | 'notifications:view'
-  | 'notifications:manage'
+  | 'announcements:view'
+  | 'announcements:post'
+  | 'meetings:view'
+  | 'meetings:manage'
+  | 'sports:view'
+  | 'sports:create'
   | 'reports:view'
-  | 'activity:view';
+  | 'profile:view';
 
 export interface SummaryMetric {
   label: string;

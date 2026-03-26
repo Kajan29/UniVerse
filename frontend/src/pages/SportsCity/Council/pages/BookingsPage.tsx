@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CouncilPageShell from '../CouncilPageShell';
+import { useAuth } from '../../../../context/AuthContext';
+import { hasCouncilPermission, resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { CouncilBookingItem } from '../../../../services/sportsCouncilService';
 
 const statusClass: Record<string, string> = {
@@ -12,6 +14,9 @@ const statusClass: Record<string, string> = {
 };
 
 const BookingsPage: React.FC = () => {
+  const { user } = useAuth();
+  const role = resolveCouncilRole(user);
+  const canReview = hasCouncilPermission(role, 'bookings:review');
   const [rows, setRows] = useState<CouncilBookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,15 +61,19 @@ const BookingsPage: React.FC = () => {
 
   return (
     <CouncilPageShell
-      title="Booking Management"
-      description="Review requests, approve or reject bookings, and sync operations with the existing booking system."
+      title="Booking Desk"
+      description="Role-wise booking control for approvals, scheduling visibility, and integration with student booking pages."
     >
       <section className="council-card">
         <h3>Integration Actions</h3>
-        <p>Use existing booking pages for live operations while this dashboard gives role-based control and visibility.</p>
+        <p>Existing booking pages are preserved exactly as requested.</p>
         <div className="flex gap-3 mt-4 flex-wrap">
           <Link to="/sports-manage/facilities" className="rounded-xl bg-blue-700 text-white px-4 py-2 text-sm font-bold">Open Facilities</Link>
           <Link to="/sports-manage/my-bookings" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Open My Bookings</Link>
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          Active role: <span className="font-bold">{role}</span>
+          {canReview ? ' - You can approve or reject pending requests.' : ' - View-only mode for booking decisions.'}
         </div>
       </section>
 
@@ -90,7 +99,7 @@ const BookingsPage: React.FC = () => {
                 <th>User</th>
                 <th>Venue</th>
                 <th>Status</th>
-                <th>Action</th>
+                <th>Decision</th>
               </tr>
             </thead>
             <tbody>
@@ -102,7 +111,7 @@ const BookingsPage: React.FC = () => {
                   <td>{row.venue}</td>
                   <td><span className={statusClass[row.status] || 'council-badge'}>{row.status}</span></td>
                   <td>
-                    {row.status === 'Pending' ? (
+                    {row.status === 'Pending' && canReview ? (
                       <div className="flex gap-2">
                         <button onClick={() => onReview(row.id, true)} className="px-2 py-1 text-xs bg-emerald-600 text-white rounded">Approve</button>
                         <button onClick={() => onReview(row.id, false)} className="px-2 py-1 text-xs bg-rose-600 text-white rounded">Reject</button>

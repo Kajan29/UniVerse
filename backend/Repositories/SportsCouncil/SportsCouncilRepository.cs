@@ -22,7 +22,11 @@ public class SportsCouncilRepository : ISportsCouncilRepository
     }
 
     public async Task<List<User>> GetUsersAsync()
-        => await _appDbContext.Users.Include(u => u.ClubMemberships).AsNoTracking().ToListAsync();
+        => await _appDbContext.Users
+            .Include(u => u.ClubMemberships)
+            .Where(u => u.ClubMemberships.Any(m => m.IsActive && m.ClubType == Clubs.SportsClub))
+            .AsNoTracking()
+            .ToListAsync();
 
     public async Task<User?> GetUserByIdAsync(int userId)
         => await _appDbContext.Users.Include(u => u.ClubMemberships).FirstOrDefaultAsync(u => u.Id == userId);
@@ -31,7 +35,9 @@ public class SportsCouncilRepository : ISportsCouncilRepository
         => await _appDbContext.Admins.AsNoTracking().FirstOrDefaultAsync(a => a.Id == adminId);
 
     public async Task<int> GetUsersCountAsync()
-        => await _appDbContext.Users.AsNoTracking().CountAsync();
+        => await _appDbContext.Users
+            .AsNoTracking()
+            .CountAsync(u => u.ClubMemberships.Any(m => m.IsActive && m.ClubType == Clubs.SportsClub));
 
     public async Task<(int TotalBookings, int PendingApprovals, decimal TotalRevenue)> GetBookingSummaryAsync()
     {

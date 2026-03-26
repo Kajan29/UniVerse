@@ -1,13 +1,59 @@
 import React, { useEffect, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import CouncilPageShell from '../CouncilPageShell';
+import { useAuth } from '../../../../context/AuthContext';
+import { resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { BookingTrendPoint, DashboardSummary } from '../../../../services/sportsCouncilService';
 
+interface PostedReport {
+  id: number;
+  message: string;
+  postedBy: string;
+  postedAt: string;
+}
+
+const REPORT_STORAGE_KEY = 'sportsCouncilPostedReports';
+
+const readReports = (): PostedReport[] => {
+  try {
+    const raw = localStorage.getItem(REPORT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 const ReportsPage: React.FC = () => {
+  const { user } = useAuth();
+  const role = resolveCouncilRole(user);
+  const canPostReport = role === 'Secretary' || role === 'Treasurer';
   const [trends, setTrends] = useState<BookingTrendPoint[]>([]);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reportText, setReportText] = useState('');
+  const [postedReports, setPostedReports] = useState<PostedReport[]>(() => readReports());
+
+  const postReport = () => {
+    if (!canPostReport) return;
+    const message = reportText.trim();
+    if (!message) return;
+
+    const name = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Unknown';
+    const next: PostedReport = {
+      id: Date.now(),
+      message,
+      postedBy: name,
+      postedAt: new Date().toISOString(),
+    };
+
+    const updated = [next, ...postedReports];
+    setPostedReports(updated);
+    localStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(updated));
+    setReportText('');
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -34,8 +80,50 @@ const ReportsPage: React.FC = () => {
   return (
     <CouncilPageShell
       title="Reports and Analytics"
-      description="Visual analytics for booking trends, member performance momentum, and revenue overview."
+      description="Secretary and Treasurer reporting workspace with booking trend, operational volume, and revenue summaries."
     >
+      <section className="council-card mb-4">
+        <h3 className="text-lg font-black">Reporting Role Context</h3>
+        <p className="mt-1 text-slate-600">
+          Active role: <span className="font-bold text-slate-900">{role}</span>. This module provides the data slice needed for monthly council updates.
+        </p>
+      </section>
+
+      {canPostReport && (
+        <section className="council-card mb-4">
+          <h3 className="text-lg font-black">Post Council Report</h3>
+          <p className="mt-1 text-slate-600">Share report updates for council members, president, and treasurer/secretary roles.</p>
+          <textarea
+            value={reportText}
+            onChange={(e) => setReportText(e.target.value)}
+            placeholder="Write today's report update"
+            className="mt-3 min-h-24 w-full rounded-lg border border-slate-300 px-3 py-2"
+          />
+          <button
+            onClick={postReport}
+            className="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white"
+          >
+            Post Report
+          </button>
+        </section>
+      )}
+
+      {postedReports.length > 0 && (
+        <section className="council-card mb-4">
+          <h3 className="text-lg font-black">Posted Reports</h3>
+          <div className="mt-3 space-y-3">
+            {postedReports.map((item) => (
+              <article key={item.id} className="rounded-xl border border-slate-200 p-3">
+                <p className="text-sm text-slate-700">{item.message}</p>
+                <p className="mt-2 text-xs text-slate-500">
+                  Posted by <span className="font-semibold text-slate-700">{item.postedBy}</span> on {new Date(item.postedAt).toLocaleString()}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {error && <div className="council-card text-rose-700 font-semibold">{error}</div>}
       {loading ? (
         <div className="council-card">Loading reports...</div>

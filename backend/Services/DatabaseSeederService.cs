@@ -276,6 +276,7 @@ public class DatabaseSeederService : IDatabaseSeederService
         try
         {
             await SeedClubsAsync();
+            await SeedSportsCouncilSampleDataAsync();
         }
         catch (Exception ex)
         {
@@ -662,6 +663,245 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         await _context.SaveChangesAsync();
         _logger.LogInformation("[Seeder] ✅ Team management sample users and teams are ready.");
+    }
+
+    private async Task SeedSportsCouncilSampleDataAsync()
+    {
+        var sportsClub = await _context.Clubs.FirstOrDefaultAsync(c => c.ClubType == Clubs.SportsClub);
+        if (sportsClub == null)
+        {
+            _logger.LogWarning("[Seeder] SportsClub not found. Skipping sports council sample users.");
+            return;
+        }
+
+        const string councilPassword = "Council@123";
+
+        var president = await EnsureSportsCouncilUserAsync(
+            email: "president_sportscouncil@test.com",
+            firstName: "Council",
+            lastName: "President",
+            username: "sc_president",
+            phone: "01888000001",
+            clubId: sportsClub.Id,
+            position: ClubPositions.President,
+            password: councilPassword);
+
+        var secretary = await EnsureSportsCouncilUserAsync(
+            email: "secretary_sportscouncil@test.com",
+            firstName: "Council",
+            lastName: "Secretary",
+            username: "sc_secretary",
+            phone: "01888000002",
+            clubId: sportsClub.Id,
+            position: ClubPositions.Secretary,
+            password: councilPassword);
+
+        var treasurer = await EnsureSportsCouncilUserAsync(
+            email: "treasurer_sportscouncil@test.com",
+            firstName: "Council",
+            lastName: "Treasurer",
+            username: "sc_treasurer",
+            phone: "01888000003",
+            clubId: sportsClub.Id,
+            position: ClubPositions.Treasurer,
+            password: councilPassword);
+
+        var memberOne = await EnsureSportsCouncilUserAsync(
+            email: "member1_sportscouncil@test.com",
+            firstName: "Council",
+            lastName: "MemberOne",
+            username: "sc_member1",
+            phone: "01888000004",
+            clubId: sportsClub.Id,
+            position: ClubPositions.Member,
+            password: councilPassword);
+
+        var memberTwo = await EnsureSportsCouncilUserAsync(
+            email: "member2_sportscouncil@test.com",
+            firstName: "Council",
+            lastName: "MemberTwo",
+            username: "sc_member2",
+            phone: "01888000005",
+            clubId: sportsClub.Id,
+            position: ClubPositions.Member,
+            password: councilPassword);
+
+        if (!await _context.CouncilTasks.AnyAsync())
+        {
+            _context.CouncilTasks.AddRange(
+                new UniVerse.Api.Models.SportsCouncil.CouncilTask
+                {
+                    Title = "Verify upcoming booking requests",
+                    Description = "Review pending booking queue and flag conflicts.",
+                    AssignedTo = secretary.Id,
+                    Deadline = DateTime.UtcNow.AddDays(2),
+                    Status = "Pending",
+                    CreatedBy = president.Id,
+                    CreatedAt = DateTime.UtcNow
+                },
+                new UniVerse.Api.Models.SportsCouncil.CouncilTask
+                {
+                    Title = "Prepare weekly finance summary",
+                    Description = "Compile payment records and submit to council.",
+                    AssignedTo = treasurer.Id,
+                    Deadline = DateTime.UtcNow.AddDays(3),
+                    Status = "In Progress",
+                    CreatedBy = president.Id,
+                    CreatedAt = DateTime.UtcNow
+                },
+                new UniVerse.Api.Models.SportsCouncil.CouncilTask
+                {
+                    Title = "Collect attendance for training meeting",
+                    Description = "Record attendance and send update.",
+                    AssignedTo = memberOne.Id,
+                    Deadline = DateTime.UtcNow.AddDays(1),
+                    Status = "Pending",
+                    CreatedBy = secretary.Id,
+                    CreatedAt = DateTime.UtcNow
+                });
+        }
+
+        if (!await _context.CouncilEvents.AnyAsync())
+        {
+            _context.CouncilEvents.AddRange(
+                new UniVerse.Api.Models.SportsCouncil.CouncilEvent
+                {
+                    Name = "Council Weekly Meeting",
+                    Date = DateTime.UtcNow.AddDays(2),
+                    Location = "Sports Council Room A"
+                },
+                new UniVerse.Api.Models.SportsCouncil.CouncilEvent
+                {
+                    Name = "Inter-team Coordination Brief",
+                    Date = DateTime.UtcNow.AddDays(5),
+                    Location = "Sports Complex Seminar Hall"
+                });
+        }
+
+        if (!await _context.PointsLogs.AnyAsync())
+        {
+            _context.PointsLogs.AddRange(
+                new UniVerse.Api.Models.SportsCouncil.PointsLogRecord
+                {
+                    UserId = secretary.Id,
+                    Points = 10,
+                    Reason = "Task completion: booking verification",
+                    CreatedBy = president.Id,
+                    CreatedAt = DateTime.UtcNow.AddDays(-1)
+                },
+                new UniVerse.Api.Models.SportsCouncil.PointsLogRecord
+                {
+                    UserId = treasurer.Id,
+                    Points = 8,
+                    Reason = "Submitted finance report",
+                    CreatedBy = president.Id,
+                    CreatedAt = DateTime.UtcNow.AddDays(-2)
+                },
+                new UniVerse.Api.Models.SportsCouncil.PointsLogRecord
+                {
+                    UserId = memberTwo.Id,
+                    Points = 5,
+                    Reason = "Daily update posted",
+                    CreatedBy = secretary.Id,
+                    CreatedAt = DateTime.UtcNow.AddDays(-1)
+                });
+        }
+
+        if (!await _context.ActivityLogs.AnyAsync(a => a.EntityType == "SportsCouncil"))
+        {
+            _context.ActivityLogs.Add(new ActivityLog
+            {
+                PerformedByUserId = president.Id,
+                PerformedByUserType = "User",
+                Action = "CouncilSeedInitialized",
+                EntityType = "SportsCouncil",
+                Details = "Sports council sample data initialized.",
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogInformation("[Seeder] ✅ Sports council sample users ready.");
+        _logger.LogInformation("[Seeder] 🔑 Sports Council Login Password (all sample users): {Password}", councilPassword);
+        _logger.LogInformation("[Seeder] 🔑 President: president_sportscouncil@test.com");
+        _logger.LogInformation("[Seeder] 🔑 Secretary: secretary_sportscouncil@test.com");
+        _logger.LogInformation("[Seeder] 🔑 Treasurer: treasurer_sportscouncil@test.com");
+        _logger.LogInformation("[Seeder] 🔑 Council Member: member1_sportscouncil@test.com");
+        _logger.LogInformation("[Seeder] 🔑 Council Member: member2_sportscouncil@test.com");
+    }
+
+    private async Task<User> EnsureSportsCouncilUserAsync(
+        string email,
+        string firstName,
+        string lastName,
+        string username,
+        string phone,
+        int clubId,
+        string position,
+        string password)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(x => x.Email == email);
+        if (user == null)
+        {
+            user = new User
+            {
+                Email = email,
+                Username = username,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                FirstName = firstName,
+                LastName = lastName,
+                PhoneNumber = phone,
+                Role = UserRoles.ClubMember,
+                ClubPosition = position,
+                ApprovalStatus = "approved",
+                EmailVerified = true,
+                IsActive = true,
+                MustChangePassword = false,
+                IsFirstLogin = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync();
+        }
+        else
+        {
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
+            user.Role = UserRoles.ClubMember;
+            user.ClubPosition = position;
+            user.PhoneNumber ??= phone;
+            user.IsActive = true;
+            user.EmailVerified = true;
+            user.ApprovalStatus = "approved";
+        }
+
+        var membership = await _context.ClubMemberships
+            .FirstOrDefaultAsync(m => m.UserId == user.Id && m.ClubId == clubId);
+
+        if (membership == null)
+        {
+            _context.ClubMemberships.Add(new ClubMembership
+            {
+                UserId = user.Id,
+                ClubId = clubId,
+                ClubType = Clubs.SportsClub,
+                Position = position,
+                JoinedAt = DateTime.UtcNow,
+                PositionUpdatedAt = DateTime.UtcNow,
+                IsActive = true
+            });
+        }
+        else
+        {
+            membership.ClubType = Clubs.SportsClub;
+            membership.Position = position;
+            membership.IsActive = true;
+            membership.PositionUpdatedAt = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+        return user;
     }
 
     private async Task EnsureSampleFacilityForSportAsync(string sportType)
