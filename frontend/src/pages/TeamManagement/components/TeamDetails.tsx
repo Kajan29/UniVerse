@@ -15,6 +15,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
   const [query, setQuery] = useState('');
   const [draftPoints, setDraftPoints] = useState<Record<number, string>>({});
   const [savingUserId, setSavingUserId] = useState<number | null>(null);
+  const [actioningUserId, setActioningUserId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState('');
 
   const filteredMembers = useMemo(() => {
@@ -29,6 +30,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
   }, [members, query]);
 
   const canManagePoints = actorRole === 'Coach';
+  const canManageRoster = actorRole === 'Coach';
 
   // Design Tokens
   const thStyle = "px-6 py-3 text-left text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] border-b border-slate-100";
@@ -75,6 +77,38 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
     }
   };
 
+  const promoteToCaptain = async (member: TeamMember) => {
+    setActioningUserId(member.userId);
+    setFeedback('');
+    try {
+      await teamManagementService.assignCaptain({
+        teamId,
+        actorUserId,
+        userId: member.userId,
+      });
+      setFeedback(`${member.name} is now captain. Previous captain moved to member role.`);
+      await onPointsUpdated?.();
+    } catch (err: any) {
+      setFeedback(err?.response?.data?.message || 'Failed to assign captain role.');
+    } finally {
+      setActioningUserId(null);
+    }
+  };
+
+  const removeMember = async (member: TeamMember) => {
+    setActioningUserId(member.userId);
+    setFeedback('');
+    try {
+      await teamManagementService.removeTeamMember(teamId, member.userId, actorUserId);
+      setFeedback(`${member.name} was removed from the team.`);
+      await onPointsUpdated?.();
+    } catch (err: any) {
+      setFeedback(err?.response?.data?.message || 'Failed to remove team member.');
+    } finally {
+      setActioningUserId(null);
+    }
+  };
+
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
       {/* Directory Header */}
@@ -104,6 +138,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
               <th className={thStyle}>Contact Identity</th>
               <th className={thStyle}>Organization Role</th>
               <th className={thStyle}>Performance Points</th>
+              {canManageRoster && <th className={thStyle}>Roster Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
@@ -174,11 +209,49 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
                       )}
                     </div>
                   </td>
+
+                  {canManageRoster && (
+                    <td className={tdStyle}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {m.role?.toLowerCase() !== 'captain' && m.role?.toLowerCase() !== 'coach' && (
+                          <button
+                            type="button"
+                            disabled={actioningUserId === m.userId}
+                            onClick={() => promoteToCaptain(m)}
+                            className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg disabled:opacity-60"
+                          >
+                            Make Captain
+                          </button>
+                        )}
+
+                        {m.role?.toLowerCase() === 'captain' && (
+                          <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1.5 rounded-lg">
+                            Current Captain
+                          </span>
+                        )}
+
+                        {m.role?.toLowerCase() !== 'captain' && m.role?.toLowerCase() !== 'coach' && m.userId !== actorUserId && (
+                          <button
+                            type="button"
+                            disabled={actioningUserId === m.userId}
+                            onClick={() => removeMember(m)}
+                            className="inline-flex items-center gap-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg disabled:opacity-60"
+                          >
+                            Remove
+                          </button>
+                        )}
+
+                        {(m.role?.toLowerCase() === 'coach' || m.userId === actorUserId) && (
+                          <span className="text-xs font-semibold text-slate-500">Protected</span>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={4} className="px-6 py-20 text-center">
+                <td colSpan={canManageRoster ? 5 : 4} className="px-6 py-20 text-center">
                    <div className="flex flex-col items-center gap-2">
                       <div className="p-4 bg-slate-50 rounded-full text-slate-300">
                         <User size={32} />

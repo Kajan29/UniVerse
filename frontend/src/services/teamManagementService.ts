@@ -34,6 +34,19 @@ export const teamManagementService = {
     return res.data;
   },
 
+  removeTeamMember: async (teamId: number, userId: number, actorUserId: number) => {
+    const res = await api.delete(`/team-management/teams/${teamId}/members/${userId}`, { params: { actorUserId } });
+    return res.data;
+  },
+
+  assignCaptain: async (payload: { teamId: number; actorUserId: number; userId: number }) => {
+    const res = await api.put(`/team-management/teams/${payload.teamId}/captain`, {
+      actorUserId: payload.actorUserId,
+      userId: payload.userId,
+    });
+    return res.data;
+  },
+
   createMatch: async (payload: {
     actorUserId: number;
     teamId: number;

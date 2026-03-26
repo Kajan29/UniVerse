@@ -149,7 +149,7 @@ public class TeamService : ITeamService
 
     public async Task AddMemberAsync(int teamId, AddMemberDto dto)
     {
-        await _access.EnsureCaptainAsync(dto.ActorUserId, teamId);
+        await _access.EnsureCaptainOrCoachAsync(dto.ActorUserId, teamId);
 
         var user = await _context.Users.FindAsync(dto.UserId) ?? throw new InvalidOperationException("User not found.");
 
@@ -180,7 +180,7 @@ public class TeamService : ITeamService
 
     public async Task RemoveMemberAsync(int teamId, int userId, int actorUserId)
     {
-        await _access.EnsureCaptainAsync(actorUserId, teamId);
+        await _access.EnsureCaptainOrCoachAsync(actorUserId, teamId);
 
         var membership = await _context.TeamManagementMemberships
             .FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId && m.IsActive)
@@ -197,7 +197,7 @@ public class TeamService : ITeamService
 
     public async Task AssignCaptainAsync(int teamId, AssignTeamRoleDto dto)
     {
-        await _access.EnsureCaptainAsync(dto.ActorUserId, teamId);
+        await _access.EnsureCaptainOrCoachAsync(dto.ActorUserId, teamId);
 
         var currentCaptain = await _context.TeamManagementMemberships
             .FirstOrDefaultAsync(m => m.TeamId == teamId && m.Role == TeamManagementRoles.Captain && m.IsActive);
