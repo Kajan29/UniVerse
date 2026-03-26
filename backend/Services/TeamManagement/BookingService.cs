@@ -45,9 +45,9 @@ public class BookingService : IBookingService
         var booking = await _context.TeamFacilityBookings.FirstOrDefaultAsync(b => b.Id == bookingId)
             ?? throw new InvalidOperationException("Booking request not found.");
 
-        if (booking.Status != TeamFacilityBookingStatuses.Pending)
+        if (booking.Status != TeamFacilityBookingStatuses.Pending && booking.Status != TeamFacilityBookingStatuses.Approved)
         {
-            throw new InvalidOperationException("Only pending captain booking requests can be updated.");
+            throw new InvalidOperationException("Only captain pending or approved bookings can be updated.");
         }
 
         if (!booking.MatchId.HasValue)
@@ -77,12 +77,18 @@ public class BookingService : IBookingService
 
         if (booking.Role != TeamManagementRoles.Captain)
         {
-            throw new InvalidOperationException("Only pending captain booking requests can be updated.");
+            throw new InvalidOperationException("Only captain bookings can be updated.");
         }
 
         if (booking.UserId != dto.ActorUserId)
         {
             throw new InvalidOperationException("You can only update your own pending booking request.");
+        }
+
+        var bookingStart = booking.Date.Date.Add(booking.StartTime);
+        if (bookingStart < DateTime.Now.AddHours(1))
+        {
+            throw new InvalidOperationException("Captain bookings can only be edited at least 1 hour before start time.");
         }
 
         if (dto.EndTime <= dto.StartTime)
@@ -483,32 +489,23 @@ public class BookingService : IBookingService
             Date = dto.Date.Date,
             StartTime = dto.StartTime,
             EndTime = dto.EndTime,
-            Status = TeamFacilityBookingStatuses.Pending,
+            Status = TeamFacilityBookingStatuses.Approved,
             RequestedAt = DateTime.UtcNow,
+            ApprovedBy = dto.ActorUserId,
+            ApprovedAt = DateTime.UtcNow,
             CreatedByUserId = dto.ActorUserId,
             CreatedAt = DateTime.UtcNow
         };
 
         _context.TeamFacilityBookings.Add(booking);
 
-        var president = await _context.TeamManagementMemberships
-            .AsNoTracking()
-            .Where(x => x.TeamId == dto.TeamId.Value && x.Role == TeamManagementRoles.President && x.IsActive)
-            .Select(x => (int?)x.UserId)
-            .FirstOrDefaultAsync();
-
-        if (president.HasValue)
-        {
-            _context.TeamNotifications.Add(new TeamNotification
-            {
-                UserId = president.Value,
-                Message = $"New captain facility booking request pending approval for match {match.MatchTitle}.",
-                IsRead = false,
-                CreatedAt = DateTime.UtcNow
-            });
-        }
+        match.Status = TeamMatchStatuses.Scheduled;
 
         await _context.SaveChangesAsync();
+
+        match.BookingId = booking.Id;
+        await _context.SaveChangesAsync();
+
         return await BuildBookingResponseAsync(booking.Id);
     }
 

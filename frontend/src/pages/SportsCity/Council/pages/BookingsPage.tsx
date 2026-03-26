@@ -2,21 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CouncilPageShell from '../CouncilPageShell';
 import { useAuth } from '../../../../context/AuthContext';
-import { hasCouncilPermission, resolveCouncilRole } from '../roleAccess';
+import { resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { CouncilBookingItem } from '../../../../services/sportsCouncilService';
-
-const statusClass: Record<string, string> = {
-  Pending: 'council-badge council-badge-pending',
-  Approved: 'council-badge council-badge-done',
-  Confirmed: 'council-badge council-badge-done',
-  Rejected: 'council-badge council-badge-danger',
-  Cancelled: 'council-badge council-badge-danger',
-};
 
 const BookingsPage: React.FC = () => {
   const { user } = useAuth();
   const role = resolveCouncilRole(user);
-  const canReview = hasCouncilPermission(role, 'bookings:review');
   const [rows, setRows] = useState<CouncilBookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,80 +41,85 @@ const BookingsPage: React.FC = () => {
     });
   }, [rows, dateFilter, sportFilter, userFilter]);
 
-  const onReview = async (bookingId: number, approve: boolean) => {
-    try {
-      await sportsCouncilService.reviewBooking(bookingId, approve, approve ? 'Approved by council' : 'Rejected by council');
-      await loadBookings();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to update booking status.');
-    }
-  };
+  const totalCount = filteredRows.length;
+  const totalBookedHours = filteredRows.reduce((sum, row) => sum + (row.bookedHours || 0), 0);
+  const averageBookedHours = totalCount > 0 ? totalBookedHours / totalCount : 0;
 
   return (
     <CouncilPageShell
       title="Booking Desk"
-      description="Role-wise booking control for approvals, scheduling visibility, and integration with student booking pages."
+      description="Booking visibility center with sport/date/requester filters in a clean captain-style layout."
     >
-      <section className="council-card">
-        <h3>Integration Actions</h3>
-        <p>Existing booking pages are preserved exactly as requested.</p>
-        <div className="flex gap-3 mt-4 flex-wrap">
-          <Link to="/sports-manage/facilities" className="rounded-xl bg-blue-700 text-white px-4 py-2 text-sm font-bold">Open Facilities</Link>
-          <Link to="/sports-manage/my-bookings" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Open My Bookings</Link>
+      <section className="rounded-3xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h3 className="text-sm font-black tracking-wide text-slate-900">Integration Actions</h3>
+            <p className="text-sm text-slate-500 mt-1">Quick links to booking pages. This desk is now view-only.</p>
+          </div>
+          <div className="flex gap-3 flex-wrap">
+            <Link to="/sports-manage/facilities" className="rounded-xl bg-orange-600 text-white px-4 py-2 text-sm font-bold hover:bg-orange-700">Open Facilities</Link>
+            <Link to="/sports-manage/my-bookings" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">Open My Bookings</Link>
+          </div>
         </div>
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-          Active role: <span className="font-bold">{role}</span>
-          {canReview ? ' - You can approve or reject pending requests.' : ' - View-only mode for booking decisions.'}
+
+        <div className="mt-4 rounded-2xl border border-orange-100 bg-orange-50 px-4 py-3 text-sm text-orange-900">
+          Active role: <span className="font-bold">{role}</span> - View-only booking list (approve/reject removed).
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+          <div className="rounded-xl bg-slate-50 px-4 py-3 border border-slate-200">
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Total</p>
+            <p className="text-xl font-black text-slate-800 mt-1">{totalCount}</p>
+          </div>
+          <div className="rounded-xl bg-slate-50 px-4 py-3 border border-slate-200">
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Booked Hours</p>
+            <p className="text-xl font-black text-emerald-600 mt-1">{totalBookedHours.toFixed(1)}</p>
+          </div>
+          <div className="rounded-xl bg-slate-50 px-4 py-3 border border-slate-200">
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Avg Hours / Booking</p>
+            <p className="text-xl font-black text-rose-600 mt-1">{averageBookedHours.toFixed(1)}</p>
+          </div>
         </div>
       </section>
 
-      <section className="council-card mt-4">
-        <h3>Booking Requests</h3>
-        <p>Filter by date, sport, and requester before approval decisions.</p>
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 mt-4">
+        <h3 className="text-sm font-black tracking-wide text-slate-900">Booking Requests</h3>
+        <p className="text-sm text-slate-500 mt-1">Filter by date, sport, and requester.</p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
-          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2" />
-          <input type="text" placeholder="Filter by sport" value={sportFilter} onChange={(e) => setSportFilter(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2" />
-          <input type="text" placeholder="Filter by user" value={userFilter} onChange={(e) => setUserFilter(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2" />
+          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="border border-slate-300 rounded-xl px-3 py-2.5" />
+          <input type="text" placeholder="Filter by sport" value={sportFilter} onChange={(e) => setSportFilter(e.target.value)} className="border border-slate-300 rounded-xl px-3 py-2.5" />
+          <input type="text" placeholder="Filter by user" value={userFilter} onChange={(e) => setUserFilter(e.target.value)} className="border border-slate-300 rounded-xl px-3 py-2.5" />
         </div>
 
         {error && <div className="text-rose-700 font-semibold mt-3">{error}</div>}
         {loading && <div className="mt-3">Loading bookings...</div>}
 
         {!loading && (
-          <table className="council-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Sport</th>
-                <th>User</th>
-                <th>Venue</th>
-                <th>Status</th>
-                <th>Decision</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.map((row) => (
-                <tr key={row.id}>
-                  <td>{new Date(row.date).toLocaleDateString()}</td>
-                  <td>{row.sport}</td>
-                  <td>{row.requester}</td>
-                  <td>{row.venue}</td>
-                  <td><span className={statusClass[row.status] || 'council-badge'}>{row.status}</span></td>
-                  <td>
-                    {row.status === 'Pending' && canReview ? (
-                      <div className="flex gap-2">
-                        <button onClick={() => onReview(row.id, true)} className="px-2 py-1 text-xs bg-emerald-600 text-white rounded">Approve</button>
-                        <button onClick={() => onReview(row.id, false)} className="px-2 py-1 text-xs bg-rose-600 text-white rounded">Reject</button>
-                      </div>
-                    ) : (
-                      <span className="text-slate-400 text-xs">-</span>
-                    )}
-                  </td>
+          <div className="overflow-x-auto mt-4">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 uppercase text-xs tracking-wider">
+                  <th className="py-3 text-left">Date</th>
+                  <th className="py-3 text-left">Sport</th>
+                  <th className="py-3 text-left">User</th>
+                  <th className="py-3 text-left">Venue</th>
+                  <th className="py-3 text-left">Booked Hours</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredRows.map((row) => (
+                  <tr key={row.id} className="border-b border-slate-100 hover:bg-orange-50/30 transition-colors">
+                    <td className="py-3 pr-3 font-semibold text-slate-700">{new Date(row.date).toLocaleDateString()}</td>
+                    <td className="py-3 pr-3 text-slate-700">{row.sport}</td>
+                    <td className="py-3 pr-3 text-slate-700">{row.requester}</td>
+                    <td className="py-3 pr-3 text-slate-700">{row.venue}</td>
+                    <td className="py-3 text-slate-700 font-semibold">{(row.bookedHours || 0).toFixed(1)}h</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </CouncilPageShell>

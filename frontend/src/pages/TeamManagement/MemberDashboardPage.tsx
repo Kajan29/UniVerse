@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { BellRing, CalendarCheck2, Medal, Trophy, Users2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { teamManagementService } from '../../services/teamManagementService';
@@ -12,6 +12,7 @@ type MemberTab = 'members' | 'leaderboard' | 'announcements' | 'matches' | 'book
 
 export default function MemberDashboardPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   if (user?.teamRole !== 'Member' && user?.teamRole !== 'NormalStudent') {
     return <Navigate to="/dashboard" replace />;
   }
@@ -143,7 +144,15 @@ export default function MemberDashboardPage() {
     <TeamModuleShell title={isNormalStudent ? 'Normal Student Dashboard' : 'Member Dashboard'} subtitle={isNormalStudent ? 'Book facilities with captain-priority slot visibility' : 'View team details, points, ranking, and announcements'}>
       {isNormalStudent && (
         <section className="mb-4 bg-white rounded-xl border border-slate-200 p-4">
-          <h2 className="font-semibold text-slate-800 mb-3">Facility Booking</h2>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h2 className="font-semibold text-slate-800">Facility Booking</h2>
+            <button
+              onClick={() => navigate('/sports-manage/facilities')}
+              className="text-sm px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50"
+            >
+              Open Facility Page
+            </button>
+          </div>
           <div className="grid md:grid-cols-6 gap-2">
             <input className="border rounded-lg px-3 py-2" value={bookingForm.sportType} onChange={(e) => setBookingForm((p) => ({ ...p, sportType: e.target.value }))} placeholder="Sport Type" />
             <select className="border rounded-lg px-3 py-2" value={bookingForm.facilityId} onChange={(e) => setBookingForm((p) => ({ ...p, facilityId: Number(e.target.value) }))}>

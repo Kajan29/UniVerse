@@ -64,6 +64,7 @@ export interface CouncilBookingItem {
   requester: string;
   venue: string;
   status: 'Pending' | 'Approved' | 'Rejected' | 'Confirmed' | 'Cancelled';
+  bookedHours: number;
   amount: number;
   description: string;
 }

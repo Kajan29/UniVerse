@@ -2,15 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { 
   Clock, 
   Calendar, 
-  MapPin, 
   CheckCircle2, 
-  AlertCircle, 
-  XCircle, 
-  History, 
-  Plus, 
-  Info,
-  ChevronRight,
-  ArrowRight,
+  Pencil,
+  Lock,
   Zap
 } from 'lucide-react';
 import type { FacilityOption, TeamBooking, TeamMatch } from '../../../types/teamManagement';
@@ -33,7 +27,6 @@ export default function FacilityBooking({ teamId, userId, sportType, matches, fa
   const pendingMatches = useMemo(() => matches.filter((m) => m.status === 'Pending Booking' && m.createdByUserId === userId), [matches, userId]);
   const pendingBookings = useMemo(() => bookings.filter((b) => b.status === 'Pending'), [bookings]);
   const approvedBookings = useMemo(() => bookings.filter((b) => b.status === 'Approved'), [bookings]);
-  const rejectedBookings = useMemo(() => bookings.filter((b) => b.status === 'Rejected'), [bookings]);
   
   const slotOptions = useMemo(() => {
     return Array.from({ length: 14 }, (_, index) => {
@@ -60,6 +53,16 @@ export default function FacilityBooking({ teamId, userId, sportType, matches, fa
 
   const blockedSet = useMemo(() => new Set(Object.keys(blockedReasonBySlot)), [blockedReasonBySlot]);
   const getSlotStartHour = (slot: string) => Number(slot.slice(0, 2));
+
+  const getBookingStartMs = (booking: TeamBooking) => {
+    return new Date(`${toDateInputValue(booking.date)}T${booking.startTime}`).getTime();
+  };
+
+  const canEditApprovedBooking = (booking: TeamBooking) => {
+    const startMs = getBookingStartMs(booking);
+    if (!Number.isFinite(startMs)) return false;
+    return startMs - Date.now() >= 60 * 60 * 1000;
+  };
 
   const areContiguous = (slots: string[]) => {
     if (slots.length <= 1) return true;
@@ -294,7 +297,7 @@ export default function FacilityBooking({ teamId, userId, sportType, matches, fa
                       startTime,
                       endTime,
                     });
-                    setSuccess('Request Sent. Awaiting Approval.');
+                    setSuccess('Reservation confirmed successfully.');
                   }
                   setSelectedSlots([]);
                   onBooked();
@@ -310,51 +313,35 @@ export default function FacilityBooking({ teamId, userId, sportType, matches, fa
       </PanelCard>
 
       {/* STATUS GRIDS */}
-      <div className="grid lg:grid-cols-3 gap-8">
-        
-        {/* PENDING SECTION */}
+      <div className="space-y-4">
+        {pendingBookings.length > 0 && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-xs text-amber-800">
+            <span className="font-bold">Legacy pending records:</span> {pendingBookings.length} old request(s) exist from the previous approval flow. New captain bookings are now confirmed immediately.
+          </div>
+        )}
+
         <div className="space-y-4">
-          <SectionHeader title="Pending Approval" icon={<Clock className="text-amber-500" />} count={pendingBookings.length} />
+          <SectionHeader title="Approved Sessions" icon={<CheckCircle2 className="text-emerald-500" />} count={approvedBookings.length} />
+          <p className="text-xs text-slate-500 px-1">Approved sessions can be edited only until 1 hour before start time.</p>
           <div className="space-y-3">
-            {pendingBookings.map((b) => (
-              <BookingStatusCard 
-                key={b.id} 
-                booking={b} 
-                variant="pending" 
-                onAction={() => {
+            {approvedBookings.map((b) => (
+              <BookingStatusCard
+                key={b.id}
+                booking={b}
+                onEdit={() => {
                   setEditingBookingId(b.id);
                   setPayload({ matchId: b.matchId || 0, facilityId: b.facilityId, date: toDateInputValue(b.date) });
                   setSelectedSlots(buildSlotsFromRange(b.startTime, b.endTime));
+                  setError('');
+                  setSuccess('Editing approved session. Save your changes to update.');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
+                canEdit={canEditApprovedBooking(b)}
               />
-            ))}
-            {pendingBookings.length === 0 && <EmptyState text="No active requests" />}
-          </div>
-        </div>
-
-        {/* APPROVED SECTION */}
-        <div className="space-y-4">
-          <SectionHeader title="Approved Sessions" icon={<CheckCircle2 className="text-emerald-500" />} count={approvedBookings.length} />
-          <div className="space-y-3">
-            {approvedBookings.map((b) => (
-              <BookingStatusCard key={b.id} booking={b} variant="approved" />
             ))}
             {approvedBookings.length === 0 && <EmptyState text="No confirmed sessions" />}
           </div>
         </div>
-
-        {/* REJECTED SECTION */}
-        <div className="space-y-4">
-          <SectionHeader title="Declined History" icon={<XCircle className="text-rose-500" />} count={rejectedBookings.length} />
-          <div className="space-y-3">
-            {rejectedBookings.map((b) => (
-              <BookingStatusCard key={b.id} booking={b} variant="rejected" />
-            ))}
-            {rejectedBookings.length === 0 && <EmptyState text="No declined records" />}
-          </div>
-        </div>
-
       </div>
     </div>
   );
@@ -372,22 +359,24 @@ const SectionHeader = ({ title, icon, count }: { title: string, icon: any, count
   </div>
 );
 
-const BookingStatusCard = ({ booking, variant, onAction }: { booking: TeamBooking, variant: 'pending' | 'approved' | 'rejected', onAction?: () => void }) => {
-  const styles = {
-    pending: "border-amber-100 bg-white hover:border-amber-300",
-    approved: "border-emerald-100 bg-emerald-50/20",
-    rejected: "border-rose-100 bg-white opacity-80"
-  };
+const BookingStatusCard = ({ booking, onEdit, canEdit }: { booking: TeamBooking; onEdit: () => void; canEdit: boolean }) => {
 
   return (
-    <div className={`border rounded-2xl p-4 transition-all ${styles[variant]} group`}>
+    <div className="border rounded-2xl p-4 transition-all border-emerald-100 bg-emerald-50/20 group">
       <div className="flex justify-between items-start mb-2">
         <p className="text-sm font-bold text-slate-900 leading-tight">{booking.facilityName}</p>
-        {variant === 'pending' && (
-          <button onClick={onAction} className="p-1.5 rounded-lg bg-slate-50 text-slate-400 hover:bg-orange-500 hover:text-white transition-all">
-            <ArrowRight size={14} />
-          </button>
-        )}
+        <button
+          onClick={onEdit}
+          disabled={!canEdit}
+          title={canEdit ? 'Edit booking' : 'Editing allowed only until 1 hour before start time'}
+          className={`p-1.5 rounded-lg transition-all ${
+            canEdit
+              ? 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-600 hover:text-white'
+              : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+          }`}
+        >
+          {canEdit ? <Pencil size={14} /> : <Lock size={14} />}
+        </button>
       </div>
       <div className="flex items-center gap-3 text-[10px] font-bold text-slate-400 uppercase tracking-tight mb-3">
          <span className="flex items-center gap-1"><Calendar size={12} /> {new Date(booking.date).toLocaleDateString()}</span>
@@ -395,11 +384,6 @@ const BookingStatusCard = ({ booking, variant, onAction }: { booking: TeamBookin
       </div>
       <div className="flex items-center justify-between pt-3 border-t border-slate-50">
         <span className="text-[10px] font-bold text-slate-500 truncate max-w-[140px] italic">{booking.matchTitle}</span>
-        {booking.rejectionReason && variant === 'rejected' && (
-           <div className="flex items-center gap-1 text-[9px] text-rose-600 font-bold uppercase">
-             <AlertCircle size={10} /> Rejected
-           </div>
-        )}
       </div>
     </div>
   );

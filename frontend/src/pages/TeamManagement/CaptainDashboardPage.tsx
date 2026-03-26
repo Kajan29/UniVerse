@@ -33,7 +33,7 @@ const activeTabCopy: Record<CaptainTab, { heading: string; summary: string }> = 
   },
   booking: {
     heading: 'Facility Reservation Hub',
-    summary: 'Manage pending and confirmed team facility sessions.',
+    summary: 'Create and manage directly confirmed team facility sessions.',
   },
   team: {
     heading: 'Squad Intelligence',
@@ -142,8 +142,8 @@ export default function CaptainDashboardPage() {
                 <span className="text-slate-900">{matches.filter((m) => m.status === 'Pending Booking').length}</span>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <span className="text-slate-500">Pending Bookings</span>
-                <span className="text-amber-600">{bookings.filter((b) => b.status === 'Pending').length}</span>
+                <span className="text-slate-500">Confirmed Bookings</span>
+                <span className="text-emerald-600">{bookings.filter((b) => b.status === 'Approved').length}</span>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
                 <span className="text-slate-500">Team Members</span>

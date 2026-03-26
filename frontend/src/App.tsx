@@ -40,6 +40,8 @@ import CaptainDashboardPage from './pages/TeamManagement/CaptainDashboardPage';
 import MemberDashboardPage from './pages/TeamManagement/MemberDashboardPage';
 import JoinTeamPage from './pages/TeamManagement/JoinTeamPage';
 import MyRequestStatusPage from './pages/TeamManagement/MyRequestStatusPage';
+import FacilitiesPage from './pages/SportsCity/Booking/FacilitiesPage';
+import NewFacilityBookingPage from './pages/SportsCity/Booking/NewFacilityBookingPage';
 
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -175,6 +177,10 @@ function App() {
           <Route path="/team-management/member" element={<ProtectedRoute><MemberDashboardPage /></ProtectedRoute>} />
           <Route path="/team-management/join" element={<ProtectedRoute><JoinTeamPage /></ProtectedRoute>} />
           <Route path="/team-management/request-status" element={<ProtectedRoute><MyRequestStatusPage /></ProtectedRoute>} />
+
+          {/* Facility routes for all authenticated users (including normal students) */}
+          <Route path="/sports-manage/facilities" element={<ProtectedRoute><FacilitiesPage /></ProtectedRoute>} />
+          <Route path="/sports-manage/booking/:facilityId" element={<ProtectedRoute><NewFacilityBookingPage /></ProtectedRoute>} />
 
           {/* Role-based dashboards for club members */}
           <Route path="/media/*" element={<ClubRoute clubType="MediaClub"><MediaDashboard /></ClubRoute>} />

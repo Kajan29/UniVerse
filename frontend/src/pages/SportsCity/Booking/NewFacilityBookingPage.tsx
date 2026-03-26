@@ -29,7 +29,7 @@ import StudentBookingCard from '../../../components/SportsCity/StudentBookingCar
 import TodayBookingCard from '../../../components/SportsCity/TodayBookingCard';
 
 // Types
-import { BookingDto, Facility, StudentPoints, TodayBooking } from '../../../types';
+import { Facility, StudentPoints, TodayBooking } from '../../../types';
 
 const NewFacilityBookingPage: React.FC = () => {
   const { facilityId } = useParams<{ facilityId: string }>();
@@ -40,6 +40,7 @@ const NewFacilityBookingPage: React.FC = () => {
   const [studentPoints, setStudentPoints] = useState<StudentPoints | null>(null);
   const [studentBookings, setStudentBookings] = useState<any[]>([]);
   const [facilityBookings, setFacilityBookings] = useState<any[]>([]);
+  const [myPastMonthSportBookings, setMyPastMonthSportBookings] = useState<any[]>([]);
   const [todayBookings, setTodayBookings] = useState<TodayBooking[]>([]);
   const [blockedSlotsByDate, setBlockedSlotsByDate] = useState<Record<string, Array<{ startTime: string; endTime: string; status: string; blockReason: string }>>>({});
   const [selectedSlot, setSelectedSlot] = useState<string>('');
@@ -74,7 +75,8 @@ const NewFacilityBookingPage: React.FC = () => {
       await Promise.all([
         fetchStudentPoints(),
         fetchStudentBookings(),
-        fetchFacilityBookings(),
+        fetchFacilityBookings(loadedFacility?.sportType),
+        fetchMyPastMonthBookings(loadedFacility?.sportType),
         fetchBlockedSlots(loadedFacility?.id),
       ]);
     } catch (err) { console.error(err); } 
@@ -99,10 +101,65 @@ const NewFacilityBookingPage: React.FC = () => {
     setStudentBookings(bookings as any[]);
   };
 
-  const fetchFacilityBookings = async () => {
-    if (!facilityId) return;
-    const bookings = await sportsCityBookingService.getBookingHistory({ facilityId: parseInt(facilityId, 10) });
-    setFacilityBookings((bookings as any[]).slice(0, 12));
+  const fetchFacilityBookings = async (resolvedSportType?: string) => {
+    if (!resolvedSportType) return;
+    const bookings = await sportsCityBookingService.getBookingHistory({ sportType: resolvedSportType });
+    const now = Date.now();
+    const getTimeRange = (booking: any) => {
+      const dateText = typeof booking.bookingDate === 'string'
+        ? booking.bookingDate.slice(0, 10)
+        : new Date(booking.bookingDate).toISOString().slice(0, 10);
+      const start = new Date(`${dateText}T${booking.startTime}:00`).getTime();
+      const end = new Date(`${dateText}T${booking.endTime}:00`).getTime();
+      return { start, end };
+    };
+
+    const upcoming = (bookings as any[])
+      .filter((b) => {
+        const { end } = getTimeRange(b);
+        // Show both upcoming and currently running slots.
+        return Number.isFinite(end) && end > now;
+      })
+      .sort((a, b) => {
+        const { start: aStart } = getTimeRange(a);
+        const { start: bStart } = getTimeRange(b);
+        return aStart - bStart;
+      });
+
+    setFacilityBookings(upcoming.slice(0, 12));
+  };
+
+  const fetchMyPastMonthBookings = async (resolvedSportType?: string) => {
+    if (!user?.id || !resolvedSportType) return;
+
+    const bookings = await sportsCityBookingService.getBookingHistory({
+      studentId: user.id,
+      sportType: resolvedSportType,
+    });
+
+    const now = Date.now();
+    const oneMonthAgo = now - 30 * 24 * 60 * 60 * 1000;
+    const getTimeRange = (booking: any) => {
+      const dateText = typeof booking.bookingDate === 'string'
+        ? booking.bookingDate.slice(0, 10)
+        : new Date(booking.bookingDate).toISOString().slice(0, 10);
+      const start = new Date(`${dateText}T${booking.startTime}:00`).getTime();
+      const end = new Date(`${dateText}T${booking.endTime}:00`).getTime();
+      return { start, end };
+    };
+
+    const pastMonth = (bookings as any[])
+      .filter((b) => {
+        const { end } = getTimeRange(b);
+        return Number.isFinite(end) && end < now && end >= oneMonthAgo;
+      })
+      .sort((a, b) => {
+        const { end: aEnd } = getTimeRange(a);
+        const { end: bEnd } = getTimeRange(b);
+        return bEnd - aEnd;
+      });
+
+    setMyPastMonthSportBookings(pastMonth);
   };
 
   const fetchBlockedSlots = async (resolvedFacilityId?: number) => {
@@ -123,11 +180,6 @@ const NewFacilityBookingPage: React.FC = () => {
           date,
           actorUserId: user.id,
         };
-
-        // Captain should see pending captain requests as available; students should not.
-        if (user.teamRole === 'Captain' && user.teamId) {
-          params.teamId = user.teamId;
-        }
 
         const response = await api.get('/facility/availability', { params });
         return {
@@ -243,7 +295,7 @@ const NewFacilityBookingPage: React.FC = () => {
                 </button>
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
                   <Info size={16} className="text-slate-400" />
-                  <span className="text-xs font-medium text-slate-500">Subject to point availability.</span>
+                  <span className="text-xs font-medium text-slate-500">Subject to point availability and a 1-hour minimum lead time.</span>
                 </div>
               </div>
             </div>
@@ -259,7 +311,7 @@ const NewFacilityBookingPage: React.FC = () => {
                 <CompactStat label="My Bookings" value={studentBookings.filter((b) => b.facilityId === parseInt(facilityId || '0', 10)).length} icon={<History />} />
                 <CompactStat label="Facility Traffic" value={facilityBookings.length} icon={<TrendingUp />} />
                 <CompactStat label="Status" value="Active" icon={<ShieldCheck />} />
-                <CompactStat label="Approval" value="99%" icon={<Zap />} />
+                <CompactStat label="Booking Flow" value="Direct" icon={<Zap />} />
               </div>
 
               {/* MODERN SLOT GRID */}
@@ -295,9 +347,9 @@ const NewFacilityBookingPage: React.FC = () => {
                     })}
                   </div>
                   <div className="mt-4 text-xs text-slate-500 space-y-1">
-                    <p>Unavailable slots include blocked bookings based on your role.</p>
-                    <p>Students: Captain Pending + Approved bookings are blocked with reason.</p>
-                    <p>Captain: only approved bookings are blocked.</p>
+                    <p>Unavailable slots are blocked by active bookings in the selected facility.</p>
+                    <p>Bookings are confirmed immediately after successful submission.</p>
+                    <p>New bookings must be created at least 1 hour before the selected start time.</p>
                   </div>
                 </div>
               </div>
@@ -306,7 +358,7 @@ const NewFacilityBookingPage: React.FC = () => {
               <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-6 flex items-center gap-2">
                   <LayoutDashboard size={16} className="text-orange-500" />
-                  Reservation History
+                  Reservation History (Upcoming - Same Sport)
                 </h3>
                 {facilityBookings.length > 0 ? (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -350,6 +402,22 @@ const NewFacilityBookingPage: React.FC = () => {
                     todayBookings.map((booking) => <TodayBookingCard key={booking.id} booking={booking} />)
                   ) : (
                     <p className="text-slate-400 text-xs italic">You have no bookings for today.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">My Past 1 Month ({facility?.sportType})</h3>
+                  <span className="text-[10px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 rounded-full">{myPastMonthSportBookings.length} items</span>
+                </div>
+                <div className="space-y-3">
+                  {myPastMonthSportBookings.length > 0 ? (
+                    myPastMonthSportBookings.slice(0, 5).map((booking) => (
+                      <StudentBookingCard key={`past-${booking.id}`} booking={booking} />
+                    ))
+                  ) : (
+                    <p className="text-slate-400 text-xs italic">No past month bookings for this sport.</p>
                   )}
                 </div>
               </div>

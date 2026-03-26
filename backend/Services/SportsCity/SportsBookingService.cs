@@ -61,6 +61,13 @@ namespace UniVerse.Api.Services.SportsCity
                 return (false, "Only 1-hour slots on :00 boundaries are allowed", null);
             }
 
+            // Validation 3b: same-day bookings must be placed at least 1 hour before start time.
+            var bookingStartLocal = bookingDate.Add(startTime);
+            if (bookingStartLocal < DateTime.Now.AddHours(1))
+            {
+                return (false, "Bookings must be made at least 1 hour before the selected start time", null);
+            }
+
             var openingTime = TimeSpan.FromHours(8);
             var closingTime = TimeSpan.FromHours(22);
 
@@ -180,7 +187,7 @@ namespace UniVerse.Api.Services.SportsCity
                     StartTime = dto.StartTime,
                     EndTime = dto.EndTime,
                     PointsUsed = dto.PointsUsed,
-                    Status = "Pending",
+                    Status = "Approved",
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow
                 };
@@ -206,7 +213,7 @@ namespace UniVerse.Api.Services.SportsCity
 
                 // Return the created booking
                 var bookingDto = await GetBookingByIdAsync(booking.Id);
-                return (true, "Booking created successfully", bookingDto);
+                return (true, "Booking confirmed successfully", bookingDto);
             }
             catch (Exception ex)
             {

@@ -288,10 +288,12 @@ public class SportsCouncilService : ISportsCouncilService
             Sport = b.Facility?.SportType ?? "Unknown",
             Requester = b.Student != null ? $"{b.Student.FirstName} {b.Student.LastName}" : "Unknown",
             Venue = b.Facility?.Name ?? "Unknown",
+            BookedHours = CalculateBookedHours(b.StartTime, b.EndTime),
             Amount = b.TotalAmount,
             Description = string.IsNullOrWhiteSpace(b.Purpose) ? "Sports booking" : b.Purpose,
             Status = b.Status switch
             {
+                "Pending" => "Approved",
                 "Confirmed" => "Approved",
                 "Approved" => "Approved",
                 "Cancelled" => "Rejected",
@@ -299,6 +301,17 @@ public class SportsCouncilService : ISportsCouncilService
                 _ => b.Status
             }
         }).ToList();
+    }
+
+    private static decimal CalculateBookedHours(TimeSpan start, TimeSpan end)
+    {
+        var duration = end - start;
+        if (duration.TotalMinutes < 0)
+        {
+            duration = duration.Add(TimeSpan.FromHours(24));
+        }
+
+        return Math.Round((decimal)duration.TotalHours, 2, MidpointRounding.AwayFromZero);
     }
 
     public async Task<string> ApproveBookingAsync(int actorUserId, int bookingId, ApproveCouncilBookingDto dto)

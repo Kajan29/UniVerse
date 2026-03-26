@@ -93,9 +93,17 @@ const StudentBookingCard: React.FC<StudentBookingCardProps> = ({ booking }) => {
                 </div>
               ))}
             </div>
-            <span className="text-[11px] font-bold text-slate-500 tracking-wide">
-              {booking.connectedPlayers?.length || 0} Joined
-            </span>
+            <div>
+              <span className="text-[11px] font-bold text-slate-500 tracking-wide">
+                {(booking.connectedPlayers?.length || 0) > 0 ? `${booking.connectedPlayers.length} Joined` : 'Booked Solo'}
+              </span>
+              <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[220px]">
+                By {(booking as any).studentName || booking.mainStudentName || 'Student'}
+                {booking.connectedPlayers?.length
+                  ? ` | Joined: ${booking.connectedPlayers.slice(0, 2).map((p: any) => p.name || p.studentName || 'Player').join(', ')}${booking.connectedPlayers.length > 2 ? ` +${booking.connectedPlayers.length - 2}` : ''}`
+                  : ''}
+              </p>
+            </div>
           </div>
           
           <button className="flex items-center gap-2 text-xs font-bold text-blue-600 hover:text-blue-700 transition-all group/btn">

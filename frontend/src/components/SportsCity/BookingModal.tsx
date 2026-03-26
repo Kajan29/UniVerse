@@ -31,10 +31,26 @@ const BookingModal: React.FC<Props> = ({
   const availableSlots = useMemo(() => {
     const normalizedBooked = (blockedSlotsByDate[date] || []).map(s => s.replace(/\s/g, ''));
     const reasonMap = blockedReasonsByDate[date] || {};
+    const nowPlusOneHour = new Date(Date.now() + 60 * 60 * 1000);
+    const selectedDate = new Date(`${date}T00:00:00`);
+    const isToday = selectedDate.toDateString() === new Date().toDateString();
+
     return oneHourSlots.map(slot => ({
       time: slot,
-      isTaken: normalizedBooked.includes(slot.replace(/\s/g, '')),
-      reason: reasonMap[slot] || 'Not available',
+      isTaken: (() => {
+        const [startTime] = slot.split('-');
+        const slotStart = new Date(`${date}T${startTime}:00`);
+        const blockedByLeadTime = isToday && slotStart < nowPlusOneHour;
+        return normalizedBooked.includes(slot.replace(/\s/g, '')) || blockedByLeadTime;
+      })(),
+      reason: (() => {
+        const [startTime] = slot.split('-');
+        const slotStart = new Date(`${date}T${startTime}:00`);
+        if (isToday && slotStart < nowPlusOneHour) {
+          return 'Must be booked at least 1 hour in advance';
+        }
+        return reasonMap[slot] || 'Not available';
+      })(),
     }));
   }, [date, blockedSlotsByDate, blockedReasonsByDate, oneHourSlots]);
 
@@ -151,6 +167,7 @@ const BookingModal: React.FC<Props> = ({
           <div className="space-y-4">
             <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Select Time</h3>
             <p className="text-[11px] text-slate-500 px-1">Multiple contiguous slots select செய்யலாம்.</p>
+            <p className="text-[11px] text-slate-500 px-1">Start time must be at least 1 hour from now.</p>
             <div className="grid grid-cols-3 gap-2">
               {availableSlots.map(({time, isTaken, reason}) => (
                 <button
@@ -220,7 +237,7 @@ const BookingModal: React.FC<Props> = ({
               <div className="space-y-1">
                 <h4 className={`text-[10px] font-black uppercase tracking-widest ${agreedToTerms ? 'text-orange-600' : 'text-slate-400'}`}>Terms & Conditions</h4>
                 <p className={`text-xs font-medium leading-relaxed ${agreedToTerms ? 'text-orange-800' : 'text-slate-500'}`}>
-                  I understand that connecting with another player or student will deduct <strong className="font-bold">1 point per hour</strong> during the waiting period.
+                  I understand that connecting with another player or student will deduct <strong className="font-bold">1 point per hour</strong> and successful bookings are confirmed immediately.
                 </p>
               </div>
             </label>
