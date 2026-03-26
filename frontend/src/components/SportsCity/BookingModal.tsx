@@ -8,31 +8,61 @@ interface Props {
   facilityName: string;
   facilityId: number;
   oneHourSlots: string[];
-  bookedSlots?: string[];
+  blockedSlotsByDate?: Record<string, string[]>;
+  blockedReasonsByDate?: Record<string, Record<string, string>>;
   initialSlot?: string;
   onSubmit: (data: any) => void;
 }
 
 const BookingModal: React.FC<Props> = ({
   isOpen, onClose, facilityName, facilityId, 
-  oneHourSlots, bookedSlots = [], initialSlot, onSubmit 
+  oneHourSlots, blockedSlotsByDate = {}, blockedReasonsByDate = {}, initialSlot, onSubmit 
 }) => {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [selectedSlot, setSelectedSlot] = useState(initialSlot || '');
+  const [selectedSlots, setSelectedSlots] = useState<string[]>(initialSlot ? [initialSlot] : []);
   const [players, setPlayers] = useState<ConnectedPlayer[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [selectionError, setSelectionError] = useState('');
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
 
   const availableSlots = useMemo(() => {
-    const normalizedBooked = bookedSlots.map(s => s.replace(/\s/g, ''));
+    const normalizedBooked = (blockedSlotsByDate[date] || []).map(s => s.replace(/\s/g, ''));
+    const reasonMap = blockedReasonsByDate[date] || {};
     return oneHourSlots.map(slot => ({
       time: slot,
-      isTaken: date === today && normalizedBooked.includes(slot.replace(/\s/g, ''))
+      isTaken: normalizedBooked.includes(slot.replace(/\s/g, '')),
+      reason: reasonMap[slot] || 'Not available',
     }));
-  }, [date, today, bookedSlots, oneHourSlots]);
+  }, [date, blockedSlotsByDate, blockedReasonsByDate, oneHourSlots]);
+
+  const getSlotStartHour = (slot: string) => Number(slot.slice(0, 2));
+
+  const areContiguous = (slots: string[]) => {
+    if (slots.length <= 1) return true;
+    const sortedHours = slots.map(getSlotStartHour).sort((a, b) => a - b);
+    for (let i = 1; i < sortedHours.length; i++) {
+      if (sortedHours[i] - sortedHours[i - 1] !== 1) return false;
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (!selectedSlots.length) return;
+
+    const takenSlots = new Set((blockedSlotsByDate[date] || []).map(s => s.replace(/\s/g, '')));
+    const next = selectedSlots.filter((slot) => !takenSlots.has(slot.replace(/\s/g, '')));
+    if (next.length !== selectedSlots.length) {
+      setSelectedSlots(next);
+    }
+  }, [date, blockedSlotsByDate, selectedSlots]);
+
+  useEffect(() => {
+    setSelectedSlots([]);
+    setSelectionError('');
+  }, [date]);
 
   useEffect(() => {
     if (isOpen) document.body.style.overflow = 'hidden';
@@ -42,14 +72,17 @@ const BookingModal: React.FC<Props> = ({
   if (!isOpen) return null;
 
   const handleBook = () => {
-    if (!selectedSlot) return;
+    if (!selectedSlots.length) return;
     setIsProcessing(true);
     setTimeout(() => {
-      const [start, end] = selectedSlot.split('-');
+      const sortedSlots = [...selectedSlots].sort((a, b) => getSlotStartHour(a) - getSlotStartHour(b));
+      const [start] = sortedSlots[0].split('-');
+      const [, end] = sortedSlots[sortedSlots.length - 1].split('-');
       onSubmit({ 
         date, 
         startTime: start, 
         endTime: end, 
+        pointsUsed: sortedSlots.length,
         connectedPlayers: players,
         agreeToTerms: agreedToTerms 
       });
@@ -117,14 +150,33 @@ const BookingModal: React.FC<Props> = ({
           {/* Section: Slots */}
           <div className="space-y-4">
             <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Select Time</h3>
+            <p className="text-[11px] text-slate-500 px-1">Multiple contiguous slots select செய்யலாம்.</p>
             <div className="grid grid-cols-3 gap-2">
-              {availableSlots.map(({time, isTaken}) => (
+              {availableSlots.map(({time, isTaken, reason}) => (
                 <button
                   key={time}
                   disabled={isTaken}
-                  onClick={() => setSelectedSlot(time)}
+                  title={isTaken ? reason : 'Available'}
+                  onClick={() => {
+                    if (isTaken) return;
+
+                    setSelectionError('');
+                    const exists = selectedSlots.includes(time);
+                    if (exists) {
+                      setSelectedSlots(selectedSlots.filter((s) => s !== time));
+                      return;
+                    }
+
+                    const next = [...selectedSlots, time];
+                    if (!areContiguous(next)) {
+                      setSelectionError('Contiguous (continue) time slots மட்டும் select செய்யலாம்.');
+                      return;
+                    }
+
+                    setSelectedSlots(next);
+                  }}
                   className={`py-3 rounded-xl text-xs font-black transition-all border-2 ${
-                    selectedSlot === time 
+                    selectedSlots.includes(time)
                       ? 'bg-orange-50 border-orange-500 text-orange-700' 
                       : isTaken 
                       ? 'bg-slate-50 border-transparent text-slate-300 cursor-not-allowed' 
@@ -135,6 +187,7 @@ const BookingModal: React.FC<Props> = ({
                 </button>
               ))}
             </div>
+            {selectionError && <p className="text-xs text-rose-600 px-1">{selectionError}</p>}
           </div>
 
           {/* Section: Squad */}
@@ -180,7 +233,7 @@ const BookingModal: React.FC<Props> = ({
             <div className="space-y-0.5">
               <p className="text-[10px] font-bold text-slate-400 uppercase">Total Cost</p>
               <div className="flex items-baseline gap-1">
-                <span className="text-2xl font-black text-slate-900">1.0</span>
+                <span className="text-2xl font-black text-slate-900">{selectedSlots.length || 0}.0</span>
                 <span className="text-sm font-bold text-orange-600 uppercase">Credits</span>
               </div>
             </div>
@@ -192,7 +245,7 @@ const BookingModal: React.FC<Props> = ({
           </div>
           
           <button
-            disabled={!selectedSlot || !agreedToTerms || isProcessing}
+            disabled={!selectedSlots.length || !agreedToTerms || isProcessing}
             onClick={handleBook}
             className="w-full py-5 bg-gradient-to-r from-orange-500 to-orange-600 disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none text-white font-black text-sm uppercase tracking-[0.25em] rounded-2xl transition-all shadow-xl shadow-orange-200 hover:shadow-orange-300 hover:scale-[1.01] active:scale-[0.98] flex items-center justify-center gap-3"
           >

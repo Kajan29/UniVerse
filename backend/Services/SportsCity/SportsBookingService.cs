@@ -75,14 +75,16 @@ namespace UniVerse.Api.Services.SportsCity
                 return (false, "End time must be after start time", null);
             }
 
-            if (endTime - startTime != TimeSpan.FromHours(1))
+            var duration = endTime - startTime;
+            if (duration.TotalHours < 1 || duration.TotalHours > 14 || duration.TotalHours % 1 != 0)
             {
-                return (false, "Only 1-hour booking allowed", null);
+                return (false, "Booking must be selected in full-hour blocks", null);
             }
 
-            if (dto.PointsUsed != 1)
+            var expectedPoints = (int)duration.TotalHours;
+            if (dto.PointsUsed != expectedPoints)
             {
-                return (false, "Points used must be exactly 1 for a 1-hour booking", null);
+                return (false, $"Points used must equal selected hours ({expectedPoints})", null);
             }
 
             // Validation 5: Check if facility exists

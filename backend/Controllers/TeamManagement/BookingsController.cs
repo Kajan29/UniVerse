@@ -34,6 +34,19 @@ public class BookingsController : ControllerBase
         return await Create(dto);
     }
 
+    [HttpPut("/api/facility/pending/{bookingId:int}/change")]
+    public async Task<IActionResult> ChangePendingBooking(int bookingId, [FromBody] UpdatePendingBookingDto dto)
+    {
+        try
+        {
+            return Ok(await _service.UpdatePendingBookingAsync(bookingId, dto));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("/api/facility/approve")]
     public async Task<IActionResult> ApproveOrReject([FromBody] BookingApprovalDto dto)
     {

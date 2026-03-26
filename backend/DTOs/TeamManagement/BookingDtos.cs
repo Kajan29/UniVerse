@@ -20,6 +20,15 @@ public class BookingApprovalDto
     public string? RejectionReason { get; set; }
 }
 
+public class UpdatePendingBookingDto
+{
+    public int ActorUserId { get; set; }
+    public int FacilityId { get; set; }
+    public DateTime Date { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+}
+
 public class FacilityAvailabilityDto
 {
     public int FacilityId { get; set; }

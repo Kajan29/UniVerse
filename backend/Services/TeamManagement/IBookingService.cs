@@ -5,6 +5,7 @@ namespace UniVerse.Api.Services.TeamManagement;
 public interface IBookingService
 {
     Task<BookingResponseDto> RequestBookingAsync(BookingRequestDto dto);
+    Task<BookingResponseDto> UpdatePendingBookingAsync(int bookingId, UpdatePendingBookingDto dto);
     Task<BookingResponseDto> ApproveOrRejectAsync(BookingApprovalDto dto);
     Task<List<BookingResponseDto>> GetTeamBookingsAsync(int teamId, int actorUserId);
     Task<List<BookingResponseDto>> GetBookingsForUserAsync(int actorUserId);

@@ -38,8 +38,10 @@ const NewFacilityBookingPage: React.FC = () => {
 
   const [facility, setFacility] = useState<Facility | null>(null);
   const [studentPoints, setStudentPoints] = useState<StudentPoints | null>(null);
-  const [studentBookings, setStudentBookings] = useState<BookingDto[]>([]);
+  const [studentBookings, setStudentBookings] = useState<any[]>([]);
+  const [facilityBookings, setFacilityBookings] = useState<any[]>([]);
   const [todayBookings, setTodayBookings] = useState<TodayBooking[]>([]);
+  const [blockedSlotsByDate, setBlockedSlotsByDate] = useState<Record<string, Array<{ startTime: string; endTime: string; status: string; blockReason: string }>>>({});
   const [selectedSlot, setSelectedSlot] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -48,15 +50,33 @@ const NewFacilityBookingPage: React.FC = () => {
     if (facilityId && user) fetchAllData();
   }, [facilityId, user]);
 
-  const facilityBookings = useMemo(
-    () => studentBookings.filter((b) => b.facilityId === parseInt(facilityId || '0', 10)),
+  const todayMyBookings = useMemo(
+    () => {
+      const today = new Date();
+      return studentBookings
+        .filter((b) => b.facilityId === parseInt(facilityId || '0', 10))
+        .filter((b) => new Date(b.bookingDate).toDateString() === today.toDateString())
+        .map((b) => ({
+          id: b.id,
+          studentName: b.studentName || b.mainStudentName || 'You',
+          facilityName: b.facilityName,
+          timeSlot: `${b.startTime} - ${b.endTime}`,
+          status: b.status,
+        }));
+    },
     [studentBookings, facilityId]
   );
 
   const fetchAllData = async () => {
     try {
       setLoading(true);
-      await Promise.all([fetchFacility(), fetchStudentPoints(), fetchStudentBookings(), fetchTodayBookings()]);
+      const loadedFacility = await fetchFacility();
+      await Promise.all([
+        fetchStudentPoints(),
+        fetchStudentBookings(),
+        fetchFacilityBookings(),
+        fetchBlockedSlots(loadedFacility?.id),
+      ]);
     } catch (err) { console.error(err); } 
     finally { setLoading(false); }
   };
@@ -64,6 +84,7 @@ const NewFacilityBookingPage: React.FC = () => {
   const fetchFacility = async () => {
     const response = await api.get<Facility>(`/facilities/${facilityId}`);
     setFacility(response.data);
+    return response.data;
   };
 
   const fetchStudentPoints = async () => {
@@ -75,12 +96,52 @@ const NewFacilityBookingPage: React.FC = () => {
   const fetchStudentBookings = async () => {
     if (!user?.id) return;
     const bookings = await sportsCityBookingService.getStudentBookings(user.id);
-    setStudentBookings(bookings as any);
+    setStudentBookings(bookings as any[]);
   };
 
-  const fetchTodayBookings = async () => {
-    const bookings = await sportsCityBookingService.getTodayBookings();
-    setTodayBookings(bookings);
+  const fetchFacilityBookings = async () => {
+    if (!facilityId) return;
+    const bookings = await sportsCityBookingService.getBookingHistory({ facilityId: parseInt(facilityId, 10) });
+    setFacilityBookings((bookings as any[]).slice(0, 12));
+  };
+
+  const fetchBlockedSlots = async (resolvedFacilityId?: number) => {
+    if (!user?.id) return;
+
+    const parsedFacilityId = resolvedFacilityId ?? parseInt(facilityId || '0', 10);
+    if (!parsedFacilityId) return;
+
+    const toIsoDate = (date: Date) => date.toISOString().slice(0, 10);
+    const today = new Date();
+    const tomorrow = new Date(Date.now() + 86400000);
+    const dates = [toIsoDate(today), toIsoDate(tomorrow)];
+
+    const responses = await Promise.all(
+      dates.map(async (date) => {
+        const params: Record<string, string | number> = {
+          facilityId: parsedFacilityId,
+          date,
+          actorUserId: user.id,
+        };
+
+        // Captain should see pending captain requests as available; students should not.
+        if (user.teamRole === 'Captain' && user.teamId) {
+          params.teamId = user.teamId;
+        }
+
+        const response = await api.get('/facility/availability', { params });
+        return {
+          date,
+          slots: (response.data?.blockedSlots || []) as Array<{ startTime: string; endTime: string; status: string; blockReason: string }>,
+        };
+      })
+    );
+
+    const nextState: Record<string, Array<{ startTime: string; endTime: string; status: string; blockReason: string }>> = {};
+    responses.forEach((item) => {
+      nextState[item.date] = item.slots;
+    });
+    setBlockedSlotsByDate(nextState);
   };
 
   const handleBookingSubmit = async (bookingData: any) => {
@@ -90,7 +151,7 @@ const NewFacilityBookingPage: React.FC = () => {
         bookingDate: bookingData.date, // Map date to matching API field
         studentId: user?.id,
         facilityId: parseInt(facilityId!, 10),
-        pointsUsed: 1
+        pointsUsed: bookingData.pointsUsed ?? 1
       });
       alert(result.message);
       setShowModal(false);
@@ -107,10 +168,24 @@ const NewFacilityBookingPage: React.FC = () => {
     });
   }, []);
 
-  const isSlotBooked = (slot: string) => {
+  const getSlotAvailability = (slot: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const blockedSlots = blockedSlotsByDate[today] || [];
     const [slotStart] = slot.split('-');
-    return todayBookings.some((booking) => booking.timeSlot.startsWith(slotStart));
+    const blocked = blockedSlots.find((b) => b.startTime.slice(0, 5) === slotStart);
+    if (!blocked) {
+      return { isBlocked: false, reason: '' };
+    }
+
+    return {
+      isBlocked: true,
+      reason: blocked.blockReason || 'Not available',
+    };
   };
+
+  useEffect(() => {
+    setTodayBookings(todayMyBookings);
+  }, [todayMyBookings]);
 
   if (loading) return <SkeletonLoader />;
 
@@ -181,8 +256,8 @@ const NewFacilityBookingPage: React.FC = () => {
               
               {/* ANALYTICS HUD */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <CompactStat label="Personal Bookings" value={facilityBookings.length} icon={<History />} />
-                <CompactStat label="Facility Traffic" value={todayBookings.length} icon={<TrendingUp />} />
+                <CompactStat label="My Bookings" value={studentBookings.filter((b) => b.facilityId === parseInt(facilityId || '0', 10)).length} icon={<History />} />
+                <CompactStat label="Facility Traffic" value={facilityBookings.length} icon={<TrendingUp />} />
                 <CompactStat label="Status" value="Active" icon={<ShieldCheck />} />
                 <CompactStat label="Approval" value="99%" icon={<Zap />} />
               </div>
@@ -198,12 +273,14 @@ const NewFacilityBookingPage: React.FC = () => {
                 <div className="p-6">
                   <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
                     {slotOptions.map((slot) => {
-                      const booked = isSlotBooked(slot);
+                      const availability = getSlotAvailability(slot);
+                      const booked = availability.isBlocked;
                       const selected = selectedSlot === slot;
                       return (
                         <button
                           key={slot}
                           disabled={booked}
+                          title={booked ? availability.reason : 'Available'}
                           onClick={() => setSelectedSlot(prev => prev === slot ? '' : slot)}
                           className={`
                             py-3 px-3 rounded-lg text-xs font-bold transition-all border
@@ -216,6 +293,11 @@ const NewFacilityBookingPage: React.FC = () => {
                         </button>
                       );
                     })}
+                  </div>
+                  <div className="mt-4 text-xs text-slate-500 space-y-1">
+                    <p>Unavailable slots include blocked bookings based on your role.</p>
+                    <p>Students: Captain Pending + Approved bookings are blocked with reason.</p>
+                    <p>Captain: only approved bookings are blocked.</p>
                   </div>
                 </div>
               </div>
@@ -267,7 +349,7 @@ const NewFacilityBookingPage: React.FC = () => {
                   {todayBookings.length > 0 ? (
                     todayBookings.map((booking) => <TodayBookingCard key={booking.id} booking={booking} />)
                   ) : (
-                    <p className="text-slate-400 text-xs italic">No bookings for today.</p>
+                    <p className="text-slate-400 text-xs italic">You have no bookings for today.</p>
                   )}
                 </div>
               </div>
@@ -291,7 +373,18 @@ const NewFacilityBookingPage: React.FC = () => {
           facilityId={facility.id}
           facilityName={facility.name}
           oneHourSlots={slotOptions}
-          bookedSlots={todayBookings.map(b => b.timeSlot)}
+          blockedSlotsByDate={Object.fromEntries(
+            Object.entries(blockedSlotsByDate).map(([date, slots]) => [
+              date,
+              slots.map((b) => `${b.startTime.slice(0, 5)}-${b.endTime.slice(0, 5)}`),
+            ])
+          )}
+          blockedReasonsByDate={Object.fromEntries(
+            Object.entries(blockedSlotsByDate).map(([date, slots]) => [
+              date,
+              Object.fromEntries(slots.map((b) => [`${b.startTime.slice(0, 5)}-${b.endTime.slice(0, 5)}`, b.blockReason || 'Not available'])),
+            ])
+          )}
           initialSlot={selectedSlot}
           onSubmit={handleBookingSubmit}
         />

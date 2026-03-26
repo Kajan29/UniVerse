@@ -18,6 +18,7 @@ export const teamManagementService = {
     return res.data;
   },
 
+
   getTeamsForUser: async (actorUserId: number): Promise<TeamInfo[]> => {
     const res = await api.get('/team-management/teams', { params: { actorUserId } });
     return res.data;
@@ -62,6 +63,17 @@ export const teamManagementService = {
     endTime: string;
   }): Promise<TeamBooking> => {
     const res = await api.post('/facility/book', payload);
+    return res.data;
+  },
+
+  changePendingBookingRequest: async (bookingId: number, payload: {
+    actorUserId: number;
+    facilityId: number;
+    date: string;
+    startTime: string;
+    endTime: string;
+  }): Promise<TeamBooking> => {
+    const res = await api.put(`/facility/pending/${bookingId}/change`, payload);
     return res.data;
   },
 

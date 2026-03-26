@@ -40,6 +40,104 @@ public class BookingService : IBookingService
         return await RequestNormalStudentBookingAsync(dto, facility);
     }
 
+    public async Task<BookingResponseDto> UpdatePendingBookingAsync(int bookingId, UpdatePendingBookingDto dto)
+    {
+        var booking = await _context.TeamFacilityBookings.FirstOrDefaultAsync(b => b.Id == bookingId)
+            ?? throw new InvalidOperationException("Booking request not found.");
+
+        if (booking.Status != TeamFacilityBookingStatuses.Pending)
+        {
+            throw new InvalidOperationException("Only pending captain booking requests can be updated.");
+        }
+
+        if (!booking.MatchId.HasValue)
+        {
+            throw new InvalidOperationException("Booking is missing linked match context.");
+        }
+
+        var match = await _context.TeamMatches.FirstOrDefaultAsync(m => m.Id == booking.MatchId.Value)
+            ?? throw new InvalidOperationException("Match not found for this booking request.");
+
+        var roleInTeam = await _access.GetUserRoleInTeamAsync(dto.ActorUserId, match.TeamId);
+        var isLegacyCaptainRow = booking.Role == TeamManagementRoles.NormalStudent && booking.UserId == 0;
+
+        if (isLegacyCaptainRow && roleInTeam == TeamManagementRoles.Captain && match.CreatedByUserId == dto.ActorUserId)
+        {
+            var team = await _context.TeamManagementTeams.FindAsync(match.TeamId)
+                ?? throw new InvalidOperationException("Team not found.");
+
+            // Normalize legacy rows created before role/user fields were introduced.
+            booking.Role = TeamManagementRoles.Captain;
+            booking.UserId = dto.ActorUserId;
+            if (string.IsNullOrWhiteSpace(booking.SportType))
+            {
+                booking.SportType = team.SportType;
+            }
+        }
+
+        if (booking.Role != TeamManagementRoles.Captain)
+        {
+            throw new InvalidOperationException("Only pending captain booking requests can be updated.");
+        }
+
+        if (booking.UserId != dto.ActorUserId)
+        {
+            throw new InvalidOperationException("You can only update your own pending booking request.");
+        }
+
+        if (dto.EndTime <= dto.StartTime)
+        {
+            throw new InvalidOperationException("End time must be after start time.");
+        }
+
+        await _access.EnsureCaptainAsync(dto.ActorUserId, match.TeamId);
+
+        var facility = await _context.Facilities
+            .AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == dto.FacilityId && f.IsActive)
+            ?? throw new InvalidOperationException("Facility not found.");
+
+        if (!string.Equals(booking.SportType, facility.SportType, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Captain can only book facilities for the team's sport.");
+        }
+
+        var hasConflict = await _context.TeamFacilityBookings.AnyAsync(b =>
+            b.Id != booking.Id &&
+            b.FacilityId == dto.FacilityId &&
+            b.Date.Date == dto.Date.Date &&
+            (b.Status == TeamFacilityBookingStatuses.Approved || b.Status == TeamFacilityBookingStatuses.Pending) &&
+            b.StartTime < dto.EndTime &&
+            dto.StartTime < b.EndTime);
+
+        if (hasConflict)
+        {
+            throw new InvalidOperationException("This slot is unavailable due to an existing booking request or approved booking.");
+        }
+
+        var duplicateByCaptain = await _context.TeamFacilityBookings.AnyAsync(b =>
+            b.Id != booking.Id &&
+            b.UserId == dto.ActorUserId &&
+            b.Date.Date == dto.Date.Date &&
+            b.StartTime < dto.EndTime &&
+            dto.StartTime < b.EndTime &&
+            (b.Status == TeamFacilityBookingStatuses.Pending || b.Status == TeamFacilityBookingStatuses.Approved));
+
+        if (duplicateByCaptain)
+        {
+            throw new InvalidOperationException("You already have a pending or approved booking in this time range.");
+        }
+
+        booking.FacilityId = dto.FacilityId;
+        booking.Date = dto.Date.Date;
+        booking.StartTime = dto.StartTime;
+        booking.EndTime = dto.EndTime;
+        booking.RequestedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return await BuildBookingResponseAsync(booking.Id);
+    }
+
     public async Task<BookingResponseDto> ApproveOrRejectAsync(BookingApprovalDto dto)
     {
         if (dto.Decision != TeamFacilityBookingStatuses.Approved && dto.Decision != TeamFacilityBookingStatuses.Rejected)
@@ -349,6 +447,8 @@ public class BookingService : IBookingService
             throw new InvalidOperationException("Only matches with Pending Booking status can be booked.");
         }
 
+        ValidateCaptainBookingWindow(dto.StartTime, dto.EndTime);
+
         var hasConflict = await _context.TeamFacilityBookings.AnyAsync(b =>
             b.FacilityId == dto.FacilityId &&
             b.Date.Date == dto.Date.Date &&
@@ -487,5 +587,19 @@ public class BookingService : IBookingService
                 Status = x.booking.Status
             })
             .FirstAsync();
+    }
+
+    private static void ValidateCaptainBookingWindow(TimeSpan startTime, TimeSpan endTime)
+    {
+        if (startTime.Minutes != 0 || endTime.Minutes != 0 || startTime.Seconds != 0 || endTime.Seconds != 0)
+        {
+            throw new InvalidOperationException("Captain bookings must use full-hour slots (HH:00).");
+        }
+
+        var duration = endTime - startTime;
+        if (duration < TimeSpan.FromHours(1) || duration > TimeSpan.FromHours(4))
+        {
+            throw new InvalidOperationException("Captain booking duration must be between 1 and 4 hours.");
+        }
     }
 }
