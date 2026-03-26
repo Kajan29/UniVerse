@@ -9,6 +9,7 @@ public interface ITeamManagementAccessService
     Task<string> GetUserRoleInTeamAsync(int userId, int teamId);
     Task EnsureTeamMemberAsync(int userId, int teamId);
     Task EnsureCaptainAsync(int userId, int teamId);
+    Task EnsureCaptainOrCoachAsync(int userId, int teamId);
     Task EnsurePresidentAsync(int userId, int teamId);
     Task EnsureCoachAsync(int userId, int teamId);
     Task EnsureBookingApproverAsync(int userId, int teamId);
@@ -58,6 +59,15 @@ public class TeamManagementAccessService : ITeamManagementAccessService
         if (role != TeamManagementRoles.Coach)
         {
             throw new InvalidOperationException("Only coach can perform this action.");
+        }
+    }
+
+    public async Task EnsureCaptainOrCoachAsync(int userId, int teamId)
+    {
+        var role = await GetUserRoleInTeamAsync(userId, teamId);
+        if (role != TeamManagementRoles.Captain && role != TeamManagementRoles.Coach)
+        {
+            throw new InvalidOperationException("Only captain or coach can perform this action.");
         }
     }
 

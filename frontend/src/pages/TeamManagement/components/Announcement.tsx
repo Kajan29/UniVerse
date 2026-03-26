@@ -107,7 +107,8 @@ export default function Announcement({ teamId, userId, announcements, onPosted }
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2 text-[11px] font-bold text-slate-900 uppercase tracking-tight">
                       <User size={12} className="text-slate-400" />
-                      Team Management
+                      {a.createdByName || 'Team Management'}
+                      {a.createdByRole ? ` (${a.createdByRole})` : ''}
                     </div>
                     <div className="flex items-center gap-1 text-[10px] text-slate-400 font-medium">
                       <Clock size={12} />

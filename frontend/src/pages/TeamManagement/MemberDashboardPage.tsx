@@ -106,7 +106,7 @@ export default function MemberDashboardPage() {
   const memberNavItems: Array<{ id: MemberTab; label: string; hint: string }> = [
     { id: 'members', label: 'Team Members', hint: 'View roster and points' },
     { id: 'leaderboard', label: 'Leaderboard', hint: 'Check ranks and scores' },
-    { id: 'announcements', label: 'Announcements', hint: 'Captain updates feed' },
+    { id: 'announcements', label: 'Announcements', hint: 'Coach and captain updates' },
     { id: 'matches', label: 'Approved Matches', hint: 'Match details timeline' },
     { id: 'bookings', label: 'Approved Bookings', hint: 'Facility approvals list' },
     { id: 'profile', label: 'Profile', hint: 'Edit member profile' },
@@ -122,8 +122,8 @@ export default function MemberDashboardPage() {
       summary: 'Track overall ranking based on points earned.',
     },
     announcements: {
-      heading: 'Captain Announcements',
-      summary: 'Read official team communication and updates.',
+      heading: 'Team Announcements',
+      summary: 'Read official coach and captain updates.',
     },
     matches: {
       heading: 'Approved Match Details',
@@ -376,7 +376,10 @@ export default function MemberDashboardPage() {
 
                         <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-orange-200 transition-colors">
                           <div className="flex items-center justify-between mb-2">
-                            <div className="text-[11px] font-bold text-slate-900 uppercase tracking-tight">Team Management</div>
+                            <div className="text-[11px] font-bold text-slate-900 uppercase tracking-tight">
+                              {a.createdByName || 'Team Management'}
+                              {a.createdByRole ? ` (${a.createdByRole})` : ''}
+                            </div>
                             <div className="text-[10px] text-slate-400 font-medium">
                               {new Date(a.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
                             </div>

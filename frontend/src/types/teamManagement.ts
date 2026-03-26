@@ -73,6 +73,9 @@ export interface TeamAnnouncement {
   id: number;
   teamId: number;
   message: string;
+  createdByUserId?: number;
+  createdByName?: string;
+  createdByRole?: string;
   createdAt: string;
 }
 
