@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Download, Save, RefreshCw, Wand2, Clock, Loader2 } from 'lucide-react';
+import { Sparkles, Save, RefreshCw, Wand2, Clock, Loader2, Eye, Pencil } from 'lucide-react';
 import { useAIPoster } from '@/hooks/useAIPoster';
-import type { PosterStyle } from '@/types/media';
+import { useToast } from '@/hooks/use-toast';
+import type { PosterStyle, PosterDesignJson, PosterTemplate } from '@/types/media';
+import { useCanvasState } from '@/features/hero-builder/hooks';
+import { EditorCanvas } from '@/features/hero-builder/components/Canvas';
+import { LayerPanel } from '@/features/hero-builder/components/LayerPanel';
+import { PropertiesPanel } from '@/features/hero-builder/components/PropertiesPanel';
+import type { CanvasElement, ElementProperties, HeroLayoutState } from '@/features/hero-builder/types';
 
 const STYLES: { value: PosterStyle; label: string; emoji: string; gradient: string }[] = [
   { value: 'modern', label: 'Modern', emoji: '🔷', gradient: 'from-blue-500 to-purple-600' },
@@ -13,23 +19,273 @@ const STYLES: { value: PosterStyle; label: string; emoji: string; gradient: stri
   { value: 'academic', label: 'Academic', emoji: '🎓', gradient: 'from-emerald-700 to-teal-600' },
 ];
 
-const TEMPLATES = [
-  { id: 1, name: 'Event Announcement', desc: 'For club events & fests' },
-  { id: 2, name: 'Workshop Invite', desc: 'Workshops & seminars' },
-  { id: 3, name: 'Sports Day', desc: 'Athletic events' },
-  { id: 4, name: 'Cultural Night', desc: 'Arts & culture events' },
+const TEMPLATES: PosterTemplate[] = [
+  {
+    id: 1,
+    name: 'Event Announcement',
+    desc: 'For club events & fests',
+    layoutType: 'headline-top-with-details-bottom',
+    defaultTextFields: ['Title', 'Date', 'Venue', 'Call to Action'],
+    colorPalette: ['#0F172A', '#2563EB', '#F8FAFC', '#38BDF8'],
+  },
+  {
+    id: 2,
+    name: 'Workshop Invite',
+    desc: 'Workshops & seminars',
+    layoutType: 'center-focus-with-speaker-details',
+    defaultTextFields: ['Workshop Name', 'Speaker', 'Time', 'Registration'],
+    colorPalette: ['#111827', '#059669', '#ECFDF5', '#34D399'],
+  },
+  {
+    id: 3,
+    name: 'Sports Day',
+    desc: 'Athletic events',
+    layoutType: 'dynamic-diagonal-with-score-strip',
+    defaultTextFields: ['Event', 'Date', 'Location', 'Team Spirit Line'],
+    colorPalette: ['#7F1D1D', '#DC2626', '#FEF2F2', '#F59E0B'],
+  },
+  {
+    id: 4,
+    name: 'Cultural Night',
+    desc: 'Arts & culture events',
+    layoutType: 'hero-center-with-program-list',
+    defaultTextFields: ['Event Name', 'Performances', 'Date & Time', 'Tickets'],
+    colorPalette: ['#312E81', '#C026D3', '#FDF4FF', '#F59E0B'],
+  },
 ];
+
+const toHeroLayout = (design: PosterDesignJson): HeroLayoutState => {
+  const elements: CanvasElement[] = design.elements.map((element, index) => {
+    const normalizedType = element.type === 'shape' ? 'button' : element.type;
+
+    if (normalizedType === 'image') {
+      return {
+        id: element.id,
+        type: 'image',
+        name: `Image ${index + 1}`,
+        x: element.x,
+        y: element.y,
+        width: element.width,
+        height: element.height,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        visible: true,
+        locked: false,
+        animation: 'none',
+        animationDuration: 500,
+        zIndex: index + 1,
+        properties: {
+          src: element.properties.imageUrl ?? '',
+          opacity: 1,
+          cornerRadius: 0,
+          objectFit: 'cover',
+        },
+      };
+    }
+
+    if (normalizedType === 'button') {
+      return {
+        id: element.id,
+        type: 'button',
+        name: `Shape ${index + 1}`,
+        x: element.x,
+        y: element.y,
+        width: element.width,
+        height: element.height,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        visible: true,
+        locked: false,
+        animation: 'none',
+        animationDuration: 500,
+        zIndex: index + 1,
+        properties: {
+          label: element.properties.content ?? 'Button',
+          fontSize: element.properties.fontSize ?? 26,
+          fontWeight: 'bold',
+          textColor: '#FFFFFF',
+          backgroundColor: element.properties.color ?? '#2563EB',
+          borderRadius: 12,
+          borderWidth: 0,
+          borderColor: '#000000',
+          paddingX: 24,
+          paddingY: 12,
+        },
+      };
+    }
+
+    return {
+      id: element.id,
+      type: 'text',
+      name: `Text ${index + 1}`,
+      x: element.x,
+      y: element.y,
+      width: element.width,
+      height: element.height,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      opacity: 1,
+      visible: true,
+      locked: false,
+      animation: 'none',
+      animationDuration: 500,
+      zIndex: index + 1,
+      properties: {
+        content: element.properties.content ?? 'Untitled',
+        fontSize: element.properties.fontSize ?? 36,
+        fontFamily: 'Arial',
+        fontWeight: 'bold',
+        color: element.properties.color ?? '#111827',
+        align: 'left',
+        lineHeight: 1.2,
+      },
+    };
+  });
+
+  return {
+    name: `${design.template} Poster`,
+    elements,
+    canvasWidth: 1200,
+    canvasHeight: 1600,
+    backgroundColor: design.colors.length > 0 ? design.colors[design.colors.length - 1] : '#FFFFFF',
+    gridSize: 10,
+  };
+};
+
+const fromHeroLayout = (layout: HeroLayoutState, fallbackTemplate: string, fallbackStyle: string): PosterDesignJson => {
+  const elements = layout.elements
+    .sort((a, b) => a.zIndex - b.zIndex)
+    .map((element) => {
+      const properties = element.properties as unknown as Record<string, unknown>;
+      const isButton = element.type === 'button';
+      const isImage = element.type === 'image';
+
+      return {
+        id: element.id,
+        type: (isButton ? 'shape' : element.type) as 'text' | 'image' | 'shape',
+        x: Math.round(element.x),
+        y: Math.round(element.y),
+        width: Math.round(element.width),
+        height: Math.round(element.height),
+        properties: {
+          content: isButton
+            ? String(properties.label ?? '')
+            : String(properties.content ?? ''),
+          fontSize: Number(properties.fontSize ?? 30),
+          color: isButton
+            ? String(properties.backgroundColor ?? '#2563EB')
+            : String(properties.color ?? '#111827'),
+          imageUrl: isImage ? String(properties.src ?? '') : undefined,
+          shape: isButton ? 'rounded-rectangle' : undefined,
+        },
+      };
+    });
+
+  return {
+    template: fallbackTemplate,
+    style: fallbackStyle,
+    colors: [layout.backgroundColor, '#111827', '#2563EB'],
+    elements,
+  };
+};
 
 const AIPosterGenerator: React.FC = () => {
   const [prompt, setPrompt] = useState('');
   const [style, setStyle] = useState<PosterStyle>('modern');
   const [templateId, setTemplateId] = useState<number | undefined>();
+  const [mode, setMode] = useState<'preview' | 'edit'>('preview');
+  const { toast } = useToast();
   const { generate, generatedPoster, generating, history, savePoster } = useAIPoster();
 
-  const handleGenerate = () => {
+  const {
+    editorState,
+    layoutState,
+    selectedElement,
+    sortedElements,
+    updateElement,
+    deleteElement,
+    duplicateElement,
+    selectElement,
+    moveLayerUp,
+    moveLayerDown,
+    moveLayerToTop,
+    moveLayerToBottom,
+    setCanvasBackground,
+    setCanvasBackgroundImage,
+    setGridSize,
+    setPreviewMode,
+    setZoom,
+    toggleGrid,
+    toggleSnapToGrid,
+    importLayout,
+  } = useCanvasState();
+
+  const handleGenerate = async () => {
     if (!prompt.trim()) return;
-    generate({ prompt, style, templateId });
+
+    try {
+      await generate({ prompt, style, templateId });
+    } catch {
+      toast({
+        title: 'Generation failed',
+        description: 'Unable to generate poster. Please try again.',
+        variant: 'destructive',
+      });
+    }
   };
+
+  const selectedTemplateName = useMemo(() => {
+    return TEMPLATES.find((t) => t.id === templateId)?.name ?? 'Custom';
+  }, [templateId]);
+
+  useEffect(() => {
+    if (!generatedPoster?.design) {
+      return;
+    }
+
+    importLayout(toHeroLayout(generatedPoster.design));
+    setMode('edit');
+    setPreviewMode('desktop');
+    setZoom(0.38);
+  }, [generatedPoster, importLayout, setPreviewMode, setZoom]);
+
+  const handleSave = useCallback(async () => {
+    if (!generatedPoster) {
+      return;
+    }
+
+    const posterWithCurrentDesign = {
+      ...generatedPoster,
+      design: fromHeroLayout(
+        layoutState,
+        generatedPoster.template ?? selectedTemplateName,
+        generatedPoster.style,
+      ),
+    };
+
+    const saved = await savePoster(generatedPoster.id, posterWithCurrentDesign);
+    if (saved) {
+      toast({
+        title: 'Saved',
+        description: 'Poster design saved to history.',
+      });
+    }
+  }, [generatedPoster, layoutState, savePoster, selectedTemplateName, toast]);
+
+  const handleUpdateElementProperties = useCallback(
+    (updates: Partial<ElementProperties>) => {
+      if (!selectedElement) return;
+      updateElement(selectedElement.id, {
+        properties: { ...selectedElement.properties, ...updates },
+      });
+    },
+    [selectedElement, updateElement]
+  );
 
   const activeStyleGradient = STYLES.find((s) => s.value === style)?.gradient || 'from-blue-500 to-purple-600';
 
@@ -170,18 +426,106 @@ const AIPosterGenerator: React.FC = () => {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
                   >
-                    <div className={`aspect-[3/4] rounded-lg bg-gradient-to-br ${activeStyleGradient} flex flex-col items-center justify-center p-8 text-center`}>
-                      <Sparkles className="w-12 h-12 text-white/60 mb-4" />
-                      <h3 className="text-lg font-bold text-white">{generatedPoster.prompt.slice(0, 40)}...</h3>
-                      <p className="text-sm text-white/70 mt-2">Style: {generatedPoster.style}</p>
-                      <span className="mt-4 px-3 py-1 rounded-full text-xs bg-white/20 text-white">AI Generated</span>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="text-xs text-gray-600">
+                        Template: <span className="font-medium text-gray-800">{generatedPoster.template ?? selectedTemplateName}</span>
+                      </div>
+                      <div className="inline-flex rounded-lg border border-gray-200 overflow-hidden">
+                        <button
+                          onClick={() => setMode('preview')}
+                          className={`px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 ${mode === 'preview' ? 'bg-gray-100 text-gray-900' : 'bg-white text-gray-500'}`}
+                        >
+                          <Eye className="w-3.5 h-3.5" /> Preview
+                        </button>
+                        <button
+                          onClick={() => setMode('edit')}
+                          className={`px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 ${mode === 'edit' ? 'bg-blue-50 text-blue-700' : 'bg-white text-gray-500'}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </button>
+                      </div>
                     </div>
+
+                    {mode === 'preview' ? (
+                      <div className="h-[620px] rounded-lg border border-gray-200 bg-gray-50 overflow-hidden">
+                        <EditorCanvas
+                          width={layoutState.canvasWidth}
+                          height={layoutState.canvasHeight}
+                          backgroundColor={layoutState.backgroundColor}
+                          backgroundImage={layoutState.backgroundImage}
+                          elements={sortedElements}
+                          selectedElementId={null}
+                          previewMode="desktop"
+                          isPreviewActive={true}
+                          zoom={0.33}
+                          showGrid={false}
+                          snapToGrid={false}
+                          gridSize={layoutState.gridSize}
+                          onSelectElement={() => {}}
+                          onUpdateElement={() => {}}
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-[620px] rounded-lg border border-gray-200 overflow-hidden grid grid-cols-12">
+                        <div className="col-span-3 border-r">
+                          <LayerPanel
+                            elements={sortedElements}
+                            selectedElementId={editorState.selectedElementId}
+                            onSelectElement={selectElement}
+                            onUpdateElement={updateElement}
+                            onDeleteElement={deleteElement}
+                            onDuplicateElement={(id) => {
+                              duplicateElement(id);
+                            }}
+                            onMoveLayerUp={moveLayerUp}
+                            onMoveLayerDown={moveLayerDown}
+                            onMoveLayerToTop={moveLayerToTop}
+                            onMoveLayerToBottom={moveLayerToBottom}
+                          />
+                        </div>
+
+                        <div className="col-span-6 bg-gray-100">
+                          <EditorCanvas
+                            width={layoutState.canvasWidth}
+                            height={layoutState.canvasHeight}
+                            backgroundColor={layoutState.backgroundColor}
+                            backgroundImage={layoutState.backgroundImage}
+                            elements={sortedElements}
+                            selectedElementId={editorState.selectedElementId}
+                            previewMode={editorState.previewMode}
+                            isPreviewActive={false}
+                            zoom={editorState.zoom}
+                            showGrid={editorState.showGrid}
+                            snapToGrid={editorState.snapToGrid}
+                            gridSize={layoutState.gridSize}
+                            onSelectElement={selectElement}
+                            onUpdateElement={updateElement}
+                          />
+                        </div>
+
+                        <div className="col-span-3">
+                          <PropertiesPanel
+                            selectedElement={selectedElement}
+                            canvasBackgroundColor={layoutState.backgroundColor}
+                            canvasBackgroundImage={layoutState.backgroundImage}
+                            gridSize={layoutState.gridSize}
+                            onUpdateElement={(updates) => {
+                              if (selectedElement) {
+                                updateElement(selectedElement.id, updates);
+                              }
+                            }}
+                            onUpdateElementProperties={handleUpdateElementProperties}
+                            onSetCanvasBackground={setCanvasBackground}
+                            onSetCanvasBackgroundImage={setCanvasBackgroundImage}
+                            onSetGridSize={setGridSize}
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex gap-2 mt-4">
-                      <button className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors flex items-center justify-center gap-1.5">
-                        <Download className="w-4 h-4" /> Download
-                      </button>
                       <button
-                        onClick={() => savePoster(generatedPoster.id)}
+                        onClick={handleSave}
                         className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all flex items-center justify-center gap-1.5"
                       >
                         <Save className="w-4 h-4" /> Save
@@ -230,7 +574,7 @@ const AIPosterGenerator: React.FC = () => {
                   <div
                     key={poster.id}
                     className={`aspect-[3/4] rounded-lg bg-gradient-to-br ${g} flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity`}
-                    title={poster.prompt}
+                    title={`${poster.prompt} (${poster.template ?? 'Custom'})`}
                   >
                     <Sparkles className="w-5 h-5 text-white/50" />
                   </div>

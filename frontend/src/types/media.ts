@@ -16,6 +16,8 @@ export interface AIPoster {
   id: number;
   prompt: string;
   style: PosterStyle;
+  template?: string;
+  design?: PosterDesignJson;
   imageURL: string;
   thumbnailURL: string;
   createdBy: number;
@@ -80,6 +82,40 @@ export interface PosterGenerationPayload {
   prompt: string;
   style: PosterStyle;
   templateId?: number;
+}
+
+export interface PosterTemplate {
+  id: number;
+  name: string;
+  desc: string;
+  layoutType: string;
+  defaultTextFields: string[];
+  colorPalette: string[];
+}
+
+export interface PosterDesignJson {
+  template: string;
+  style: string;
+  colors: string[];
+  elements: PosterDesignElement[];
+}
+
+export interface PosterDesignElement {
+  id: string;
+  type: 'text' | 'image' | 'shape';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  properties: PosterElementProperties;
+}
+
+export interface PosterElementProperties {
+  content?: string;
+  fontSize?: number;
+  color?: string;
+  imageUrl?: string;
+  shape?: string;
 }
 
 export interface ActivityItem {

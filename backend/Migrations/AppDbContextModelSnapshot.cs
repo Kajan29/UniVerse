@@ -94,6 +94,58 @@ namespace UniVerse.Api.Migrations
                     b.ToTable("activityparticipants", (string)null);
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.AiPosterDesign", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("CreatedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DesignJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Style")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Template")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("CreatedByAdminId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("AiPosterDesigns", (string)null);
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.Admin", b =>
                 {
                     b.Property<int>("Id")
@@ -1828,6 +1880,23 @@ namespace UniVerse.Api.Migrations
                     b.Navigation("EventActivity");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.AiPosterDesign", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "CreatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByAdmin");
+
+                    b.Navigation("CreatedByUser");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.ClubMembership", b =>

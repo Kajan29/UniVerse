@@ -32,6 +32,7 @@ public class AppDbContext : DbContext
     public DbSet<StudySeatBookingReport> StudySeatBookingReports { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<MediaGalleryImage> MediaGalleryImages { get; set; }
+    public DbSet<AiPosterDesign> AiPosterDesigns { get; set; }
     public DbSet<HeroLayout> HeroLayouts { get; set; }
 
     // System tables
@@ -465,6 +466,29 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.UpdatedByAdmin)
                 .WithMany()
                 .HasForeignKey(e => e.UpdatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // AI Poster Design configuration
+        modelBuilder.Entity<AiPosterDesign>(entity =>
+        {
+            entity.ToTable("AiPosterDesigns");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.CreatedAtUtc);
+            entity.Property(e => e.DesignJson).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.Prompt).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.Template).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Style).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.ImageUrl).HasMaxLength(1000);
+
+            entity.HasOne(e => e.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.CreatedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
