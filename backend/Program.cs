@@ -18,6 +18,7 @@ using UniVerse.Api.Services.Media;
 using UniVerse.Api.Services.Notifications;
 using UniVerse.Api.Services.SupportTickets;
 using UniVerse.Api.Services.SportsCity;
+using UniVerse.Api.Services.SportsCouncil;
 using UniVerse.Api.Services.TeamManagement;
 using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.Security;

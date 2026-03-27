@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.DTOs.Auth;
 using UniVerse.Api.Data;
 using UniVerse.Api.Helpers;
-using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Repositories.Auth;
@@ -269,11 +268,8 @@ public class AuthService : IAuthService
             token.IsRevoked = true;
             token.RevokedAt = now;
         }
-            ClubMemberships = clubMemberships,
-            TeamId = teamId,
-            TeamRole = teamRole,
-            TeamName = teamName
-        });
+
+        await _context.SaveChangesAsync();
     }
 
     public async Task<ServiceResult<AuthResponseDto>> RegisterAsync(RegisterDto dto)
