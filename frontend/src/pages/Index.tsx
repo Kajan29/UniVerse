@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowDown, Trophy, Camera, PartyPopper } from "lucide-react";
 import { motion } from "framer-motion";
@@ -10,8 +11,47 @@ import Footer from "@/components/landing/Footer";
 import StudyPlaceBooking from "@/components/landing/StudyPlaceBooking";
 import FeaturedEventCard from "@/components/landing/FeaturedEventCard";
 import UpcomingEventsSection from "@/components/landing/UpcomingEventsSection";
+import { mediaGalleryService } from "@/services/mediaGalleryService";
+import type { GalleryImage } from "@/types/media";
 
 const Index = () => {
+  const [galleryImages, setGalleryImages] = useState<GalleryImage[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState(true);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const loadGalleryPreview = async () => {
+      setGalleryLoading(true);
+      setGalleryError(null);
+
+      try {
+        const data = await mediaGalleryService.list(false);
+        if (!isActive) return;
+        setGalleryImages(data.slice(0, 6));
+      } catch (err: any) {
+        if (!isActive) return;
+        setGalleryError(err?.response?.data?.message || err?.message || "Unable to load gallery images.");
+      } finally {
+        if (isActive) {
+          setGalleryLoading(false);
+        }
+      }
+    };
+
+    loadGalleryPreview();
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  const previewImages = useMemo(
+    () => galleryImages.map((photo, index) => ({ ...photo, tall: index === 1 || index === 4 })),
+    [galleryImages]
+  );
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -213,37 +253,56 @@ const Index = () => {
             <SectionLabel label="Gallery" />
             <SectionHeading>Life at Universe</SectionHeading>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-5xl mx-auto">
-            {[
-              { img: "/images/gallery-1.jpg", title: "Campus Autumn", tall: false },
-              { img: "/images/gallery-2.jpg", title: "Graduation Day", tall: true },
-              { img: "/images/gallery-3.jpg", title: "Robotics Lab", tall: false },
-              { img: "/images/gallery-4.jpg", title: "Cultural Night", tall: false },
-              { img: "/images/gallery-5.jpg", title: "Tech Fest Poster", tall: true, ai: true },
-              { img: "/images/sports-basketball.jpg", title: "Basketball Action", tall: false },
-            ].map((photo, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, scale: 0.95 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.08 }}
-                className={`relative group rounded-xl overflow-hidden cursor-pointer ${photo.tall ? "row-span-2" : ""}`}
-              >
-                <img src={photo.img} alt={photo.title} className="w-full h-full object-cover min-h-[180px]" loading="lazy" />
-                <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/70 transition-all duration-300 flex items-center justify-center">
-                  <span className="text-primary-foreground font-semibold opacity-0 group-hover:opacity-100 transition-opacity text-sm">
-                    {photo.title}
-                  </span>
-                </div>
-                {photo.ai && (
-                  <span className="absolute top-2 right-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-1 rounded-full">
-                    🤖 AI Generated
-                  </span>
-                )}
-              </motion.div>
-            ))}
-          </div>
+          {galleryLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-5xl mx-auto">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div
+                  key={`gallery-skeleton-${index}`}
+                  className={`rounded-xl bg-surface animate-pulse min-h-[180px] ${index === 1 || index === 4 ? "row-span-2" : ""}`}
+                />
+              ))}
+            </div>
+          ) : galleryError ? (
+            <div className="max-w-3xl mx-auto rounded-xl border border-border bg-surface p-5 text-center">
+              <p className="text-sm text-muted-foreground">{galleryError}</p>
+            </div>
+          ) : previewImages.length === 0 ? (
+            <div className="max-w-3xl mx-auto rounded-xl border border-border bg-surface p-5 text-center">
+              <p className="text-sm text-muted-foreground">No gallery images are available yet.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-5xl mx-auto">
+              {previewImages.map((photo, i) => {
+                const isAiImage = photo.tags?.some((tag) => tag.toLowerCase().includes("ai")) || photo.category.toLowerCase().includes("ai");
+
+                return (
+                  <motion.div
+                    key={photo.id}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    whileInView={{ opacity: 1, scale: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: i * 0.08 }}
+                    className={`relative group rounded-xl overflow-hidden cursor-pointer ${photo.tall ? "row-span-2" : ""}`}
+                  >
+                    <img src={photo.imageURL} alt={photo.title} className="w-full h-full object-cover min-h-[180px]" loading="lazy" />
+                    <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/70 transition-all duration-300 flex items-center justify-center px-3 text-center">
+                      <span className="text-primary-foreground font-semibold opacity-0 group-hover:opacity-100 transition-opacity text-sm">
+                        {photo.title}
+                      </span>
+                    </div>
+                    <span className="absolute bottom-2 left-2 bg-navy/80 text-navy-foreground text-xs px-2 py-1 rounded-full">
+                      {photo.category}
+                    </span>
+                    {isAiImage && (
+                      <span className="absolute top-2 right-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-1 rounded-full">
+                        AI
+                      </span>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
           <div className="mt-10 text-center">
             <ViewAllButton to="/gallery" label="View Full Gallery" />
           </div>

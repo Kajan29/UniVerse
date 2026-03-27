@@ -193,15 +193,15 @@ public class StudyAreaController : ControllerBase
             });
         }
 
-        var nowUtc = DateTime.UtcNow;
         var userAlreadyHasBooking = await _context.StudySeatBookings
             .AnyAsync(item => item.BookedByUserId == currentUserId
                 && item.Status == StudySeatBookingStatus.Confirmed
-                && item.EndTimeUtc > nowUtc);
+                && item.StartTimeUtc < dto.EndTimeUtc
+                && dto.StartTimeUtc < item.EndTimeUtc);
 
         if (userAlreadyHasBooking)
         {
-            return Conflict(new { message = "You already have an active or upcoming booking. Cancel it before creating a new booking." });
+            return Conflict(new { message = "You already have a booking that overlaps this time slot. Choose a different time or cancel the overlapping booking." });
         }
 
         var booking = new StudySeatBooking

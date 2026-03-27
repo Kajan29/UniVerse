@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -27,12 +28,39 @@ const getTodayString = (): string => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
 
-const toDateInputValue = (date: Date): string => {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const toUtcDateInputValue = (date: Date): string => {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
 };
 
-const toTimeInputValue = (date: Date): string => {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+const toUtcTimeInputValue = (date: Date): string => {
+  return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+};
+
+const formatUtcDateTime = (value: string): string => {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "-";
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(parsed);
+};
+
+const formatUtcTimeOnly = (value: string): string => {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "-";
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  }).format(parsed);
 };
 
 const toUtcIsoString = (value: string): string => {
@@ -51,8 +79,8 @@ const buildSlotUtc = (date: string, slot: string): { startUtc: string; endUtc: s
     return null;
   }
 
-  const start = new Date(`${date}T${startTime}:00`);
-  const end = new Date(`${date}T${endTime}:00`);
+  const start = new Date(`${date}T${startTime}:00.000Z`);
+  const end = new Date(`${date}T${endTime}:00.000Z`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return null;
   }
@@ -289,13 +317,42 @@ const StudyPlaceBooking = () => {
   }, [isBookingDialogOpen, isStudentUser]);
 
   const existingMyBooking = useMemo(() => {
-    const now = Date.now();
+    if (!selectedSlotUtc) {
+      return null;
+    }
+
+    const selectedStart = Date.parse(selectedSlotUtc.startUtc);
+    const selectedEnd = Date.parse(selectedSlotUtc.endUtc);
+    if (Number.isNaN(selectedStart) || Number.isNaN(selectedEnd)) {
+      return null;
+    }
+
     const confirmed = myBookings
-      .filter((booking) => booking.status === "confirmed" && Date.parse(booking.endTimeUtc) > now)
+      .filter((booking) => {
+        if (booking.status !== "confirmed") {
+          return false;
+        }
+
+        const bookingStart = Date.parse(booking.startTimeUtc);
+        const bookingEnd = Date.parse(booking.endTimeUtc);
+        if (Number.isNaN(bookingStart) || Number.isNaN(bookingEnd)) {
+          return false;
+        }
+
+        return bookingStart < selectedEnd && selectedStart < bookingEnd;
+      })
       .sort((a, b) => Date.parse(a.startTimeUtc) - Date.parse(b.startTimeUtc));
 
     return confirmed[0] ?? null;
-  }, [myBookings]);
+  }, [myBookings, selectedSlotUtc]);
+
+  const overlapBookingMessage = useMemo(() => {
+    if (!existingMyBooking) {
+      return "";
+    }
+
+    return `You already booked ${existingMyBooking.chairLabel} (${existingMyBooking.roomName}) for this time slot: ${formatUtcDateTime(existingMyBooking.startTimeUtc)} - ${formatUtcTimeOnly(existingMyBooking.endTimeUtc)}. Please choose another slot or cancel this booking first.`;
+  }, [existingMyBooking]);
 
   const myBookingIds = useMemo(() => {
     return new Set(
@@ -369,7 +426,7 @@ const StudyPlaceBooking = () => {
     if (existingMyBooking) {
       setBanner({
         type: "error",
-        message: "You already have an active or upcoming booking. Cancel it first to book another chair.",
+        message: overlapBookingMessage,
       });
       return;
     }
@@ -425,8 +482,8 @@ const StudyPlaceBooking = () => {
 
       const cancelledStart = new Date(cancelledBooking.startTimeUtc);
       const cancelledEnd = new Date(cancelledBooking.endTimeUtc);
-      const cancelledDate = toDateInputValue(cancelledStart);
-      const cancelledSlot = `${toTimeInputValue(cancelledStart)}-${toTimeInputValue(cancelledEnd)}`;
+      const cancelledDate = toUtcDateInputValue(cancelledStart);
+      const cancelledSlot = `${toUtcTimeInputValue(cancelledStart)}-${toUtcTimeInputValue(cancelledEnd)}`;
 
       setSelectedRoomId(cancelledBooking.roomId);
       setSelectedDate(cancelledDate);
@@ -554,7 +611,7 @@ const StudyPlaceBooking = () => {
           </p>
         </div>
 
-        {banner && (
+        {banner && (!isBookingDialogOpen || banner.type === "success") && (
           <div
             className={cn(
               "mb-6 rounded-xl border px-4 py-3 text-sm",
@@ -568,9 +625,34 @@ const StudyPlaceBooking = () => {
         )}
 
         {loadingRooms ? (
-          <div className="rounded-2xl p-8 bg-card border border-border shadow-card flex items-center justify-center gap-2 text-muted-foreground">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Loading study rooms...
+          <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6" aria-label="Loading study rooms">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div key={`study-room-skeleton-${index}`} className="rounded-2xl border border-border bg-card p-5 shadow-card">
+                <div className="space-y-2">
+                  <Skeleton className="h-6 w-1/2" />
+                  <Skeleton className="h-4 w-4/5" />
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-surface px-3 py-3 space-y-2">
+                    <Skeleton className="h-3 w-14" />
+                    <Skeleton className="h-6 w-10" />
+                  </div>
+                  <div className="rounded-xl bg-surface px-3 py-3 space-y-2">
+                    <Skeleton className="h-3 w-14" />
+                    <Skeleton className="h-6 w-10" />
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-xl border border-border bg-background p-4 space-y-2">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-4/5" />
+                </div>
+
+                <Skeleton className="mt-5 h-11 w-full rounded-lg" />
+              </div>
+            ))}
           </div>
         ) : rooms.length === 0 ? (
           <div className="rounded-2xl p-8 bg-card border border-border shadow-card text-center">
@@ -631,6 +713,17 @@ const StudyPlaceBooking = () => {
               <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto p-0">
                 <div className="grid lg:grid-cols-[320px_minmax(0,1fr)]">
                   <div className="border-b lg:border-b-0 lg:border-r border-border bg-surface/70 p-6 space-y-5">
+                    {banner && isBookingDialogOpen && banner.type === "error" && (
+                      <div
+                        className={cn(
+                          "rounded-xl border px-4 py-3 text-sm",
+                          "border-red-500/30 bg-red-500/10 text-red-700"
+                        )}
+                      >
+                        {banner.message}
+                      </div>
+                    )}
+
                     <DialogHeader className="text-left">
                       <DialogTitle className="flex items-center gap-2 text-xl">
                         <MapPin className="h-5 w-5 text-primary" />
@@ -697,7 +790,7 @@ const StudyPlaceBooking = () => {
                         Selected Slot
                       </div>
                       {selectedSlotUtc ? (
-                        <p>{format(new Date(selectedSlotUtc.startUtc), "PPP p")} - {format(new Date(selectedSlotUtc.endUtc), "p")}</p>
+                        <p>{formatUtcDateTime(selectedSlotUtc.startUtc)} - {formatUtcTimeOnly(selectedSlotUtc.endUtc)}</p>
                       ) : (
                         <p>Please choose a valid future date and time.</p>
                       )}
@@ -707,7 +800,7 @@ const StudyPlaceBooking = () => {
                       <div className="rounded-xl border border-border bg-background p-4 text-sm">
                         <div className="flex items-center justify-between gap-3">
                           <h4 className="font-semibold text-foreground">Your Booking In This Slot</h4>
-                          {loadingMyBookings && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                          {loadingMyBookings && <Skeleton className="h-4 w-20 rounded-full" />}
                         </div>
 
                         {existingMyBooking ? (
@@ -716,14 +809,12 @@ const StudyPlaceBooking = () => {
                               {existingMyBooking.roomName} - {existingMyBooking.chairLabel}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {format(new Date(existingMyBooking.startTimeUtc), "PPP p")} - {format(new Date(existingMyBooking.endTimeUtc), "p")}
+                              {formatUtcDateTime(existingMyBooking.startTimeUtc)} - {formatUtcTimeOnly(existingMyBooking.endTimeUtc)}
                             </p>
-                            <p className="text-xs text-amber-700">
-                              You already have a confirmed booking. Cancel it first, then you can book a new chair.
-                            </p>
+                            <p className="text-xs text-amber-700">{overlapBookingMessage}</p>
                           </div>
                         ) : (
-                          <p className="mt-2 text-muted-foreground">No active booking found for your account.</p>
+                          <p className="mt-2 text-muted-foreground">No overlapping booking found for this selected slot.</p>
                         )}
                       </div>
                     )}
@@ -732,7 +823,7 @@ const StudyPlaceBooking = () => {
                       <div className="rounded-xl border border-border bg-background p-4 text-sm">
                         <div className="flex items-center justify-between gap-3">
                           <h4 className="font-semibold text-foreground">Cancel My Booking</h4>
-                          {loadingMyBookings && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                          {loadingMyBookings && <Skeleton className="h-4 w-20 rounded-full" />}
                         </div>
 
                         <div className="mt-2 space-y-2">
@@ -740,7 +831,7 @@ const StudyPlaceBooking = () => {
                             <div key={booking.id} className="rounded-lg border border-border p-2">
                               <p className="text-xs text-foreground font-semibold">{booking.roomName} - {booking.chairLabel}</p>
                               <p className="text-[11px] text-muted-foreground mt-0.5">
-                                {format(new Date(booking.startTimeUtc), "PPP p")} - {format(new Date(booking.endTimeUtc), "p")}
+                                {formatUtcDateTime(booking.startTimeUtc)} - {formatUtcTimeOnly(booking.endTimeUtc)}
                               </p>
                               <Button
                                 onClick={() => {
@@ -754,8 +845,8 @@ const StudyPlaceBooking = () => {
 
                                       const cancelledStart = new Date(cancelled.startTimeUtc);
                                       const cancelledEnd = new Date(cancelled.endTimeUtc);
-                                      const cancelledDate = toDateInputValue(cancelledStart);
-                                      const cancelledSlot = `${toTimeInputValue(cancelledStart)}-${toTimeInputValue(cancelledEnd)}`;
+                                      const cancelledDate = toUtcDateInputValue(cancelledStart);
+                                      const cancelledSlot = `${toUtcTimeInputValue(cancelledStart)}-${toUtcTimeInputValue(cancelledEnd)}`;
 
                                       setSelectedRoomId(cancelled.roomId);
                                       setSelectedDate(cancelledDate);
@@ -872,9 +963,17 @@ const StudyPlaceBooking = () => {
                     </div>
 
                     {loadingAvailability ? (
-                      <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground py-20">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Loading chair availability…
+                      <div className="space-y-3 py-2" aria-label="Loading chair availability">
+                        <div className="rounded-2xl border border-border bg-background p-4">
+                          <Skeleton className="h-[420px] w-full rounded-xl" />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Skeleton className="h-5 w-28 rounded-full" />
+                          <Skeleton className="h-5 w-24 rounded-full" />
+                          <Skeleton className="h-5 w-24 rounded-full" />
+                          <Skeleton className="h-5 w-28 rounded-full" />
+                        </div>
+                        <Skeleton className="h-12 w-full rounded-xl" />
                       </div>
                     ) : displayChairs.length === 0 ? (
                       <div className="flex items-center justify-center text-sm text-muted-foreground py-20">
@@ -894,7 +993,7 @@ const StudyPlaceBooking = () => {
                         <div className="text-sm text-muted-foreground">
                           {existingMyBooking ? (
                             <span>
-                              You already booked <span className="font-semibold text-foreground">{existingMyBooking.chairLabel}</span>. Cancel it to create a new booking.
+                              This slot is already booked by you.
                             </span>
                           ) : selectedChair ? (
                             <span>

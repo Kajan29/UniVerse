@@ -1,0 +1,12 @@
+{
+  "name": "universe-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c cyan,green \"dotnet run --project backend/UniVerse.Api.csproj\" \"npm --prefix frontend run dev\"",
+    "dev:backend": "dotnet run --project backend/UniVerse.Api.csproj",
+    "dev:frontend": "npm --prefix frontend run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

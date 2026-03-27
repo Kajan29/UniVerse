@@ -198,49 +198,107 @@ public class ProfileService : IProfileService
         // Get study area bookings
         if (string.IsNullOrEmpty(bookingType) || bookingType == "study")
         {
-            var studyBookings = await _context.Set<StudySeatBooking>()
-                .Include(b => b.StudyRoomLayout)
-                .Where(b => b.BookedByUserId == userId)
-                .OrderByDescending(b => b.StartTimeUtc)
-                .Select(b => new BookingHistoryDto
-                {
-                    Id = b.Id,
-                    BookingType = "Study Area",
-                    FacilityName = b.StudyRoomLayout != null ? b.StudyRoomLayout.Name : "Study Room",
-                    BookingDate = b.StartTimeUtc.Date,
-                    StartTime = b.StartTimeUtc.TimeOfDay,
-                    EndTime = b.EndTimeUtc.TimeOfDay,
-                    Status = b.Status,
-                    SeatNumber = b.ChairLabel,
-                    Notes = null
-                })
-                .ToListAsync();
+            try
+            {
+                var studyBookings = await _context.Set<StudySeatBooking>()
+                    .Include(b => b.StudyRoomLayout)
+                    .Where(b => b.BookedByUserId == userId)
+                    .OrderByDescending(b => b.StartTimeUtc)
+                    .Select(b => new BookingHistoryDto
+                    {
+                        Id = b.Id,
+                        BookingType = "Study Area",
+                        FacilityName = b.StudyRoomLayout != null ? b.StudyRoomLayout.Name : "Study Room",
+                        BookingDate = b.StartTimeUtc.Date,
+                        StartTime = b.StartTimeUtc.TimeOfDay,
+                        EndTime = b.EndTimeUtc.TimeOfDay,
+                        Status = b.Status,
+                        SeatNumber = b.ChairLabel,
+                        Notes = null
+                    })
+                    .ToListAsync();
 
-            bookings.AddRange(studyBookings);
+                bookings.AddRange(studyBookings);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to load study bookings for user {UserId}", userId);
+            }
         }
 
         // Get sports bookings from SportsBooking table
         if (string.IsNullOrEmpty(bookingType) || bookingType == "sports")
         {
-            var sportsBookings = await _context.Set<Models.SportsBooking.Booking>()
-                .Include(b => b.Facility)
-                .Where(b => b.StudentId == userId)
-                .OrderByDescending(b => b.BookingDate)
-                .Select(b => new BookingHistoryDto
-                {
-                    Id = b.Id,
-                    BookingType = "Sports Facility",
-                    FacilityName = b.Facility.Name,
-                    BookingDate = b.BookingDate,
-                    StartTime = b.StartTime,
-                    EndTime = b.EndTime,
-                    Status = b.Status,
-                    SeatNumber = null,
-                    Notes = b.Purpose
-                })
-                .ToListAsync();
+            try
+            {
+                var sportsBookings = await _context.Set<Models.SportsBooking.Booking>()
+                    .Include(b => b.Facility)
+                    .Where(b => b.StudentId == userId)
+                    .OrderByDescending(b => b.BookingDate)
+                    .Select(b => new BookingHistoryDto
+                    {
+                        Id = b.Id,
+                        BookingType = "Sports Facility",
+                        FacilityName = b.Facility != null ? b.Facility.Name : "Sports Facility",
+                        BookingDate = b.BookingDate,
+                        StartTime = b.StartTime,
+                        EndTime = b.EndTime,
+                        Status = string.IsNullOrWhiteSpace(b.Status) ? "Pending" : b.Status,
+                        SeatNumber = null,
+                        Notes = b.Purpose
+                    })
+                    .ToListAsync();
 
-            bookings.AddRange(sportsBookings);
+                bookings.AddRange(sportsBookings);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to load legacy sports bookings for user {UserId}", userId);
+            }
+
+            try
+            {
+                // Also include Sports City bookings because they are stored in a separate table.
+                var sportsCityBookings = await _context.Set<UniVerse.Api.Models.SportsCity.SportsBooking>()
+                    .Include(b => b.Facility)
+                    .Where(b => b.StudentId == userId)
+                    .OrderByDescending(b => b.BookingDate)
+                    .Select(b => new
+                    {
+                        b.Id,
+                        b.BookingDate,
+                        b.StartTime,
+                        b.EndTime,
+                        b.Status,
+                        FacilityName = b.Facility != null ? b.Facility.Name : "Sports Facility",
+                        SportType = b.Facility != null ? b.Facility.SportType : null,
+                        b.RejectionReason
+                    })
+                    .ToListAsync();
+
+                foreach (var b in sportsCityBookings)
+                {
+                    TimeSpan.TryParse(b.StartTime, out var parsedStartTime);
+                    TimeSpan.TryParse(b.EndTime, out var parsedEndTime);
+
+                    bookings.Add(new BookingHistoryDto
+                    {
+                        Id = b.Id,
+                        BookingType = string.IsNullOrWhiteSpace(b.SportType) ? "Sports Facility" : $"Sports Facility ({b.SportType})",
+                        FacilityName = b.FacilityName,
+                        BookingDate = b.BookingDate,
+                        StartTime = parsedStartTime,
+                        EndTime = parsedEndTime,
+                        Status = string.IsNullOrWhiteSpace(b.Status) ? "Pending" : b.Status,
+                        SeatNumber = null,
+                        Notes = b.RejectionReason
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to load Sports City bookings for user {UserId}", userId);
+            }
         }
 
         return bookings.OrderByDescending(b => b.BookingDate).ToList();

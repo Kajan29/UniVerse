@@ -71,6 +71,18 @@ export interface BookingHistory {
   notes?: string;
 }
 
+const normalizeBookingHistory = (item: any): BookingHistory => ({
+  id: Number(item?.id ?? item?.Id ?? 0),
+  bookingType: String(item?.bookingType ?? item?.BookingType ?? ''),
+  facilityName: String(item?.facilityName ?? item?.FacilityName ?? ''),
+  bookingDate: String(item?.bookingDate ?? item?.BookingDate ?? ''),
+  startTime: String(item?.startTime ?? item?.StartTime ?? ''),
+  endTime: String(item?.endTime ?? item?.EndTime ?? ''),
+  status: String(item?.status ?? item?.Status ?? 'Pending'),
+  seatNumber: item?.seatNumber ?? item?.SeatNumber ?? undefined,
+  notes: item?.notes ?? item?.Notes ?? undefined,
+});
+
 export interface UserAchievement {
   id: number;
   title: string;
@@ -134,7 +146,14 @@ export const profileService = {
   getBookingHistory: async (type?: string): Promise<BookingHistory[]> => {
     const params = type ? { type } : {};
     const response = await api.get('/profile/bookings', { params });
-    return response.data;
+    const payload = response.data;
+    const rows = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+      ? payload.data
+      : [];
+
+    return rows.map(normalizeBookingHistory);
   },
 
   getAchievements: async (): Promise<UserAchievement[]> => {

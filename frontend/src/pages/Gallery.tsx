@@ -3,6 +3,7 @@ import Navbar from '@/components/landing/Navbar';
 import Footer from '@/components/landing/Footer';
 import HeroSection from '@/components/landing/HeroSection';
 import { SectionLabel, SectionHeading } from '@/components/landing/SectionComponents';
+import { Skeleton } from '@/components/ui/skeleton';
 import { mediaGalleryService } from '@/services/mediaGalleryService';
 import type { GalleryImage } from '@/types/media';
 
@@ -69,7 +70,17 @@ const Gallery = () => {
           </div>
 
           {loading ? (
-            <div className="text-center py-14 text-muted-foreground">Loading gallery...</div>
+            <div className="columns-1 sm:columns-2 lg:columns-3 gap-4 space-y-4" aria-label="Loading gallery">
+              {Array.from({ length: 9 }).map((_, index) => (
+                <div key={`gallery-shimmer-${index}`} className="break-inside-avoid rounded-xl border border-border bg-card p-2">
+                  <Skeleton className={`w-full rounded-lg ${index % 3 === 0 ? 'h-44' : index % 3 === 1 ? 'h-64' : 'h-52'}`} />
+                  <div className="mt-2 space-y-2">
+                    <Skeleton className="h-3 w-3/4" />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : error ? (
             <div className="max-w-2xl mx-auto rounded-xl border border-red-200 bg-red-50 p-4 text-red-700 text-sm text-center">{error}</div>
           ) : filtered.length === 0 ? (

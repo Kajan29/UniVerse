@@ -93,6 +93,7 @@ const formatTime = (time: string | { hours: number; minutes: number; seconds: nu
 export default function ProfileBookings() {
   const [bookings, setBookings] = useState<BookingHistory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [activeTab, setActiveTab] = useState<string>('all');
@@ -102,8 +103,10 @@ export default function ProfileBookings() {
       try {
         const data = await profileService.getBookingHistory();
         setBookings(data);
+        setLoadError(null);
       } catch (error) {
         console.error('Failed to fetch bookings:', error);
+        setLoadError('Failed to load booking history. Please refresh and try again.');
       } finally {
         setLoading(false);
       }
@@ -289,7 +292,13 @@ export default function ProfileBookings() {
         </TabsList>
 
         <TabsContent value="all" className="mt-6">
-          {filterBookings().length > 0 ? (
+          {loadError ? (
+            <Card>
+              <CardContent className="py-10 text-center text-red-600">
+                <p className="font-medium">{loadError}</p>
+              </CardContent>
+            </Card>
+          ) : filterBookings().length > 0 ? (
             <div className="grid md:grid-cols-2 gap-4">
               {filterBookings().map((booking) => (
                 <BookingCard key={`${booking.bookingType}-${booking.id}`} booking={booking} />
