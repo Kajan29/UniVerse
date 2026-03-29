@@ -578,6 +578,22 @@ public class AdminController : ControllerBase
     [HttpPost("users")]
     public async Task<IActionResult> CreateUser([FromBody] AdminCreateUserDto dto)
     {
+        if (!ModelState.IsValid)
+        {
+            var errors = ModelState
+                .Where(x => x.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    x => x.Key,
+                    x => x.Value!.Errors.Select(e => e.ErrorMessage).ToArray()
+                );
+
+            return BadRequest(new
+            {
+                message = "Validation failed",
+                errors
+            });
+        }
+
         var adminId = GetAdminId();
         var result = await _userMgmt.CreateUserAsync(dto, adminId);
         if (!result.Success)
@@ -866,6 +882,9 @@ public class AdminController : ControllerBase
 
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
+
+        // Normalize email
+        dto.Email = dto.Email.Trim().ToLowerInvariant();
 
         var (isValidEmail, emailMessage) = await _emailValidationService.ValidateRealEmailAsync(dto.Email);
         if (!isValidEmail)

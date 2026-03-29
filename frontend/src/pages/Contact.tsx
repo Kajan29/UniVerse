@@ -319,27 +319,31 @@ const Contact = () => {
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Input
-                    value={form.name}
-                    onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-                    placeholder="Your Name"
-                    required
-                  />
-                  <Input
-                    type="email"
-                    value={form.email}
-                    onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
-                    placeholder="Your Email"
-                    required
-                  />
-                </div>
+                {!isAuthenticated && (
+                  <>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Input
+                        value={form.name}
+                        onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+                        placeholder="Your Name"
+                        required
+                      />
+                      <Input
+                        type="email"
+                        value={form.email}
+                        onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
+                        placeholder="Your Email"
+                        required
+                      />
+                    </div>
 
-                <Input
-                  value={form.phoneNumber}
-                  onChange={(event) => setForm((prev) => ({ ...prev, phoneNumber: event.target.value }))}
-                  placeholder="Phone Number (Optional)"
-                />
+                    <Input
+                      value={form.phoneNumber}
+                      onChange={(event) => setForm((prev) => ({ ...prev, phoneNumber: event.target.value }))}
+                      placeholder="Phone Number (Optional)"
+                    />
+                  </>
+                )}
 
                 <Input
                   value={form.subject}

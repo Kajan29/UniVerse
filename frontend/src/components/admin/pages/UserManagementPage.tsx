@@ -154,6 +154,62 @@ interface AddUserModalProps {
   onUserCreated?: () => void;
 }
 
+type ValidationErrorResponse = {
+  message?: string;
+  title?: string;
+  errors?: string[] | Record<string, string[]>;
+};
+
+const SRI_LANKA_PHONE_REGEX = /^(?:\+94|94|0)7\d{8}$/;
+
+const getFirstValidationMessage = (data: ValidationErrorResponse | undefined): string | null => {
+  if (!data?.errors) {
+    return null;
+  }
+
+  if (Array.isArray(data.errors)) {
+    return data.errors.find((item) => typeof item === "string" && item.trim().length > 0)?.trim() ?? null;
+  }
+
+  const values = Object.values(data.errors)
+    .flat()
+    .filter((item) => typeof item === "string" && item.trim().length > 0);
+
+  return values.length > 0 ? values[0].trim() : null;
+};
+
+const mapApiValidationErrorsToForm = (
+  data: ValidationErrorResponse | undefined
+): Partial<CreateUserForm> => {
+  if (!data?.errors || Array.isArray(data.errors)) {
+    return {};
+  }
+
+  const mappedErrors: Partial<CreateUserForm> = {};
+
+  const normalizedKeyMap: Record<string, keyof CreateUserForm> = {
+    email: "email",
+    username: "username",
+    firstname: "firstName",
+    lastname: "lastName",
+    department: "department",
+    phonenumber: "phoneNumber",
+    address: "address",
+  };
+
+  Object.entries(data.errors).forEach(([key, messages]) => {
+    const normalizedKey = key.split(".").pop()?.toLowerCase() ?? "";
+    const fieldName = normalizedKeyMap[normalizedKey];
+    const firstMessage = messages?.[0];
+
+    if (fieldName && typeof firstMessage === "string" && firstMessage.trim().length > 0) {
+      mappedErrors[fieldName] = firstMessage.trim();
+    }
+  });
+
+  return mappedErrors;
+};
+
 const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"manual" | "import">("manual");
@@ -176,9 +232,17 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
 
   const [errors, setErrors] = useState<Partial<CreateUserForm>>({});
 
+  const handleFieldChange = (field: keyof CreateUserForm, value: string) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+  };
+
   // Validate form
   const validateForm = (): boolean => {
     const newErrors: Partial<CreateUserForm> = {};
+    const normalizedPhone = form.phoneNumber.trim().replace(/[\s-]/g, "");
     
     if (!form.email) newErrors.email = "Email is required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) newErrors.email = "Invalid email format";
@@ -188,6 +252,9 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
     
     if (!form.firstName) newErrors.firstName = "First name is required";
     if (!form.lastName) newErrors.lastName = "Last name is required";
+    if (normalizedPhone && !SRI_LANKA_PHONE_REGEX.test(normalizedPhone)) {
+      newErrors.phoneNumber = "Enter a valid Sri Lankan mobile number (e.g., 0771234567 or +94771234567)";
+    }
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -208,7 +275,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
         lastName: form.lastName,
         role: "NormalStudent",
         department: form.department || undefined,
-        phoneNumber: form.phoneNumber || undefined,
+        phoneNumber: form.phoneNumber.trim().replace(/[\s-]/g, "") || undefined,
         address: form.address || undefined,
       };
 
@@ -221,7 +288,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
         body: JSON.stringify(requestBody),
       });
 
-      const data = await response.json();
+      const data: ValidationErrorResponse = await response.json();
 
       if (response.ok) {
         toast({
@@ -232,9 +299,14 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
         onUserCreated?.();
         handleClose();
       } else {
+        const fieldErrors = mapApiValidationErrorsToForm(data);
+        if (Object.keys(fieldErrors).length > 0) {
+          setErrors((prev) => ({ ...prev, ...fieldErrors }));
+        }
+
         toast({
           title: "Failed to Create User",
-          description: data.message || "An error occurred",
+          description: data.message || getFirstValidationMessage(data) || data.title || "An error occurred",
           type: "error"
         });
       }
@@ -461,7 +533,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                   type="text"
                   placeholder="John"
                   value={form.firstName}
-                  onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                  onChange={(e) => handleFieldChange("firstName", e.target.value)}
                   className={cn(
                     "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
                     errors.firstName ? "border-red-500" : "border-border"
@@ -475,7 +547,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                   type="text"
                   placeholder="Doe"
                   value={form.lastName}
-                  onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                  onChange={(e) => handleFieldChange("lastName", e.target.value)}
                   className={cn(
                     "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
                     errors.lastName ? "border-red-500" : "border-border"
@@ -492,7 +564,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                   type="email"
                   placeholder="john.doe@university.edu"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  onChange={(e) => handleFieldChange("email", e.target.value)}
                   className={cn(
                     "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
                     errors.email ? "border-red-500" : "border-border"
@@ -506,7 +578,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                   type="text"
                   placeholder="johndoe"
                   value={form.username}
-                  onChange={(e) => setForm({ ...form, username: e.target.value })}
+                  onChange={(e) => handleFieldChange("username", e.target.value)}
                   className={cn(
                     "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
                     errors.username ? "border-red-500" : "border-border"
@@ -522,7 +594,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                 type="text"
                 placeholder="Computer Science"
                 value={form.department}
-                onChange={(e) => setForm({ ...form, department: e.target.value })}
+                onChange={(e) => handleFieldChange("department", e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
               />
             </div>
@@ -532,11 +604,15 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                 <label className="text-sm font-medium text-foreground block mb-1.5">Phone Number</label>
                 <input
                   type="text"
-                  placeholder="+1234567890"
+                  placeholder="0771234567 or +94771234567"
                   value={form.phoneNumber}
-                  onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
-                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                  onChange={(e) => handleFieldChange("phoneNumber", e.target.value)}
+                  className={cn(
+                    "w-full px-3 py-2.5 rounded-xl border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all",
+                    errors.phoneNumber ? "border-red-500" : "border-border"
+                  )}
                 />
+                {errors.phoneNumber && <p className="text-xs text-red-500 mt-1">{errors.phoneNumber}</p>}
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground block mb-1.5">Address</label>
@@ -544,7 +620,7 @@ const AddUserModal = ({ onClose, onUserCreated }: AddUserModalProps) => {
                   type="text"
                   placeholder="123 University St"
                   value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  onChange={(e) => handleFieldChange("address", e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
                 />
               </div>

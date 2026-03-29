@@ -35,7 +35,7 @@ public class ClubMembershipDetailDto
     public DateTime JoinedAt { get; set; }
 }
 
-public class UpdateProfileDto
+public class UpdateProfileDto : IValidatableObject
 {
     [StringLength(50)]
     public string? FirstName { get; set; }
@@ -60,6 +60,32 @@ public class UpdateProfileDto
 
     [StringLength(500)]
     public string? Bio { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (DateOfBirth is null)
+        {
+            yield break;
+        }
+
+        var dateOnly = DateOfBirth.Value.Date;
+        var today = DateTime.UtcNow.Date;
+        var minDate = new DateTime(1900, 1, 1);
+
+        if (dateOnly > today)
+        {
+            yield return new ValidationResult(
+                "Date of birth cannot be in the future.",
+                new[] { nameof(DateOfBirth) });
+        }
+
+        if (dateOnly < minDate)
+        {
+            yield return new ValidationResult(
+                "Date of birth cannot be before 1900-01-01.",
+                new[] { nameof(DateOfBirth) });
+        }
+    }
 }
 
 public class ProfileImageUploadResponse

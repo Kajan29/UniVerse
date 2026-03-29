@@ -9,12 +9,15 @@ public class AdminCreateUserDto
     public string Email { get; set; } = string.Empty;
 
     [Required]
+    [MinLength(3)]
     public string Username { get; set; } = string.Empty;
 
     [Required]
+    [MinLength(2)]
     public string FirstName { get; set; } = string.Empty;
 
     [Required]
+    [MinLength(2)]
     public string LastName { get; set; } = string.Empty;
 
     /// <summary>
@@ -28,7 +31,10 @@ public class AdminCreateUserDto
     public List<ClubMembershipItemDto>? ClubMemberships { get; set; }
 
     public string? Department { get; set; }
+
+    [RegularExpression("^(?:\\+94|94|0)7[0-9]{8}$", ErrorMessage = "Phone number must be a valid Sri Lankan mobile number (e.g., 0771234567 or +94771234567)")]
     public string? PhoneNumber { get; set; }
+
     public string? Address { get; set; }
 }
 

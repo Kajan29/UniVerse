@@ -25,6 +25,9 @@ import {
 
 export default function ProfileEdit() {
   const allowedImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+  const minBirthDate = '1900-01-01';
+  const today = new Date();
+  const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
@@ -40,6 +43,7 @@ export default function ProfileEdit() {
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [imageVersion, setImageVersion] = useState<number>(Date.now());
+  const [dateOfBirthError, setDateOfBirthError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<UpdateProfileDto>({
     firstName: '',
@@ -88,6 +92,10 @@ export default function ProfileEdit() {
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+
+    if (name === 'dateOfBirth') {
+      setDateOfBirthError(getDateOfBirthValidationError(value));
+    }
   };
 
   const handleGenderChange = (value: string) => {
@@ -95,6 +103,43 @@ export default function ProfileEdit() {
   };
 
   const normalizeText = (value?: string) => (value ?? '').trim();
+
+  const getDateOfBirthValidationError = (value?: string): string | null => {
+    const normalized = normalizeText(value);
+    if (!normalized) {
+      return null;
+    }
+
+    // Accept only strict YYYY-MM-DD and validate actual calendar date.
+    const match = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) {
+      return 'Use a valid date format (YYYY-MM-DD).';
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+    const isSameDate =
+      parsedDate.getUTCFullYear() === year &&
+      parsedDate.getUTCMonth() + 1 === month &&
+      parsedDate.getUTCDate() === day;
+
+    if (!isSameDate) {
+      return 'Selected day does not exist for the chosen month/year.';
+    }
+
+    if (normalized > todayDate) {
+      return 'Date of birth cannot be in the future.';
+    }
+
+    if (normalized < minBirthDate) {
+      return `Date of birth cannot be before ${minBirthDate}.`;
+    }
+
+    return null;
+  };
 
   const buildUpdatePayload = (): UpdateProfileDto => {
     const dateOfBirthStr = normalizeText(formData.dateOfBirth);
@@ -207,6 +252,19 @@ export default function ProfileEdit() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const dobError = getDateOfBirthValidationError(formData.dateOfBirth);
+    if (dobError) {
+      setDateOfBirthError(dobError);
+      toast({
+        title: 'Invalid date of birth',
+        description: dobError,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setDateOfBirthError(null);
 
     const hasImageChange = Boolean(selectedImageFile);
     const hasProfileChanges = hasProfileFieldChanges();
@@ -520,7 +578,13 @@ export default function ProfileEdit() {
                   type="date"
                   value={formData.dateOfBirth}
                   onChange={handleInputChange}
+                  min={minBirthDate}
+                  max={todayDate}
+                  aria-invalid={Boolean(dateOfBirthError)}
                 />
+                {dateOfBirthError && (
+                  <p className="text-sm text-red-600">{dateOfBirthError}</p>
+                )}
               </div>
 
               <div className="space-y-2">

@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { GraduationCap, ArrowRight, ArrowLeft, Eye, EyeOff, Mail, Lock, AlertCircle, Loader2, Home } from 'lucide-react';
 import { isValidEmail } from '../utils/helpers';
+import { getTeamDashboardPath } from '../utils/teamDashboard';
 
 function Login() {
   const [step, setStep] = useState<1 | 2>(1);
@@ -75,13 +76,13 @@ function Login() {
       const user = await login(identifier.trim(), password);
       if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
         navigate('/admin/dashboard');
-      } else if (user.teamRole === 'President' || user.teamRole === 'Coach') {
-        navigate('/team-management/coach');
-      } else if (user.teamRole === 'Captain') {
-        navigate('/team-management/captain');
-      } else if (user.teamRole === 'Member' || user.teamRole === 'NormalStudent') {
-        navigate('/team-management/member');
       } else {
+        const teamDashboardPath = getTeamDashboardPath(user.teamRole);
+        if (teamDashboardPath) {
+          navigate(teamDashboardPath);
+          return;
+        }
+
         const memberships = user.clubMemberships || [];
         const hasMediaLeadership = memberships.some((m) => {
           const club = (m.clubType || '').replace(/[^a-z0-9]/gi, '').toLowerCase();

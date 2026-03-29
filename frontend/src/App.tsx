@@ -42,6 +42,7 @@ import JoinTeamPage from './pages/TeamManagement/JoinTeamPage';
 import MyRequestStatusPage from './pages/TeamManagement/MyRequestStatusPage';
 import FacilitiesPage from './pages/SportsCity/Booking/FacilitiesPage';
 import NewFacilityBookingPage from './pages/SportsCity/Booking/NewFacilityBookingPage';
+import { getTeamDashboardPath, normalizeTeamRole } from './utils/teamDashboard';
 
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -122,6 +123,33 @@ function ClubRoute({ children, clubType, leadershipOnly = false }: { children: R
   return <>{children}</>;
 }
 
+function TeamRoleRoute({ children, allowedRoles }: { children: React.ReactNode; allowedRoles: string[] }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="auth-page">
+        <div style={{ textAlign: 'center', color: '#fff' }}>
+          <span className="spinner" style={{ width: 32, height: 32 }} />
+          <p style={{ marginTop: 12, opacity: 0.6 }}>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  const normalizedRole = normalizeTeamRole(user?.teamRole);
+  const canAccess = normalizedRole !== null && allowedRoles.some((role) => role === normalizedRole);
+
+  if (!canAccess) {
+    const dashboardPath = getTeamDashboardPath(user?.teamRole);
+    return <Navigate to={dashboardPath ?? '/dashboard'} replace />;
+  }
+
+  return <>{children}</>;
+}
+
 // Public route wrapper (redirect to home if already logged in - they can still browse)
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -172,9 +200,18 @@ function App() {
           </Route>
 
           {/* Team management routes */}
-          <Route path="/team-management/coach" element={<ProtectedRoute><CoachDashboardPage /></ProtectedRoute>} />
-          <Route path="/team-management/captain" element={<ProtectedRoute><CaptainDashboardPage /></ProtectedRoute>} />
-          <Route path="/team-management/member" element={<ProtectedRoute><MemberDashboardPage /></ProtectedRoute>} />
+          <Route
+            path="/team-management/coach"
+            element={<TeamRoleRoute allowedRoles={['President', 'Coach']}><CoachDashboardPage /></TeamRoleRoute>}
+          />
+          <Route
+            path="/team-management/captain"
+            element={<TeamRoleRoute allowedRoles={['Captain']}><CaptainDashboardPage /></TeamRoleRoute>}
+          />
+          <Route
+            path="/team-management/member"
+            element={<TeamRoleRoute allowedRoles={['Member', 'NormalStudent']}><MemberDashboardPage /></TeamRoleRoute>}
+          />
           <Route path="/team-management/join" element={<ProtectedRoute><JoinTeamPage /></ProtectedRoute>} />
           <Route path="/team-management/request-status" element={<ProtectedRoute><MyRequestStatusPage /></ProtectedRoute>} />
 

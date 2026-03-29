@@ -59,6 +59,14 @@ interface TemplateResponseApiModel {
   templates: TemplateApiModel[];
 }
 
+export type GenerateTemplateRequest = {
+  templateCount?: number;
+  oneSide2ChairCount?: number;
+  doubleSide2ChairCount?: number;
+  doubleSide3ChairCount?: number;
+  useSelectedInventory?: boolean;
+};
+
 type SaveRoomPayload = {
   name: string;
   width: number;
@@ -156,11 +164,17 @@ export const studyRoomService = {
     }
   },
 
-  async generateTemplates(roomId: string, templateCount = 3): Promise<TemplateResponseApiModel> {
+  async generateTemplates(roomId: string, request: GenerateTemplateRequest = {}): Promise<TemplateResponseApiModel> {
     try {
       const response = await api.post<TemplateResponseApiModel>(
         `${BASE_URL}/${getRoomNumericId(roomId)}/templates/generate`,
-        { templateCount }
+        {
+          templateCount: request.templateCount ?? 5,
+          oneSide2ChairCount: request.oneSide2ChairCount,
+          doubleSide2ChairCount: request.doubleSide2ChairCount,
+          doubleSide3ChairCount: request.doubleSide3ChairCount,
+          useSelectedInventory: request.useSelectedInventory ?? false,
+        }
       );
 
       return {

@@ -15,6 +15,17 @@ interface EventCreationProps {
 export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const parseDateInput = (value: string): Date | null => {
+    if (!value) return null;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
+  const toDateTimeLocalValue = (date: Date) => {
+    const adjusted = new Date(date.getTime() - (date.getTimezoneOffset() * 60000));
+    return adjusted.toISOString().slice(0, 16);
+  };
+
   // Function details
   const [functionName, setFunctionName] = useState('');
   const [functionDescription, setFunctionDescription] = useState('');
@@ -51,6 +62,123 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const nowLocal = toDateTimeLocalValue(new Date());
+
+  const validateActivityDraftInput = () => {
+    const trimmedName = activityName.trim();
+    const trimmedCategory = activityCategory.trim();
+    const trimmedRole = volunteerRole.trim();
+    const neededCount = Number(volunteerCount || 1);
+    const start = parseDateInput(activityStart);
+    const end = parseDateInput(activityEnd);
+    const eventStart = parseDateInput(functionDate);
+    const eventEnd = parseDateInput(functionEndDate);
+
+    if (!trimmedName || !trimmedCategory || !activityStart || !activityEnd) {
+      return 'Activity name, category, start and end time are required.';
+    }
+
+    if (!start || !end) {
+      return 'Please provide valid activity start and end times.';
+    }
+
+    if (end <= start) {
+      return 'Activity end time must be after start time.';
+    }
+
+    if (eventStart && start < eventStart) {
+      return 'Activity start time cannot be earlier than event start time.';
+    }
+
+    if (eventEnd && end > eventEnd) {
+      return 'Activity end time cannot be later than event end time.';
+    }
+
+    if (trimmedRole && (!Number.isInteger(neededCount) || neededCount < 1 || neededCount > 200)) {
+      return 'Volunteer needed count must be a whole number between 1 and 200.';
+    }
+
+    return null;
+  };
+
+  const validateEventForm = () => {
+    const trimmedName = functionName.trim();
+    const trimmedVenue = functionVenue.trim();
+    const start = parseDateInput(functionDate);
+    const end = parseDateInput(functionEndDate);
+    const deadline = parseDateInput(registrationDeadline);
+    const parsedMaxAttendees = Number(maxAttendees);
+
+    if (!trimmedName || !functionDate || !trimmedVenue) {
+      return 'Event name, date and venue are required.';
+    }
+
+    if (!start) {
+      return 'Please provide a valid event start date and time.';
+    }
+
+    if (start < new Date()) {
+      return 'Event start date and time cannot be in the past.';
+    }
+
+    if (end && end <= start) {
+      return 'Event end date and time must be after start date and time.';
+    }
+
+    if (!Number.isFinite(parsedMaxAttendees) || parsedMaxAttendees < 0 || parsedMaxAttendees > 10000 || !Number.isInteger(parsedMaxAttendees)) {
+      return 'Max attendees must be a whole number between 0 and 10000.';
+    }
+
+    if (registrationRequired) {
+      if (!registrationDeadline || !deadline) {
+        return 'Registration deadline is required when registration is enabled.';
+      }
+
+      if (deadline < new Date()) {
+        return 'Registration deadline cannot be in the past.';
+      }
+
+      if (deadline >= start) {
+        return 'Registration deadline must be earlier than the event start time.';
+      }
+    }
+
+    for (let i = 0; i < activitiesDraft.length; i += 1) {
+      const activity = activitiesDraft[i];
+      const activityStart = new Date(activity.startTime);
+      const activityEnd = new Date(activity.endTime);
+
+      if (Number.isNaN(activityStart.getTime()) || Number.isNaN(activityEnd.getTime())) {
+        return `Activity ${i + 1} has an invalid start or end time.`;
+      }
+
+      if (activityEnd <= activityStart) {
+        return `Activity ${i + 1} end time must be after start time.`;
+      }
+
+      if (activityStart < start) {
+        return `Activity ${i + 1} starts before the event start time.`;
+      }
+
+      if (end && activityEnd > end) {
+        return `Activity ${i + 1} ends after the event end time.`;
+      }
+
+      for (let j = 0; j < activity.volunteerOpportunities.length; j += 1) {
+        const volunteer = activity.volunteerOpportunities[j];
+        if (!volunteer.roleName.trim()) {
+          return `Activity ${i + 1} has a volunteer role with an empty name.`;
+        }
+
+        if (!Number.isInteger(volunteer.neededCount) || volunteer.neededCount < 1 || volunteer.neededCount > 200) {
+          return `Activity ${i + 1} volunteer needed count must be between 1 and 200.`;
+        }
+      }
+    }
+
+    return null;
+  };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -89,27 +217,33 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
   };
 
   const addActivityDraft = () => {
-    if (!activityName || !activityCategory || !activityStart || !activityEnd) {
-      setError('Activity name, category, start and end time are required.');
+    const validationError = validateActivityDraftInput();
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
-    const volunteers = volunteerRole
+    const activityStartDate = parseDateInput(activityStart)!;
+    const activityEndDate = parseDateInput(activityEnd)!;
+    const neededCount = Number(volunteerCount || 1);
+    const trimmedRole = volunteerRole.trim();
+
+    const volunteers = trimmedRole
       ? [{
-          roleName: volunteerRole,
-          notes: volunteerNotes,
-          neededCount: Math.max(1, Number(volunteerCount || 1))
+          roleName: trimmedRole,
+          notes: volunteerNotes.trim(),
+          neededCount
         }]
       : [];
 
     setActivitiesDraft((prev) => [
       ...prev,
       {
-        name: activityName,
-        category: activityCategory,
-        description: activityDescription,
-        startTime: new Date(activityStart).toISOString(),
-        endTime: new Date(activityEnd).toISOString(),
+        name: activityName.trim(),
+        category: activityCategory.trim(),
+        description: activityDescription.trim(),
+        startTime: activityStartDate.toISOString(),
+        endTime: activityEndDate.toISOString(),
         activityType: 'Group' as const,
         maxParticipants: 0,
         volunteerOpportunities: volunteers,
@@ -133,10 +267,16 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
   };
 
   const handleCreate = async () => {
-    if (!functionName || !functionDate || !functionVenue) {
-      setError('Event name, date and venue are required.');
+    const validationError = validateEventForm();
+    if (validationError) {
+      setError(validationError);
       return;
     }
+
+    const startDate = parseDateInput(functionDate)!;
+    const endDate = parseDateInput(functionEndDate);
+    const deadlineDate = parseDateInput(registrationDeadline);
+    const parsedMaxAttendees = Number(maxAttendees);
 
     setCreating(true);
     setError('');
@@ -145,15 +285,15 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
     try {
       // Step 1: Create the event
       const createdEvent = await onCreate({
-        name: functionName,
-        description: functionDescription,
-        eventDate: new Date(functionDate).toISOString(),
-        endDate: functionEndDate ? new Date(functionEndDate).toISOString() : undefined,
-        venue: functionVenue,
+        name: functionName.trim(),
+        description: functionDescription.trim(),
+        eventDate: startDate.toISOString(),
+        endDate: endDate ? endDate.toISOString() : undefined,
+        venue: functionVenue.trim(),
         category,
-        maxAttendees: parseInt(maxAttendees) || 0,
+        maxAttendees: registrationRequired ? parsedMaxAttendees : 0,
         registrationRequired,
-        registrationDeadline: registrationDeadline ? new Date(registrationDeadline).toISOString() : undefined,
+        registrationDeadline: registrationRequired && deadlineDate ? deadlineDate.toISOString() : undefined,
         isFeatured,
         isPublic,
         activities: activitiesDraft,
@@ -249,7 +389,7 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
                   <X size={16} />
                 </button>
                 <div className="absolute bottom-2 left-2 bg-black/60 text-white text-xs px-2 py-1 rounded">
-                  {selectedImage?.name} ({(selectedImage?.size || 0 / 1024 / 1024).toFixed(2)} MB)
+                  {selectedImage?.name} ({((selectedImage?.size || 0) / 1024 / 1024).toFixed(2)} MB)
                 </div>
               </div>
             ) : (
@@ -329,6 +469,7 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
                 type="datetime-local"
                 value={functionDate}
                 onChange={(e) => setFunctionDate(e.target.value)}
+                min={nowLocal}
                 className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
@@ -338,6 +479,7 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
                 type="datetime-local"
                 value={functionEndDate}
                 onChange={(e) => setFunctionEndDate(e.target.value)}
+                min={functionDate || nowLocal}
                 className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
@@ -388,6 +530,8 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
                       type="datetime-local"
                       value={registrationDeadline}
                       onChange={(e) => setRegistrationDeadline(e.target.value)}
+                      min={nowLocal}
+                      max={functionDate || undefined}
                       className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
@@ -463,6 +607,7 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
                 type="datetime-local"
                 value={activityStart}
                 onChange={(e) => setActivityStart(e.target.value)}
+                min={functionDate || nowLocal}
                 className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
@@ -472,6 +617,7 @@ export const EventCreation = ({ onCreate, onUploadImage }: EventCreationProps) =
                 type="datetime-local"
                 value={activityEnd}
                 onChange={(e) => setActivityEnd(e.target.value)}
+                min={activityStart || functionDate || nowLocal}
                 className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>

@@ -109,20 +109,23 @@ public class ExcelImportService : IExcelImportService
                     continue;
                 }
 
+                // Normalize email for consistency
+                var normalizedEmail = student.Email.Trim().ToLowerInvariant();
+
                 // Validate real email
-                var (isValidEmail, emailMessage) = await _emailValidationService.ValidateRealEmailAsync(student.Email);
+                var (isValidEmail, emailMessage) = await _emailValidationService.ValidateRealEmailAsync(normalizedEmail);
                 if (!isValidEmail)
                 {
                     result.FailedCount++;
-                    result.Errors.Add($"{student.Email}: {emailMessage}");
+                    result.Errors.Add($"{normalizedEmail}: {emailMessage}");
                     continue;
                 }
 
-                // Check if user already exists
-                if (await _userRepository.EmailExistsAsync(student.Email))
+                // Check if user already exists in either User or Admin table
+                if (await _userRepository.EmailExistsGloballyAsync(normalizedEmail))
                 {
                     result.FailedCount++;
-                    result.Errors.Add($"User already exists: {student.Email}");
+                    result.Errors.Add($"Account already exists: {normalizedEmail}");
                     continue;
                 }
 
@@ -130,8 +133,8 @@ public class ExcelImportService : IExcelImportService
                 var password = GenerateSecurePassword();
                 var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
 
-                // Generate username from email
-                var username = student.Email.Split('@')[0];
+                // Generate username from normalized email
+                var username = normalizedEmail.Split('@')[0];
                 if (await _userRepository.UsernameExistsAsync(username))
                 {
                     username = $"{username}{new Random().Next(100, 999)}";
@@ -150,7 +153,7 @@ public class ExcelImportService : IExcelImportService
                 var user = new User
                 {
                     StudentId = studentId,
-                    Email = student.Email,
+                    Email = normalizedEmail,
                     Username = username,
                     PasswordHash = passwordHash,
                     FirstName = student.FirstName,

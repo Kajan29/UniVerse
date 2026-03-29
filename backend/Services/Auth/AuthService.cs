@@ -243,7 +243,10 @@ public class AuthService : IAuthService
             ProfileImageUrl = userType == "User" ? ((User)baseUser).ProfileImageUrl : null,
             IsFirstLogin = baseUser.MustChangePassword,
             Role = role,
-            ClubMemberships = clubMemberships
+            ClubMemberships = clubMemberships,
+            TeamId = teamId,
+            TeamRole = teamRole,
+            TeamName = teamName
         }, loginMessage);
     }
 
@@ -281,8 +284,9 @@ public class AuthService : IAuthService
         if (!UserRoles.IsValidRole(dto.Role))
             return ServiceResult<AuthResponseDto>.Fail($"Invalid role. Must be one of: {string.Join(", ", UserRoles.AllRoles)}");
 
-        if (await _userRepo.EmailExistsAsync(dto.Email))
-            return ServiceResult<AuthResponseDto>.Fail("An account with this email already exists.");
+        // Check if email exists in either User or Admin table
+        if (await _userRepo.EmailExistsGloballyAsync(dto.Email))
+            return ServiceResult<AuthResponseDto>.Fail("An account with this email already exists in the system.");
 
         if (await _userRepo.UsernameExistsAsync(dto.Username))
             return ServiceResult<AuthResponseDto>.Fail("This username is already taken.");

@@ -82,7 +82,18 @@ public class StudyRoomLayoutDto
 public class GenerateStudyRoomTemplatesDto
 {
     [Range(1, 6)]
-    public int TemplateCount { get; set; } = 3;
+    public int TemplateCount { get; set; } = 5;
+
+    [Range(0, 200)]
+    public int? OneSide2ChairCount { get; set; }
+
+    [Range(0, 200)]
+    public int? DoubleSide2ChairCount { get; set; }
+
+    [Range(0, 200)]
+    public int? DoubleSide3ChairCount { get; set; }
+
+    public bool UseSelectedInventory { get; set; }
 }
 
 public class StudyRoomTemplateDto

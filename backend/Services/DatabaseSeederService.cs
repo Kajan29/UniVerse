@@ -317,6 +317,7 @@ public class DatabaseSeederService : IDatabaseSeederService
         {
             await EnsureTeamManagementTablesAsync();
             await SeedTeamManagementSampleDataAsync();
+            await SeedRequestedSportsDashboardUsersAsync();
         }
         catch (Exception ex)
         {
@@ -663,6 +664,49 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         await _context.SaveChangesAsync();
         _logger.LogInformation("[Seeder] ✅ Team management sample users and teams are ready.");
+    }
+
+    private async Task SeedRequestedSportsDashboardUsersAsync()
+    {
+        const string sportTitle = "Football";
+        const string teamName = "Football Team";
+
+        var coach = await EnsureSampleUserAsync("sports.coach@test.com", "Sports", "Coach", "sports_coach", "01770000001");
+        var captain = await EnsureSampleUserAsync("sports.captain@test.com", "Sports", "Captain", "sports_captain", "01770000002");
+        var member = await EnsureSampleUserAsync("sports.member@test.com", "Sports", "Member", "sports_member", "01770000003");
+
+        var team = await _context.TeamManagementTeams.FirstOrDefaultAsync(t => t.SportType == sportTitle);
+        if (team == null)
+        {
+            team = new Models.TeamManagement.TeamManagementTeam
+            {
+                Name = teamName,
+                SportType = sportTitle,
+                CaptainUserId = captain.Id,
+                CoachUserId = coach.Id,
+                CreatedAt = DateTime.UtcNow
+            };
+            _context.TeamManagementTeams.Add(team);
+            await _context.SaveChangesAsync();
+        }
+
+        await EnsureMembershipAsync(team.Id, coach.Id, "Coach");
+        await EnsureMembershipAsync(team.Id, captain.Id, "Captain");
+        await EnsureMembershipAsync(team.Id, member.Id, "Member");
+
+        await EnsurePointsAsync(team.Id, coach.Id, 18, coach.Id);
+        await EnsurePointsAsync(team.Id, captain.Id, 22, coach.Id);
+        await EnsurePointsAsync(team.Id, member.Id, 11, coach.Id);
+
+        team.CoachUserId = coach.Id;
+        team.CaptainUserId = captain.Id;
+
+        await EnsureNotificationSeedAsync(coach.Id, "Coach dashboard has fresh updates for your team.");
+        await EnsureNotificationSeedAsync(captain.Id, "You are assigned as captain for your team.");
+        await EnsureNotificationSeedAsync(member.Id, "New captain announcements are available.");
+
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("[Seeder] ✅ Requested sports dashboard users ready: sports.coach@test.com, sports.captain@test.com, sports.member@test.com (password: 123456)");
     }
 
     private async Task SeedSportsCouncilSampleDataAsync()

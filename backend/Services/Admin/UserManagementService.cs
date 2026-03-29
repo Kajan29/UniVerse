@@ -36,11 +36,16 @@ public class UserManagementService : IUserManagementService
 
     public async Task<ServiceResult<UserListDto>> CreateUserAsync(AdminCreateUserDto dto, int adminId)
     {
+        // Normalize email
+        dto.Email = dto.Email.Trim().ToLowerInvariant();
+        dto.Username = dto.Username.Trim();
+
         if (!UserRoles.IsValidRole(dto.Role))
             return ServiceResult<UserListDto>.Fail($"Invalid role. Must be one of: {string.Join(", ", UserRoles.AllRoles)}");
 
-        if (await _userRepo.EmailExistsAsync(dto.Email))
-            return ServiceResult<UserListDto>.Fail("A user with this email already exists.");
+        // Check if email exists in either User or Admin table
+        if (await _userRepo.EmailExistsGloballyAsync(dto.Email))
+            return ServiceResult<UserListDto>.Fail("An account with this email already exists in the system.");
 
         if (await _userRepo.UsernameExistsAsync(dto.Username))
             return ServiceResult<UserListDto>.Fail("A user with this username already exists.");

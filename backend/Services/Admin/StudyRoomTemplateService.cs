@@ -61,11 +61,13 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
                 };
             }
 
+            var mergedTemplates = MergeTemplates(aiTemplates, fallbackTemplates, boundedTemplateCount);
+
             return new StudyRoomTemplateResponseDto
             {
                 UsedAi = true,
-                Message = "AI templates generated from your room size and current furniture set.",
-                Templates = aiTemplates
+                Message = "AI templates generated and refined for full-room usage.",
+                Templates = mergedTemplates
             };
         }
         catch (Exception ex)
@@ -78,6 +80,41 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
                 Templates = fallbackTemplates
             };
         }
+    }
+
+    private static List<StudyRoomTemplateDto> MergeTemplates(
+        List<StudyRoomTemplateDto> aiTemplates,
+        List<StudyRoomTemplateDto> fallbackTemplates,
+        int limit)
+    {
+        var merged = new List<StudyRoomTemplateDto>();
+
+        foreach (var template in aiTemplates)
+        {
+            if (merged.Count >= limit)
+            {
+                break;
+            }
+
+            merged.Add(template);
+        }
+
+        foreach (var template in fallbackTemplates)
+        {
+            if (merged.Count >= limit)
+            {
+                break;
+            }
+
+            if (merged.Any(item => item.TemplateId.Equals(template.TemplateId, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            merged.Add(template);
+        }
+
+        return merged;
     }
 
     private async Task<List<StudyRoomTemplateDto>> GenerateGeminiTemplatesAsync(
@@ -141,6 +178,11 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         var index = 1;
         foreach (var template in templatesElement.EnumerateArray())
         {
+            if (templates.Count >= templateCount)
+            {
+                break;
+            }
+
             var normalized = NormalizeTemplate(template, room, currentFurniture, index++);
             if (normalized != null)
             {
@@ -179,12 +221,14 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
                 sb.AppendLine("- Keep readable spacing between items.");
                 sb.AppendLine("- Keep the entrance lane clear so people can walk in from the entrance to room center.");
                 sb.AppendLine("- Use ALL furniture from inventory and keep exact counts per table type.");
+                sb.AppendLine("- Ensure layouts use room footprint efficiently by spreading tables across the whole usable space.");
                 sb.AppendLine("- Use all three table categories when available: 2-chair, 4-chair, and 6-chair tables.");
                 sb.AppendLine("- Spread placement across room area (avoid clustering in one corner).");
                 sb.AppendLine("- Prioritize 6-chair near collaborative center zones, 4-chair in mid zones, 2-chair near edges.");
                 sb.AppendLine("- Use x/y as top-left coordinates in same pixel space.");
                 sb.AppendLine("- rotation only 0,90,180,270.");
                 sb.AppendLine("- Keep furniture realistic and not overlapping where possible.");
+                sb.AppendLine($"- Return exactly {templateCount} templates.");
                 sb.AppendLine("- Return valid JSON with this exact schema:");
                 sb.AppendLine("{");
                 sb.AppendLine("  \"templates\": [");
@@ -375,7 +419,9 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         {
             BuildCollaborativeCoreTemplate,
             BuildBalancedRowsTemplate,
-            BuildPerimeterFlowTemplate
+            BuildPerimeterFlowTemplate,
+            BuildMaxCoverageTemplate,
+            BuildStudyPodsTemplate
         };
 
         for (var i = 0; i < Math.Min(templateCount, builders.Length); i++)
@@ -388,20 +434,32 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
 
     private static StudyRoomTemplateDto BuildCollaborativeCoreTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 32, ySpacing: 30, lanePadding: 24, zigzag: false, perimeterBias: false);
+        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 32, ySpacing: 30, lanePadding: 24, zigzag: false, perimeterBias: false, maximizeCoverage: false);
         return BuildTemplate("fallback-core", "Collaborative Core", "6-chair tables move toward center while keeping clear entrance flow.", room, placed);
     }
 
     private static StudyRoomTemplateDto BuildBalancedRowsTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 28, ySpacing: 34, lanePadding: 22, zigzag: true, perimeterBias: false);
+        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 28, ySpacing: 34, lanePadding: 22, zigzag: true, perimeterBias: false, maximizeCoverage: true);
         return BuildTemplate("fallback-rows", "Balanced Rows", "Alternating rows improve movement with mixed 2/4/6-chair zones.", room, placed);
     }
 
     private static StudyRoomTemplateDto BuildPerimeterFlowTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 24, ySpacing: 24, lanePadding: 20, zigzag: false, perimeterBias: true);
+        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 24, ySpacing: 24, lanePadding: 20, zigzag: false, perimeterBias: true, maximizeCoverage: true);
         return BuildTemplate("fallback-flow", "Perimeter Flow", "Uses room perimeter while keeping entrance-to-center circulation open.", room, placed);
+    }
+
+    private static StudyRoomTemplateDto BuildMaxCoverageTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    {
+        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 20, ySpacing: 20, lanePadding: 20, zigzag: true, perimeterBias: false, maximizeCoverage: true);
+        return BuildTemplate("fallback-coverage", "Max Coverage Grid", "Spreads inventory across the full room to maximize usable coverage.", room, placed);
+    }
+
+    private static StudyRoomTemplateDto BuildStudyPodsTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    {
+        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 36, ySpacing: 28, lanePadding: 18, zigzag: true, perimeterBias: false, maximizeCoverage: true);
+        return BuildTemplate("fallback-pods", "Study Pods", "Creates distributed pods while preserving wide movement channels.", room, placed);
     }
 
     private static StudyRoomTemplateDto BuildTemplate(string id, string name, string description, StudyRoomLayout room, List<StudyRoomFurnitureItemDto> furniture)
@@ -425,7 +483,8 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         int ySpacing,
         int lanePadding,
         bool zigzag,
-        bool perimeterBias)
+        bool perimeterBias,
+        bool maximizeCoverage)
     {
         const int margin = 20;
         const int clearance = 8;
@@ -456,9 +515,16 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
             }
         }
 
-        slotCenters = perimeterBias
-            ? slotCenters.OrderByDescending(point => DistanceFromCenter(point.x, point.y, room.Width, room.Height)).ToList()
-            : slotCenters.OrderBy(point => DistanceFromCenter(point.x, point.y, room.Width, room.Height)).ToList();
+        if (maximizeCoverage)
+        {
+            slotCenters = OrderSlotsByCoverage(slotCenters);
+        }
+        else
+        {
+            slotCenters = perimeterBias
+                ? slotCenters.OrderByDescending(point => DistanceFromCenter(point.x, point.y, room.Width, room.Height)).ToList()
+                : slotCenters.OrderBy(point => DistanceFromCenter(point.x, point.y, room.Width, room.Height)).ToList();
+        }
 
         foreach (var item in inventory.Select((f, i) => (f, i)))
         {
@@ -504,6 +570,43 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         }
 
         return result;
+    }
+
+    private static List<(int x, int y)> OrderSlotsByCoverage(List<(int x, int y)> source)
+    {
+        if (source.Count <= 2)
+        {
+            return source;
+        }
+
+        var remaining = new List<(int x, int y)>(source);
+        var ordered = new List<(int x, int y)>
+        {
+            remaining[0]
+        };
+        remaining.RemoveAt(0);
+
+        while (remaining.Count > 0)
+        {
+            var bestIndex = 0;
+            var bestMinDistance = double.MinValue;
+
+            for (var index = 0; index < remaining.Count; index++)
+            {
+                var candidate = remaining[index];
+                var minDistance = ordered.Min(existing => Distance(candidate.x, candidate.y, existing.x, existing.y));
+                if (minDistance > bestMinDistance)
+                {
+                    bestMinDistance = minDistance;
+                    bestIndex = index;
+                }
+            }
+
+            ordered.Add(remaining[bestIndex]);
+            remaining.RemoveAt(bestIndex);
+        }
+
+        return ordered;
     }
 
     private static bool TryPlaceFurniture(
@@ -646,6 +749,13 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         var dx = x - roomWidth / 2.0;
         var dy = y - roomHeight / 2.0;
         return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    private static double Distance(int x1, int y1, int x2, int y2)
+    {
+        var dx = x1 - x2;
+        var dy = y1 - y2;
+        return Math.Sqrt((dx * dx) + (dy * dy));
     }
 
     private static int NormalizeRotation(int value)

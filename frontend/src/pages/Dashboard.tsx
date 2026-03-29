@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext';
 import { Link, useNavigate, Navigate } from 'react-router-dom';
+import { getTeamDashboardPath } from '../utils/teamDashboard';
 
 const roleDescriptions: Record<string, string> = {
   NormalStudent: "Here's your student portal overview.",
@@ -44,16 +45,9 @@ function Dashboard() {
     return <Navigate to="/media" replace />;
   }
 
-  if (user?.teamRole === 'President' || user?.teamRole === 'Coach') {
-    return <Navigate to="/team-management/coach" replace />;
-  }
-
-  if (user?.teamRole === 'Captain') {
-    return <Navigate to="/team-management/captain" replace />;
-  }
-
-  if (user?.teamRole === 'Member' || user?.teamRole === 'NormalStudent') {
-    return <Navigate to="/team-management/member" replace />;
+  const teamDashboardPath = getTeamDashboardPath(user?.teamRole);
+  if (teamDashboardPath) {
+    return <Navigate to={teamDashboardPath} replace />;
   }
 
   // Auto-redirect Event Management leaders to their dashboard

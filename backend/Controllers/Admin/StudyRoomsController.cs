@@ -205,19 +205,118 @@ public class StudyRoomsController : ControllerBase
             return NotFound(new { message = "Study room not found" });
         }
 
-        var currentFurniture = DeserializeFurniture(room.LayoutJson);
-        if (currentFurniture.Count == 0)
+        var currentFurniture = NormalizeFurniture(DeserializeFurniture(room.LayoutJson));
+        var useSelectedInventory = ShouldUseSelectedInventory(dto);
+
+        var requestedInventory = useSelectedInventory
+            ? BuildInventoryFromSelectedCounts(dto)
+            : currentFurniture;
+
+        if (requestedInventory.Count == 0)
         {
-            return BadRequest(new { message = "Add and arrange some furniture first, then generate design templates." });
+            return BadRequest(new
+            {
+                message = useSelectedInventory
+                    ? "Selected table counts are empty. Add at least one table type count."
+                    : "Add and arrange furniture first, or choose table counts in the AI Arrangement panel."
+            });
+        }
+
+        var inventoryValidationMessage = ValidateTemplateInventory(room, requestedInventory);
+        if (inventoryValidationMessage != null)
+        {
+            return BadRequest(new { message = inventoryValidationMessage });
         }
 
         var response = await _studyRoomTemplateService.GenerateTemplatesAsync(
             room,
-            NormalizeFurniture(currentFurniture),
-            dto?.TemplateCount ?? 3,
+            requestedInventory,
+            dto?.TemplateCount ?? 5,
             cancellationToken);
 
         return Ok(response);
+    }
+
+    private static bool ShouldUseSelectedInventory(GenerateStudyRoomTemplatesDto? dto)
+    {
+        if (dto == null)
+        {
+            return false;
+        }
+
+        return dto.UseSelectedInventory
+            || dto.OneSide2ChairCount.HasValue
+            || dto.DoubleSide2ChairCount.HasValue
+            || dto.DoubleSide3ChairCount.HasValue;
+    }
+
+    private static List<StudyRoomFurnitureItemDto> BuildInventoryFromSelectedCounts(GenerateStudyRoomTemplatesDto? dto)
+    {
+        if (dto == null)
+        {
+            return new List<StudyRoomFurnitureItemDto>();
+        }
+
+        var oneSideCount = Math.Max(0, dto.OneSide2ChairCount ?? 0);
+        var doubleTwoCount = Math.Max(0, dto.DoubleSide2ChairCount ?? 0);
+        var doubleThreeCount = Math.Max(0, dto.DoubleSide3ChairCount ?? 0);
+
+        var inventory = new List<StudyRoomFurnitureItemDto>();
+        var tableNumber = 1;
+
+        AddType("one-side-2chair", oneSideCount);
+        AddType("double-side-2chair", doubleTwoCount);
+        AddType("double-side-3chair", doubleThreeCount);
+
+        return inventory;
+
+        void AddType(string type, int count)
+        {
+            var (length, width) = GetDefaultSize(type);
+            for (var index = 0; index < count; index++)
+            {
+                inventory.Add(new StudyRoomFurnitureItemDto
+                {
+                    Id = $"req-{type}-{tableNumber}",
+                    Type = type,
+                    Length = length,
+                    Width = width,
+                    X = 0,
+                    Y = 0,
+                    Rotation = 0,
+                    TableNumber = tableNumber,
+                    HasPlug = false,
+                    Label = $"Table {tableNumber}"
+                });
+
+                tableNumber++;
+            }
+        }
+    }
+
+    private static string? ValidateTemplateInventory(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    {
+        var roomArea = room.Width * room.Height;
+        if (roomArea <= 0)
+        {
+            return "Invalid room dimensions. Please update room size before generating layouts.";
+        }
+
+        var maxFurnitureCount = Math.Max(1, roomArea / MinAreaPerFurniture);
+        if (inventory.Count > maxFurnitureCount)
+        {
+            return $"Too many tables selected for this room size. Maximum allowed is {maxFurnitureCount} tables.";
+        }
+
+        var totalFurnitureArea = inventory.Sum(item => item.Length * item.Width);
+        if (totalFurnitureArea > roomArea * MaxFurnitureAreaRatio)
+        {
+            var usedPercent = Math.Round((decimal)totalFurnitureArea / roomArea * 100m, 1);
+            var maxPercent = MaxFurnitureAreaRatio * 100m;
+            return $"Selected tables use too much room area ({usedPercent}%). Reduce counts to stay below {maxPercent}% usage.";
+        }
+
+        return null;
     }
 
     private static StudyRoomLayoutDto MapToDto(StudyRoomLayout room)

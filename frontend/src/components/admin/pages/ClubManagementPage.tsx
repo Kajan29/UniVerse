@@ -239,8 +239,11 @@ const ClubManagementPage = () => {
     }
   }, [selectedClub, loadClubMembers]);
 
-  // Filter members by search
-  const filteredMembers = clubMembers.filter((member) => {
+  // Member table should only show regular members, not leadership positions.
+  const regularMembers = clubMembers.filter((member) => !HIGH_POSITIONS.includes(member.position));
+
+  // Filter visible regular members by search
+  const filteredMembers = regularMembers.filter((member) => {
     if (!searchQuery) return true;
     const query = searchQuery.toLowerCase();
     return (
@@ -521,7 +524,7 @@ const ClubManagementPage = () => {
                   ) : filteredMembers.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
-                        {searchQuery ? "No members found matching your search" : "No members in this club yet"}
+                        {searchQuery ? "No members found matching your search" : "No regular members in this club yet"}
                       </td>
                     </tr>
                   ) : (
@@ -593,7 +596,7 @@ const ClubManagementPage = () => {
               {filteredMembers.length === 0 
                 ? "No members to display"
                 : `Showing ${startIndex + 1}-${Math.min(endIndex, filteredMembers.length)} of ${filteredMembers.length} members`}
-              {filteredMembers.length !== clubMembers.length && filteredMembers.length > 0 && ` (${clubMembers.length} total)`}
+              {filteredMembers.length !== regularMembers.length && filteredMembers.length > 0 && ` (${regularMembers.length} regular members)`}
             </div>
             
             {totalPages > 1 && (

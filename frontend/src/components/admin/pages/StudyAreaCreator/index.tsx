@@ -21,9 +21,37 @@ type AvailabilityDraft = {
   to: ClockDraft;
 };
 
+type InventorySelectionDraft = {
+  useSelectedInventory: boolean;
+  oneSide2ChairCount: number;
+  doubleSide2ChairCount: number;
+  doubleSide3ChairCount: number;
+};
+
 const HOUR_OPTIONS = Array.from({ length: 12 }, (_, index) => String(index + 1));
 const MINUTE_OPTIONS = ['00', '15', '30', '45'];
 const MAX_SELECTABLE_MINUTES = (23 * 60) + 45;
+const DEFAULT_TEMPLATE_COUNT = 5;
+const MIN_AREA_PER_TABLE = 4000;
+const MAX_FURNITURE_AREA_RATIO = 0.85;
+
+const TABLE_AREA_BY_TYPE = {
+  oneSide2ChairCount: 90 * 60,
+  doubleSide2ChairCount: 90 * 80,
+  doubleSide3ChairCount: 120 * 80,
+} as const;
+
+const countInventoryByType = (furniture: FurnitureItem[]): Omit<InventorySelectionDraft, 'useSelectedInventory'> => ({
+  oneSide2ChairCount: furniture.filter((item) => item.type === 'one-side-2chair').length,
+  doubleSide2ChairCount: furniture.filter((item) => item.type === 'double-side-2chair').length,
+  doubleSide3ChairCount: furniture.filter((item) => item.type === 'double-side-3chair').length,
+});
+
+const estimateSelectedFurnitureArea = (selection: InventorySelectionDraft): number => {
+  return (selection.oneSide2ChairCount * TABLE_AREA_BY_TYPE.oneSide2ChairCount)
+    + (selection.doubleSide2ChairCount * TABLE_AREA_BY_TYPE.doubleSide2ChairCount)
+    + (selection.doubleSide3ChairCount * TABLE_AREA_BY_TYPE.doubleSide3ChairCount);
+};
 
 const sanitizeAvailabilityMinutes = (fromRaw: number, toRaw: number): { from: number; to: number } => {
   const fromParsed = Number.isFinite(fromRaw) ? fromRaw : 540;
@@ -173,6 +201,12 @@ const StudyAreaCreatorPage = () => {
   const [templates, setTemplates] = useState<RoomDesignTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [templateMessage, setTemplateMessage] = useState('');
+  const [inventorySelectionDraft, setInventorySelectionDraft] = useState<InventorySelectionDraft>({
+    useSelectedInventory: false,
+    oneSide2ChairCount: 0,
+    doubleSide2ChairCount: 0,
+    doubleSide3ChairCount: 0,
+  });
   const [roomAvailabilityDraft, setRoomAvailabilityDraft] = useState<AvailabilityDraft>({
     from: toClockDraft(540),
     to: toClockDraft(1020),
@@ -202,6 +236,38 @@ const StudyAreaCreatorPage = () => {
     () => (activeRoom ? getRoomMetrics(activeRoom.furniture) : null),
     [activeRoom]
   );
+
+  const selectedInventoryTotal = useMemo(
+    () => inventorySelectionDraft.oneSide2ChairCount
+      + inventorySelectionDraft.doubleSide2ChairCount
+      + inventorySelectionDraft.doubleSide3ChairCount,
+    [inventorySelectionDraft.doubleSide2ChairCount, inventorySelectionDraft.doubleSide3ChairCount, inventorySelectionDraft.oneSide2ChairCount]
+  );
+
+  const selectedInventoryValidationMessage = useMemo(() => {
+    if (!activeRoom || !inventorySelectionDraft.useSelectedInventory) {
+      return null;
+    }
+
+    if (selectedInventoryTotal <= 0) {
+      return 'Select at least one table to generate an arrangement.';
+    }
+
+    const roomArea = Math.max(1, activeRoom.width * activeRoom.height);
+    const maxTablesByRoomSize = Math.max(1, Math.floor(roomArea / MIN_AREA_PER_TABLE));
+    if (selectedInventoryTotal > maxTablesByRoomSize) {
+      return `Too many tables for this room size. Maximum recommended is ${maxTablesByRoomSize} tables.`;
+    }
+
+    const selectedArea = estimateSelectedFurnitureArea(inventorySelectionDraft);
+    const maxAllowedArea = roomArea * MAX_FURNITURE_AREA_RATIO;
+    if (selectedArea > maxAllowedArea) {
+      const usedRatio = Math.round((selectedArea / roomArea) * 1000) / 10;
+      return `Selected tables use too much floor area (${usedRatio}%). Reduce counts to stay below 85%.`;
+    }
+
+    return null;
+  }, [activeRoom, inventorySelectionDraft, selectedInventoryTotal]);
 
   const draftFromMinutes = useMemo(
     () => toMinutesFromClockDraft(roomAvailabilityDraft.from) ?? 540,
@@ -251,6 +317,18 @@ const StudyAreaCreatorPage = () => {
       to: toClockDraft(normalizedWindow.to),
     });
     setRoomAvailabilityError(null);
+  }, [activeRoom]);
+
+  useEffect(() => {
+    if (!activeRoom) {
+      return;
+    }
+
+    const nextCounts = countInventoryByType(activeRoom.furniture);
+    setInventorySelectionDraft((prev) => ({
+      ...prev,
+      ...nextCounts,
+    }));
   }, [activeRoom]);
 
   useEffect(() => {
@@ -550,8 +628,34 @@ const StudyAreaCreatorPage = () => {
     window.URL.revokeObjectURL(url);
   }, [activeRoom]);
 
+  const updateInventoryCount = useCallback((field: keyof Omit<InventorySelectionDraft, 'useSelectedInventory'>, valueRaw: string) => {
+    const parsed = Number(valueRaw);
+    const safeValue = Number.isFinite(parsed) ? Math.max(0, Math.min(200, Math.floor(parsed))) : 0;
+
+    setInventorySelectionDraft((prev) => ({
+      ...prev,
+      [field]: safeValue,
+    }));
+  }, []);
+
+  const useCurrentInventoryCounts = useCallback(() => {
+    if (!activeRoom) {
+      return;
+    }
+
+    setInventorySelectionDraft((prev) => ({
+      ...prev,
+      ...countInventoryByType(activeRoom.furniture),
+    }));
+  }, [activeRoom]);
+
   const generateTemplates = useCallback(async () => {
     if (!activeRoom) {
+      return;
+    }
+
+    if (inventorySelectionDraft.useSelectedInventory && selectedInventoryValidationMessage) {
+      setTemplateMessage(selectedInventoryValidationMessage);
       return;
     }
 
@@ -559,7 +663,13 @@ const StudyAreaCreatorPage = () => {
     setTemplateMessage('Generating layout templates...');
 
     try {
-      const response = await studyRoomService.generateTemplates(activeRoom.id, 3);
+      const response = await studyRoomService.generateTemplates(activeRoom.id, {
+        templateCount: DEFAULT_TEMPLATE_COUNT,
+        oneSide2ChairCount: inventorySelectionDraft.useSelectedInventory ? inventorySelectionDraft.oneSide2ChairCount : undefined,
+        doubleSide2ChairCount: inventorySelectionDraft.useSelectedInventory ? inventorySelectionDraft.doubleSide2ChairCount : undefined,
+        doubleSide3ChairCount: inventorySelectionDraft.useSelectedInventory ? inventorySelectionDraft.doubleSide3ChairCount : undefined,
+        useSelectedInventory: inventorySelectionDraft.useSelectedInventory,
+      });
       const templateList = response.templates as RoomDesignTemplate[];
       setTemplates(templateList);
       setSelectedTemplateId(templateList[0]?.templateId ?? '');
@@ -569,14 +679,21 @@ const StudyAreaCreatorPage = () => {
     } finally {
       setIsGeneratingTemplates(false);
     }
-  }, [activeRoom]);
+  }, [
+    activeRoom,
+    inventorySelectionDraft.doubleSide2ChairCount,
+    inventorySelectionDraft.doubleSide3ChairCount,
+    inventorySelectionDraft.oneSide2ChairCount,
+    inventorySelectionDraft.useSelectedInventory,
+    selectedInventoryValidationMessage,
+  ]);
 
-  const applyTemplate = useCallback(() => {
-    if (!selectedTemplateId) {
+  const applyTemplateById = useCallback((templateId: string) => {
+    if (!templateId) {
       return;
     }
 
-    const template = templates.find((item) => item.templateId === selectedTemplateId);
+    const template = templates.find((item) => item.templateId === templateId);
     if (!template) {
       return;
     }
@@ -594,7 +711,16 @@ const StudyAreaCreatorPage = () => {
     setSaveTone('saving');
     setSaveMessage(`Template applied: ${template.name}. You can now fine-tune it.`);
     setTemplateMessage('Template applied. Drag tables to move, use rotate/delete tools, and press arrow keys for precise adjustments.');
-  }, [selectedTemplateId, templates, updateFurniture]);
+  }, [templates, updateFurniture]);
+
+  const applyTemplate = useCallback(() => {
+    applyTemplateById(selectedTemplateId);
+  }, [applyTemplateById, selectedTemplateId]);
+
+  const handleTemplateCardClick = useCallback((templateId: string) => {
+    setSelectedTemplateId(templateId);
+    applyTemplateById(templateId);
+  }, [applyTemplateById]);
 
   const saveToneClasses: Record<SaveTone, string> = {
     idle: 'border-border bg-muted/70 text-muted-foreground',
@@ -790,27 +916,97 @@ const StudyAreaCreatorPage = () => {
                   </div>
                   <h3 className="mt-3 text-base font-semibold text-foreground">Generate layout options for {activeRoom.name}</h3>
                   <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                    Create room-specific arrangement ideas from the furniture already placed in this editor, then preview and apply the best option directly to the current room.
+                    Choose how many tables you need per type or reuse the current room inventory, then generate 5 auto-arranged templates optimized to use the full room effectively.
                   </p>
                 </div>
 
-                <div className="flex w-full items-center gap-2 sm:w-auto">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[300px]">
+                  <div className="rounded-xl border border-border bg-card/80 p-3">
+                    <label className="mb-2 flex items-center gap-2 text-xs font-medium text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={inventorySelectionDraft.useSelectedInventory}
+                        onChange={(event) => setInventorySelectionDraft((prev) => ({ ...prev, useSelectedInventory: event.target.checked }))}
+                        className="h-3.5 w-3.5 rounded border-border"
+                      />
+                      Use selected table counts for AI
+                    </label>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-muted-foreground">2-Chair</p>
+                        <input
+                          type="number"
+                          min={0}
+                          max={200}
+                          value={inventorySelectionDraft.oneSide2ChairCount}
+                          onChange={(event) => updateInventoryCount('oneSide2ChairCount', event.target.value)}
+                          disabled={!inventorySelectionDraft.useSelectedInventory}
+                          className="h-8 w-full rounded-lg border border-border bg-card px-2 text-xs text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                        />
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-muted-foreground">4-Chair</p>
+                        <input
+                          type="number"
+                          min={0}
+                          max={200}
+                          value={inventorySelectionDraft.doubleSide2ChairCount}
+                          onChange={(event) => updateInventoryCount('doubleSide2ChairCount', event.target.value)}
+                          disabled={!inventorySelectionDraft.useSelectedInventory}
+                          className="h-8 w-full rounded-lg border border-border bg-card px-2 text-xs text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                        />
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-muted-foreground">6-Chair</p>
+                        <input
+                          type="number"
+                          min={0}
+                          max={200}
+                          value={inventorySelectionDraft.doubleSide3ChairCount}
+                          onChange={(event) => updateInventoryCount('doubleSide3ChairCount', event.target.value)}
+                          disabled={!inventorySelectionDraft.useSelectedInventory}
+                          className="h-8 w-full rounded-lg border border-border bg-card px-2 text-xs text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
+                      <span>Total selected tables: {selectedInventoryTotal}</span>
+                      <button
+                        type="button"
+                        onClick={useCurrentInventoryCounts}
+                        className="rounded-md border border-border px-2 py-1 font-medium text-foreground hover:bg-muted"
+                      >
+                        Sync From Room
+                      </button>
+                    </div>
+
+                    {inventorySelectionDraft.useSelectedInventory && selectedInventoryValidationMessage && (
+                      <p className="mt-2 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] text-red-700 dark:text-red-300">
+                        {selectedInventoryValidationMessage}
+                      </p>
+                    )}
+                  </div>
+
                   <button
                     onClick={() => void generateTemplates()}
-                    disabled={!activeRoom || isGeneratingTemplates}
-                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+                    disabled={!activeRoom || isGeneratingTemplates || Boolean(selectedInventoryValidationMessage)}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isGeneratingTemplates ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                    Generate AI Arrangements
+                    Generate 5 AI Arrangements
                   </button>
                 </div>
               </div>
 
               <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">
                 <div className="rounded-xl border border-border/80 bg-card/80 px-4 py-3 text-xs text-muted-foreground">
-                  {activeRoom.furniture.length === 0
-                    ? 'Add some furniture into this room first. AI arrangements use the current room inventory and dimensions.'
-                    : templateMessage || 'Generate AI arrangements to compare multiple room layouts for this editor.'}
+                  {templateMessage || (inventorySelectionDraft.useSelectedInventory
+                    ? 'AI will use your selected table-type counts and auto-arrange them for full-room coverage.'
+                    : activeRoom.furniture.length === 0
+                      ? 'No furniture is placed yet. Turn on selected table counts above to generate layouts from scratch.'
+                      : 'AI will use the current room furniture inventory. You can switch to selected table counts anytime.')}
                 </div>
 
                 <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
@@ -848,7 +1044,7 @@ const StudyAreaCreatorPage = () => {
                       <button
                         key={template.templateId}
                         type="button"
-                        onClick={() => setSelectedTemplateId(template.templateId)}
+                        onClick={() => handleTemplateCardClick(template.templateId)}
                         className={cn(
                           'rounded-xl border px-4 py-3 text-left transition-all',
                           isSelected

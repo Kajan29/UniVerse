@@ -58,7 +58,10 @@ public class AuthController : ControllerBase
                 profileImageUrl = result.Data.ProfileImageUrl,
                 isFirstLogin = result.Data.IsFirstLogin,
                 role = result.Data.Role,
-                clubMemberships = result.Data.ClubMemberships
+                clubMemberships = result.Data.ClubMemberships,
+                teamId = result.Data.TeamId,
+                teamRole = result.Data.TeamRole,
+                teamName = result.Data.TeamName
             }
         });
     }

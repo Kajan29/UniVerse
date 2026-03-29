@@ -89,11 +89,25 @@ public class EventManagementService : IEventManagementService
 
     public async Task<ServiceResult<EventFunctionDetailDto>> CreateFunctionAsync(CreateEventFunctionDto dto, int createdByUserId)
     {
-        if (dto.EventDate < DateTime.UtcNow.Date)
-            return ServiceResult<EventFunctionDetailDto>.Fail("Event date cannot be in the past.");
+        var normalizedCategory = EventCategory.All.Contains(dto.Category) ? dto.Category : EventCategory.Other;
 
-        if (!EventCategory.All.Contains(dto.Category))
-            dto.Category = EventCategory.Other;
+        var functionValidation = ValidateFunctionFields(
+            dto.Name,
+            dto.Venue,
+            dto.EventDate,
+            dto.EndDate,
+            dto.RegistrationRequired,
+            dto.RegistrationDeadline,
+            dto.MaxAttendees
+        );
+        if (functionValidation != null)
+            return ServiceResult<EventFunctionDetailDto>.Fail(functionValidation);
+
+        var activityValidation = ValidateActivities(dto.Activities, dto.EventDate, dto.EndDate);
+        if (activityValidation != null)
+            return ServiceResult<EventFunctionDetailDto>.Fail(activityValidation);
+
+        var normalizedDeadline = dto.RegistrationRequired ? dto.RegistrationDeadline : null;
 
         var function = new EventFunction
         {
@@ -102,11 +116,11 @@ public class EventManagementService : IEventManagementService
             EventDate = dto.EventDate,
             EndDate = dto.EndDate,
             Venue = dto.Venue.Trim(),
-            Category = dto.Category,
+            Category = normalizedCategory,
             Status = EventFunctionStatus.Planning,
             MaxAttendees = dto.MaxAttendees,
             RegistrationRequired = dto.RegistrationRequired,
-            RegistrationDeadline = dto.RegistrationDeadline,
+            RegistrationDeadline = normalizedDeadline,
             IsFeatured = dto.IsFeatured,
             IsPublic = dto.IsPublic,
             CreatedByUserId = createdByUserId,
@@ -119,7 +133,7 @@ public class EventManagementService : IEventManagementService
                 StartTime = a.StartTime,
                 EndTime = a.EndTime,
                 Status = "Planning",
-                ActivityType = a.ActivityType ?? Models.ActivityType.Group,
+                ActivityType = string.IsNullOrWhiteSpace(a.ActivityType) ? Models.ActivityType.Group : a.ActivityType,
                 MaxParticipants = a.MaxParticipants,
                 VolunteerOpportunities = a.VolunteerOpportunities.Select(v => new EventVolunteerOpportunity
                 {
@@ -154,6 +168,26 @@ public class EventManagementService : IEventManagementService
         if (function == null)
             return ServiceResult<EventFunctionDetailDto>.Fail("Event not found.");
 
+        var nextName = dto.Name ?? function.Name;
+        var nextVenue = dto.Venue ?? function.Venue;
+        var nextEventDate = dto.EventDate ?? function.EventDate;
+        var nextEndDate = dto.EndDate.HasValue ? dto.EndDate.Value : function.EndDate;
+        var nextRegistrationRequired = dto.RegistrationRequired ?? function.RegistrationRequired;
+        var nextRegistrationDeadline = dto.RegistrationDeadline.HasValue ? dto.RegistrationDeadline.Value : function.RegistrationDeadline;
+        var nextMaxAttendees = dto.MaxAttendees ?? function.MaxAttendees;
+
+        var functionValidation = ValidateFunctionFields(
+            nextName,
+            nextVenue,
+            nextEventDate,
+            nextEndDate,
+            nextRegistrationRequired,
+            nextRegistrationDeadline,
+            nextMaxAttendees
+        );
+        if (functionValidation != null)
+            return ServiceResult<EventFunctionDetailDto>.Fail(functionValidation);
+
         if (dto.Name != null) function.Name = dto.Name.Trim();
         if (dto.Description != null) function.Description = dto.Description.Trim();
         if (dto.EventDate.HasValue) function.EventDate = dto.EventDate.Value;
@@ -164,6 +198,7 @@ public class EventManagementService : IEventManagementService
         if (dto.MaxAttendees.HasValue) function.MaxAttendees = dto.MaxAttendees.Value;
         if (dto.RegistrationRequired.HasValue) function.RegistrationRequired = dto.RegistrationRequired.Value;
         if (dto.RegistrationDeadline.HasValue) function.RegistrationDeadline = dto.RegistrationDeadline.Value;
+        if (!function.RegistrationRequired) function.RegistrationDeadline = null;
         if (dto.IsFeatured.HasValue) function.IsFeatured = dto.IsFeatured.Value;
         if (dto.IsPublic.HasValue) function.IsPublic = dto.IsPublic.Value;
 
@@ -702,6 +737,21 @@ public class EventManagementService : IEventManagementService
         if (function == null)
             return ServiceResult<EventActivityDto>.Fail("Event not found.");
 
+        var activityValidation = ValidateActivity(
+            dto.Name,
+            dto.Category,
+            dto.StartTime,
+            dto.EndTime,
+            dto.ActivityType,
+            dto.MaxParticipants,
+            dto.VolunteerOpportunities,
+            function.EventDate,
+            function.EndDate,
+            null
+        );
+        if (activityValidation != null)
+            return ServiceResult<EventActivityDto>.Fail(activityValidation);
+
         var activity = new EventActivity
         {
             EventFunctionId = functionId,
@@ -738,6 +788,32 @@ public class EventManagementService : IEventManagementService
 
         if (activity == null)
             return ServiceResult<EventActivityDto>.Fail("Activity not found.");
+
+        var function = await _context.EventFunctions.FindAsync(activity.EventFunctionId);
+        if (function == null)
+            return ServiceResult<EventActivityDto>.Fail("Event not found.");
+
+        var nextName = dto.Name ?? activity.Name;
+        var nextCategory = dto.Category ?? activity.Category;
+        var nextStartTime = dto.StartTime ?? activity.StartTime;
+        var nextEndTime = dto.EndTime ?? activity.EndTime;
+        var nextActivityType = dto.ActivityType ?? activity.ActivityType;
+        var nextMaxParticipants = dto.MaxParticipants ?? activity.MaxParticipants;
+
+        var activityValidation = ValidateActivity(
+            nextName,
+            nextCategory,
+            nextStartTime,
+            nextEndTime,
+            nextActivityType,
+            nextMaxParticipants,
+            null,
+            function.EventDate,
+            function.EndDate,
+            null
+        );
+        if (activityValidation != null)
+            return ServiceResult<EventActivityDto>.Fail(activityValidation);
 
         if (dto.Name != null) activity.Name = dto.Name.Trim();
         if (dto.Category != null) activity.Category = dto.Category.Trim();
@@ -913,6 +989,127 @@ public class EventManagementService : IEventManagementService
     #endregion
 
     #region Helpers
+
+    private static string? ValidateFunctionFields(
+        string? name,
+        string? venue,
+        DateTime eventDate,
+        DateTime? endDate,
+        bool registrationRequired,
+        DateTime? registrationDeadline,
+        int maxAttendees)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "Event name is required.";
+
+        if (string.IsNullOrWhiteSpace(venue))
+            return "Event venue is required.";
+
+        if (eventDate == default)
+            return "Event date is required.";
+
+        if (eventDate < DateTime.UtcNow)
+            return "Event date cannot be in the past.";
+
+        if (endDate.HasValue && endDate.Value <= eventDate)
+            return "Event end date must be after the event start date.";
+
+        if (maxAttendees < 0 || maxAttendees > 10000)
+            return "Max attendees must be between 0 and 10000.";
+
+        if (registrationDeadline.HasValue)
+        {
+            if (registrationDeadline.Value >= eventDate)
+                return "Registration deadline must be earlier than the event start date.";
+
+            if (registrationRequired && registrationDeadline.Value < DateTime.UtcNow)
+                return "Registration deadline cannot be in the past.";
+        }
+
+        return null;
+    }
+
+    private static string? ValidateActivities(List<CreateEventActivityDto>? activities, DateTime eventStart, DateTime? eventEnd)
+    {
+        if (activities == null)
+            return null;
+
+        for (var i = 0; i < activities.Count; i++)
+        {
+            var activity = activities[i];
+            var validation = ValidateActivity(
+                activity.Name,
+                activity.Category,
+                activity.StartTime,
+                activity.EndTime,
+                activity.ActivityType,
+                activity.MaxParticipants,
+                activity.VolunteerOpportunities,
+                eventStart,
+                eventEnd,
+                i + 1
+            );
+
+            if (validation != null)
+                return validation;
+        }
+
+        return null;
+    }
+
+    private static string? ValidateActivity(
+        string? name,
+        string? category,
+        DateTime startTime,
+        DateTime endTime,
+        string? activityType,
+        int maxParticipants,
+        List<CreateVolunteerOpportunityDto>? volunteerOpportunities,
+        DateTime eventStart,
+        DateTime? eventEnd,
+        int? activityIndex)
+    {
+        var activityLabel = activityIndex.HasValue ? $"Activity {activityIndex.Value}" : "Activity";
+
+        if (string.IsNullOrWhiteSpace(name))
+            return $"{activityLabel} name is required.";
+
+        if (string.IsNullOrWhiteSpace(category))
+            return $"{activityLabel} category is required.";
+
+        if (startTime == default || endTime == default)
+            return $"{activityLabel} start and end times are required.";
+
+        if (endTime <= startTime)
+            return $"{activityLabel} end time must be after start time.";
+
+        if (startTime < eventStart)
+            return $"{activityLabel} cannot start before event start time.";
+
+        if (eventEnd.HasValue && endTime > eventEnd.Value)
+            return $"{activityLabel} cannot end after event end time.";
+
+        if (!string.IsNullOrWhiteSpace(activityType) && !Models.ActivityType.All.Contains(activityType))
+            return $"{activityLabel} type is invalid.";
+
+        if (maxParticipants < 0 || maxParticipants > 1000)
+            return $"{activityLabel} max participants must be between 0 and 1000.";
+
+        if (volunteerOpportunities == null)
+            return null;
+
+        for (var i = 0; i < volunteerOpportunities.Count; i++)
+        {
+            var volunteer = volunteerOpportunities[i];
+            if (string.IsNullOrWhiteSpace(volunteer.RoleName))
+                return $"{activityLabel} volunteer role {i + 1} name is required.";
+
+            if (volunteer.NeededCount < 1 || volunteer.NeededCount > 200)
+                return $"{activityLabel} volunteer role {i + 1} needed count must be between 1 and 200.";
+        }
+
+        return null;
+    }
 
     private static EventActivityDto MapActivityDto(EventActivity a)
     {

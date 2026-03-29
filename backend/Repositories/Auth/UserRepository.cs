@@ -50,6 +50,19 @@ public class UserRepository
     public async Task<bool> EmailExistsAsync(string email)
         => await _context.Users.AnyAsync(u => u.Email == email);
 
+    /// <summary>
+    /// Check if email exists in either User or Admin table (cross-table check)
+    /// </summary>
+    public async Task<bool> EmailExistsGloballyAsync(string email)
+    {
+        var emailLower = email.ToLowerInvariant().Trim();
+        var existsInUsers = await _context.Users.AnyAsync(u => u.Email == emailLower);
+        if (existsInUsers) return true;
+        
+        var existsInAdmins = await _context.Admins.AnyAsync(a => a.Email == emailLower);
+        return existsInAdmins;
+    }
+
     public async Task<bool> UsernameExistsAsync(string username)
         => await _context.Users.AnyAsync(u => u.Username == username);
 

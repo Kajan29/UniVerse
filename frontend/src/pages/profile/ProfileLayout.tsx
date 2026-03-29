@@ -20,6 +20,7 @@ import {
   Home,
   Trophy
 } from 'lucide-react';
+import { getTeamDashboardPath } from '@/utils/teamDashboard';
 
 interface SidebarLinkProps {
   to: string;
@@ -52,6 +53,7 @@ function SidebarLink({ to, icon, label, end = false }: SidebarLinkProps) {
 function ProfileSidebar({ onClose }: { onClose?: () => void }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const sportsDashboardPath = getTeamDashboardPath(user?.teamRole);
 
   const handleLogout = async () => {
     await logout();
@@ -103,6 +105,19 @@ function ProfileSidebar({ onClose }: { onClose?: () => void }) {
 
       {/* Footer Actions */}
       <div className="p-4 border-t border-border space-y-2">
+        {sportsDashboardPath && (
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              navigate(sportsDashboardPath);
+              onClose?.();
+            }}
+          >
+            <Trophy className="h-5 w-5" />
+            Sports Dashboard
+          </Button>
+        )}
         <Button
           variant="ghost"
           className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
