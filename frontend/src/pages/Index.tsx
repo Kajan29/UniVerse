@@ -191,61 +191,6 @@ const Index = () => {
       {/* Upcoming Events Preview */}
       <UpcomingEventsSection />
 
-      {/* Sports Highlights */}
-      <section className="py-20 bg-navy">
-        <div className="container mx-auto px-4">
-          <SectionLabel label="Sports" />
-          <SectionHeading className="text-navy-foreground">Universe Sports Universe</SectionHeading>
-          <div className="grid lg:grid-cols-2 gap-8 mt-10">
-            <div className="bg-navy-foreground/5 border border-navy-foreground/10 rounded-xl overflow-hidden border-l-4 border-l-primary">
-              <div className="relative h-56 bg-cover bg-center" style={{ backgroundImage: "url('/images/sports-cricket.jpg')" }}>
-                <div className="absolute top-3 right-3 flex items-center gap-2 bg-success/90 text-success-foreground text-xs font-bold px-3 py-1 rounded-full">
-                  <span className="w-2 h-2 bg-success-foreground rounded-full animate-live-pulse" /> LIVE
-                </div>
-              </div>
-              <div className="p-5">
-                <h4 className="text-lg font-bold text-navy-foreground font-sans">Inter-University Cricket Tournament 2026</h4>
-                <div className="flex items-center justify-between mt-4 bg-navy-foreground/5 rounded-lg p-3">
-                  <div className="text-center">
-                    <div className="text-sm font-bold text-navy-foreground">Universe XI</div>
-                    <div className="text-2xl font-bold text-primary">245/6</div>
-                  </div>
-                  <span className="text-xs text-navy-foreground/50 font-semibold">VS</span>
-                  <div className="text-center">
-                    <div className="text-sm font-bold text-navy-foreground">Royal Lions</div>
-                    <div className="text-2xl font-bold text-navy-foreground/70">198/10</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-4">
-              {[
-                { team1: "Universe FC", team2: "City Eagles", score1: "3", score2: "1", sport: "Football", date: "Feb 28" },
-                { team1: "Universe Hoops", team2: "Thunder Hawks", score1: "78", score2: "65", sport: "Basketball", date: "Feb 25" },
-                { team1: "Universe Smash", team2: "Net Masters", score1: "21-15", score2: "21-18", sport: "Badminton", date: "Feb 22" },
-              ].map((match, i) => (
-                <div key={i} className="bg-navy-foreground/5 border border-navy-foreground/10 rounded-xl p-4 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-primary font-semibold">{match.sport}</span>
-                    <div className="text-sm text-navy-foreground font-semibold mt-1">{match.team1} vs {match.team2}</div>
-                    <span className="text-xs text-navy-foreground/50">{match.date}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-lg font-bold text-primary">{match.score1}</span>
-                    <span className="text-xs text-navy-foreground/50 mx-1">-</span>
-                    <span className="text-lg font-bold text-navy-foreground/70">{match.score2}</span>
-                  </div>
-                </div>
-              ))}
-              <div className="mt-2 text-center">
-                <ViewAllButton to="/sports" label="Explore All Sports" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Gallery Preview */}
       <section className="py-20 bg-background">
         <div className="container mx-auto px-4">

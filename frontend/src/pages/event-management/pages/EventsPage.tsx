@@ -425,10 +425,27 @@ interface AddEventModalProps {
 const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const hourOptions = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, "0"));
+  const minuteOptions = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
+  const toDateInputValue = (date: Date) => date.toISOString().slice(0, 10);
+  const today = new Date();
+  const todayDate = toDateInputValue(today);
+
+  const buildDateTime = (dateValue: string, hourValue: string, minuteValue: string): Date | null => {
+    if (!dateValue || hourValue === "" || minuteValue === "") return null;
+
+    const parsed = new Date(`${dateValue}T${hourValue}:${minuteValue}:00`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
   const [functionName, setFunctionName] = useState("");
   const [functionDescription, setFunctionDescription] = useState("");
   const [functionDate, setFunctionDate] = useState("");
+  const [functionStartHour, setFunctionStartHour] = useState("");
+  const [functionStartMinute, setFunctionStartMinute] = useState("");
   const [functionEndDate, setFunctionEndDate] = useState("");
+  const [functionEndHour, setFunctionEndHour] = useState("");
+  const [functionEndMinute, setFunctionEndMinute] = useState("");
   const [functionVenue, setFunctionVenue] = useState("");
   const [category, setCategory] = useState("Other");
 
@@ -437,7 +454,9 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
 
   const [maxAttendees, setMaxAttendees] = useState("0");
   const [registrationRequired, setRegistrationRequired] = useState(false);
-  const [registrationDeadline, setRegistrationDeadline] = useState("");
+  const [registrationDeadlineDate, setRegistrationDeadlineDate] = useState("");
+  const [registrationDeadlineHour, setRegistrationDeadlineHour] = useState("");
+  const [registrationDeadlineMinute, setRegistrationDeadlineMinute] = useState("");
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
 
@@ -479,9 +498,68 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
   };
 
   const handleCreate = async () => {
-    if (!functionName || !functionDate || !functionVenue) {
+    if (!functionName.trim() || !functionDate || functionStartHour === "" || functionStartMinute === "" || !functionVenue.trim()) {
       setError("Event name, date and venue are required.");
       return;
+    }
+
+    const startDateTime = buildDateTime(functionDate, functionStartHour, functionStartMinute);
+    if (!startDateTime) {
+      setError("Please select a valid event start date and time.");
+      return;
+    }
+
+    if (startDateTime < new Date()) {
+      setError("Event start date/time cannot be in the past.");
+      return;
+    }
+
+    let endDateTime: Date | null = null;
+    if (functionEndDate || functionEndHour !== "" || functionEndMinute !== "") {
+      if (!functionEndDate || functionEndHour === "" || functionEndMinute === "") {
+        setError("Please select complete end date and time (date, hour, and minute).");
+        return;
+      }
+
+      endDateTime = buildDateTime(functionEndDate, functionEndHour, functionEndMinute);
+      if (!endDateTime) {
+        setError("Please select a valid event end date and time.");
+        return;
+      }
+
+      if (endDateTime <= startDateTime) {
+        setError("Event end date/time must be after the start date/time.");
+        return;
+      }
+    }
+
+    let registrationDeadlineDateTime: Date | null = null;
+    if (registrationRequired) {
+      if (!registrationDeadlineDate || registrationDeadlineHour === "" || registrationDeadlineMinute === "") {
+        setError("Registration deadline is required when registration is enabled.");
+        return;
+      }
+
+      registrationDeadlineDateTime = buildDateTime(
+        registrationDeadlineDate,
+        registrationDeadlineHour,
+        registrationDeadlineMinute
+      );
+
+      if (!registrationDeadlineDateTime) {
+        setError("Please select a valid registration deadline.");
+        return;
+      }
+
+      if (registrationDeadlineDateTime < new Date()) {
+        setError("Registration deadline cannot be in the past.");
+        return;
+      }
+
+      if (registrationDeadlineDateTime >= startDateTime) {
+        setError("Registration deadline must be before event start date/time.");
+        return;
+      }
     }
 
     setCreating(true);
@@ -489,18 +567,16 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
 
     try {
       const createdEvent = await onCreate({
-        name: functionName,
-        description: functionDescription,
-        eventDate: new Date(functionDate).toISOString(),
-        endDate: functionEndDate
-          ? new Date(functionEndDate).toISOString()
-          : undefined,
-        venue: functionVenue,
+        name: functionName.trim(),
+        description: functionDescription.trim(),
+        eventDate: startDateTime.toISOString(),
+        endDate: endDateTime ? endDateTime.toISOString() : undefined,
+        venue: functionVenue.trim(),
         category,
         maxAttendees: parseInt(maxAttendees) || 0,
         registrationRequired,
-        registrationDeadline: registrationDeadline
-          ? new Date(registrationDeadline).toISOString()
+        registrationDeadline: registrationDeadlineDateTime
+          ? registrationDeadlineDateTime.toISOString()
           : undefined,
         isFeatured,
         isPublic,
@@ -648,23 +724,69 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
               <label className="text-sm font-medium text-foreground">
                 Start Date & Time *
               </label>
-              <input
-                type="datetime-local"
-                value={functionDate}
-                onChange={(e) => setFunctionDate(e.target.value)}
-                className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-              />
+              <div className="mt-1.5 grid grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  value={functionDate}
+                  min={todayDate}
+                  onChange={(e) => setFunctionDate(e.target.value)}
+                  className="col-span-1 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
+                <select
+                  value={functionStartHour}
+                  onChange={(e) => setFunctionStartHour(e.target.value)}
+                  className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                >
+                  <option value="">Hour</option>
+                  {hourOptions.map((hour) => (
+                    <option key={hour} value={hour}>{hour}</option>
+                  ))}
+                </select>
+                <select
+                  value={functionStartMinute}
+                  onChange={(e) => setFunctionStartMinute(e.target.value)}
+                  className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                >
+                  <option value="">Minute</option>
+                  {minuteOptions.map((minute) => (
+                    <option key={minute} value={minute}>{minute}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div>
               <label className="text-sm font-medium text-foreground">
                 End Date & Time
               </label>
-              <input
-                type="datetime-local"
-                value={functionEndDate}
-                onChange={(e) => setFunctionEndDate(e.target.value)}
-                className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-              />
+              <div className="mt-1.5 grid grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  value={functionEndDate}
+                  min={functionDate || todayDate}
+                  onChange={(e) => setFunctionEndDate(e.target.value)}
+                  className="col-span-1 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
+                <select
+                  value={functionEndHour}
+                  onChange={(e) => setFunctionEndHour(e.target.value)}
+                  className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                >
+                  <option value="">Hour</option>
+                  {hourOptions.map((hour) => (
+                    <option key={hour} value={hour}>{hour}</option>
+                  ))}
+                </select>
+                <select
+                  value={functionEndMinute}
+                  onChange={(e) => setFunctionEndMinute(e.target.value)}
+                  className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                >
+                  <option value="">Minute</option>
+                  {minuteOptions.map((minute) => (
+                    <option key={minute} value={minute}>{minute}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="md:col-span-2">
               <label className="text-sm font-medium text-foreground">
@@ -721,12 +843,36 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
                     <label className="text-sm font-medium text-foreground">
                       Registration Deadline
                     </label>
-                    <input
-                      type="datetime-local"
-                      value={registrationDeadline}
-                      onChange={(e) => setRegistrationDeadline(e.target.value)}
-                      className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-                    />
+                    <div className="mt-1.5 grid grid-cols-3 gap-2">
+                      <input
+                        type="date"
+                        value={registrationDeadlineDate}
+                        min={todayDate}
+                        max={functionDate || undefined}
+                        onChange={(e) => setRegistrationDeadlineDate(e.target.value)}
+                        className="col-span-1 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      />
+                      <select
+                        value={registrationDeadlineHour}
+                        onChange={(e) => setRegistrationDeadlineHour(e.target.value)}
+                        className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      >
+                        <option value="">Hour</option>
+                        {hourOptions.map((hour) => (
+                          <option key={hour} value={hour}>{hour}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={registrationDeadlineMinute}
+                        onChange={(e) => setRegistrationDeadlineMinute(e.target.value)}
+                        className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      >
+                        <option value="">Minute</option>
+                        {minuteOptions.map((minute) => (
+                          <option key={minute} value={minute}>{minute}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </div>
               )}
@@ -773,7 +919,15 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
           </Button>
           <Button
             onClick={handleCreate}
-            disabled={creating || uploadingImage || !functionName || !functionDate || !functionVenue}
+            disabled={
+              creating ||
+              uploadingImage ||
+              !functionName.trim() ||
+              !functionVenue.trim() ||
+              !functionDate ||
+              functionStartHour === "" ||
+              functionStartMinute === ""
+            }
             className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white"
           >
             {creating || uploadingImage ? (
