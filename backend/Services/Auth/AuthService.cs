@@ -464,7 +464,7 @@ public class AuthService : IAuthService
         const string purpose = "profile-password-change";
 
         var existingOtps = _context.EmailOTPs
-            .Where(o => o.Email == baseUser.Email && o.Purpose == purpose && !o.IsVerified)
+            .Where(o => o.Email == baseUser.Email && o.Purpose == purpose)
             .ToList();
         _context.EmailOTPs.RemoveRange(existingOtps);
 
@@ -496,9 +496,11 @@ public class AuthService : IAuthService
         if (baseUser == null)
             return ServiceResult.Fail("User not found.");
 
+        var sanitizedOtpCode = otpCode.Trim();
+
         const string purpose = "profile-password-change";
         var otp = _context.EmailOTPs
-            .Where(o => o.Email == baseUser.Email && o.OtpCode == otpCode && o.Purpose == purpose && !o.IsVerified)
+            .Where(o => o.Email == baseUser.Email && o.OtpCode == sanitizedOtpCode && o.Purpose == purpose && !o.IsVerified)
             .OrderByDescending(o => o.CreatedAt)
             .FirstOrDefault();
 
@@ -512,6 +514,8 @@ public class AuthService : IAuthService
             return ServiceResult.Fail("Too many attempts. Please request a new verification code.");
 
         otp.Attempts++;
+        otp.IsVerified = true;
+        otp.VerifiedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
         return ServiceResult.Ok("Verification code verified successfully.");
@@ -523,14 +527,16 @@ public class AuthService : IAuthService
         if (baseUser == null)
             return ServiceResult.Fail("User not found.");
 
+        var sanitizedOtpCode = dto.OtpCode.Trim();
+
         const string purpose = "profile-password-change";
         var otp = _context.EmailOTPs
-            .Where(o => o.Email == baseUser.Email && o.OtpCode == dto.OtpCode && o.Purpose == purpose && !o.IsVerified)
+            .Where(o => o.Email == baseUser.Email && o.OtpCode == sanitizedOtpCode && o.Purpose == purpose && o.IsVerified)
             .OrderByDescending(o => o.CreatedAt)
             .FirstOrDefault();
 
         if (otp == null)
-            return ServiceResult.Fail("Invalid verification code.");
+            return ServiceResult.Fail("Please verify OTP before changing password.");
 
         if (otp.IsExpired())
             return ServiceResult.Fail("Verification code has expired. Please request a new one.");
@@ -544,8 +550,8 @@ public class AuthService : IAuthService
         else
             await _adminRepo.UpdateAsync((AdminModel)baseUser);
 
-        otp.IsVerified = true;
-        otp.VerifiedAt = DateTime.UtcNow;
+        // Consume this OTP so it cannot be reused after password update.
+        _context.EmailOTPs.Remove(otp);
         await _context.SaveChangesAsync();
 
         try

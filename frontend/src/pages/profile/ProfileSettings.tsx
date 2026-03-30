@@ -164,7 +164,7 @@ export default function ProfileSettings() {
   };
 
   const verifyOtp = async () => {
-    const code = otpCode.join('');
+    const code = otpCode.join('').trim();
     if (code.length !== 6) {
       setPasswordError('Please enter the full 6-digit OTP code.');
       return;
@@ -190,7 +190,9 @@ export default function ProfileSettings() {
     setPasswordError('');
     setPasswordSuccess('');
 
-    if (!verifiedOtpCode) {
+    const code = verifiedOtpCode.trim();
+
+    if (!code) {
       setPasswordError('Please verify OTP before changing password.');
       return;
     }
@@ -213,7 +215,7 @@ export default function ProfileSettings() {
 
     setPasswordLoading(true);
     try {
-      await authService.changePasswordWithOtp(verifiedOtpCode, newPassword, confirmPassword);
+      await authService.changePasswordWithOtp(code, newPassword, confirmPassword);
       setNewPassword('');
       setConfirmPassword('');
       setPasswordStep('success');

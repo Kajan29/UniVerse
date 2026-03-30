@@ -36,6 +36,9 @@ public class AdminCreateUserDto
     public string? PhoneNumber { get; set; }
 
     public string? Address { get; set; }
+
+    [MinLength(8)]
+    public string? Password { get; set; } // Optional - default password will be used if not provided
 }
 
 public class UserListDto
