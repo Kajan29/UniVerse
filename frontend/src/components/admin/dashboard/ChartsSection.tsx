@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { Skeleton } from "../../ui/skeleton";
 import {
   LineChart,
   Line,
@@ -81,8 +82,25 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export const ChartsSection = ({ userGrowth, distribution, isLoading }: ChartsSectionProps) => {
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* User Growth chart skeleton — 2/3 width */}
+        <div className="lg:col-span-2 bg-card rounded-2xl p-5 shadow-card border border-border">
+          <Skeleton className="h-4 w-28 mb-1" />
+          <Skeleton className="h-3 w-48 mb-4" />
+          <Skeleton className="h-[220px] w-full rounded-xl" />
+        </div>
+        {/* Distribution pie skeleton — 1/3 width */}
+        <div className="bg-card rounded-2xl p-5 shadow-card border border-border">
+          <Skeleton className="h-4 w-24 mb-1" />
+          <Skeleton className="h-3 w-36 mb-4" />
+          <Skeleton className="h-[220px] w-full rounded-xl" />
+        </div>
+        {/* Events bar chart skeleton — full width */}
+        <div className="lg:col-span-3 bg-card rounded-2xl p-5 shadow-card border border-border">
+          <Skeleton className="h-4 w-32 mb-1" />
+          <Skeleton className="h-3 w-44 mb-4" />
+          <Skeleton className="h-[200px] w-full rounded-xl" />
+        </div>
       </div>
     );
   }

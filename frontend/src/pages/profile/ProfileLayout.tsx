@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import ProfileAvatarImage from '@/components/profile/ProfileAvatarImage';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import {
   User,
@@ -142,9 +143,88 @@ function ProfileSidebar({ onClose }: { onClose?: () => void }) {
   );
 }
 
+function ProfileLayoutSkeleton() {
+  return (
+    <div className="min-h-screen bg-background flex">
+      {/* Sidebar skeleton */}
+      <div className="hidden lg:block fixed top-0 left-0 h-screen w-72 bg-card border-r border-border">
+        {/* Profile header */}
+        <div className="p-6 border-b border-border">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-16 w-16 rounded-full flex-shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+          </div>
+        </div>
+        {/* Nav links */}
+        <div className="p-4 space-y-1">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="flex items-center gap-3 px-4 py-3 rounded-lg">
+              <Skeleton className="h-5 w-5 rounded flex-shrink-0" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+          ))}
+        </div>
+        {/* Footer */}
+        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-border space-y-2">
+          <Skeleton className="h-10 w-full rounded-lg" />
+          <Skeleton className="h-10 w-full rounded-lg" />
+        </div>
+      </div>
+      {/* Content area skeleton */}
+      <main className="flex-1 lg:ml-72 p-4 md:p-6 lg:p-8">
+        {/* Hero card */}
+        <div className="rounded-xl border bg-card overflow-hidden mb-6">
+          <Skeleton className="h-40 w-full rounded-none" />
+          <div className="px-6 pb-6">
+            <div className="flex items-end gap-4 -mt-10 mb-4">
+              <Skeleton className="h-24 w-24 rounded-full border-4 border-background flex-shrink-0" />
+              <div className="pb-2 flex-1 space-y-2">
+                <Skeleton className="h-6 w-48" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <Skeleton className="h-9 w-28 rounded-md pb-2 flex-shrink-0" />
+            </div>
+          </div>
+        </div>
+        {/* Stat cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="rounded-xl border bg-card p-4 text-center space-y-2">
+              <Skeleton className="h-8 w-8 rounded-full mx-auto" />
+              <Skeleton className="h-6 w-10 mx-auto" />
+              <Skeleton className="h-3 w-20 mx-auto" />
+            </div>
+          ))}
+        </div>
+        {/* Two info cards */}
+        <div className="grid md:grid-cols-2 gap-6">
+          {[1, 2].map((i) => (
+            <div key={i} className="rounded-xl border bg-card p-6 space-y-4">
+              <Skeleton className="h-5 w-36" />
+              {[1, 2, 3].map((j) => (
+                <div key={j} className="flex items-center gap-3">
+                  <Skeleton className="h-4 w-4 rounded flex-shrink-0" />
+                  <Skeleton className="h-4 flex-1" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}
+
 export default function ProfileLayout() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isLoading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  if (isLoading) {
+    return <ProfileLayoutSkeleton />;
+  }
 
   if (isAdmin()) {
     return <Navigate to="/admin/profile" replace />;

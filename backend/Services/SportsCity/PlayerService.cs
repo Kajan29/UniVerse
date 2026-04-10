@@ -7,9 +7,9 @@ namespace UniVerse.Api.Services.SportsCity
 {
     public class PlayerService : IPlayerService
     {
-        private readonly SportsDbContext _context;
+        private readonly AppDbContext _context;
 
-        public PlayerService(SportsDbContext context)
+        public PlayerService(AppDbContext context)
         {
             _context = context;
         }

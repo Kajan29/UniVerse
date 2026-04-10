@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext';
 import { Link, useNavigate, Navigate } from 'react-router-dom';
+import { Skeleton } from '../components/ui/skeleton';
 import { getTeamDashboardPath } from '../utils/teamDashboard';
 
 const roleDescriptions: Record<string, string> = {
@@ -26,11 +27,48 @@ function Dashboard() {
   // Wait for authentication to load before checking redirects
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
-        </div>
+      <div className="min-h-screen bg-gray-100">
+        {/* Header skeleton */}
+        <header className="bg-gradient-to-r from-slate-900 to-slate-800 shadow-lg sticky top-0 z-50">
+          <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <Skeleton className="h-7 w-32 bg-white/10" />
+            <div className="flex items-center gap-4">
+              <div className="hidden sm:block space-y-1.5">
+                <Skeleton className="h-4 w-28 bg-white/10" />
+                <Skeleton className="h-3 w-20 bg-white/10" />
+              </div>
+              <Skeleton className="h-10 w-10 rounded-xl bg-white/10" />
+              <Skeleton className="h-9 w-20 rounded-lg bg-white/10" />
+            </div>
+          </div>
+        </header>
+        <main className="max-w-7xl mx-auto px-6 py-8 space-y-8">
+          {/* Welcome banner skeleton */}
+          <Skeleton className="h-36 w-full rounded-2xl" />
+          {/* Club cards skeleton */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-32 rounded-2xl" />
+            ))}
+          </div>
+          {/* User info skeleton */}
+          <Skeleton className="h-6 w-40" />
+          <div className="bg-white rounded-2xl p-6 shadow-sm">
+            <Skeleton className="h-5 w-40 mb-4" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} className="h-16 rounded-xl" />
+              ))}
+            </div>
+          </div>
+          {/* Quick links skeleton */}
+          <Skeleton className="h-5 w-32" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2].map((i) => (
+              <Skeleton key={i} className="h-20 rounded-xl" />
+            ))}
+          </div>
+        </main>
       </div>
     );
   }

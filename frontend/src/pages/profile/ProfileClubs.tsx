@@ -84,11 +84,43 @@ export default function ProfileClubs() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-48" />
+      <div className="space-y-6 max-w-4xl">
+        {/* Title */}
+        <div className="space-y-1.5">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-80" />
+        </div>
+        {/* Leadership highlight card */}
+        <div className="rounded-xl border bg-card p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-5 w-5 rounded" />
+            <Skeleton className="h-5 w-40" />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {[1, 2].map((i) => (
+              <Skeleton key={i} className="h-10 w-48 rounded-lg" />
+            ))}
+          </div>
+        </div>
+        {/* Tab strip */}
+        <Skeleton className="h-10 w-full rounded-lg" />
+        {/* Membership cards grid */}
         <div className="grid md:grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-32" />
+            <div key={i} className="rounded-xl border bg-card overflow-hidden">
+              <div className="h-2 w-full bg-muted" />
+              <div className="p-6 flex items-start gap-4">
+                <Skeleton className="w-12 h-12 rounded-lg flex-shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-5 w-40" />
+                  <div className="flex gap-2">
+                    <Skeleton className="h-5 w-24 rounded-full" />
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                  </div>
+                  <Skeleton className="h-4 w-32" />
+                </div>
+              </div>
+            </div>
           ))}
         </div>
       </div>

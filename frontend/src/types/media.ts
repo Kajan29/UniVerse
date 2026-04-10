@@ -102,7 +102,7 @@ export interface PosterDesignJson {
 
 export interface PosterDesignElement {
   id: string;
-  type: 'text' | 'image' | 'shape';
+  type: 'text' | 'image' | 'shape' | 'html';
   x: number;
   y: number;
   width: number;

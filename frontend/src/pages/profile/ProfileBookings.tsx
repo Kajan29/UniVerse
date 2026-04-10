@@ -131,14 +131,53 @@ export default function ProfileBookings() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid sm:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24" />
+      <div className="space-y-6 max-w-4xl">
+        {/* Page title */}
+        <div className="space-y-1.5">
+          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        {/* 3 stat cards */}
+        <div className="grid grid-cols-3 gap-4">
+          {['blue', 'orange', 'green'].map((c) => (
+            <div key={c} className="rounded-xl border bg-card p-4 text-center space-y-2">
+              <Skeleton className="h-8 w-8 rounded-full mx-auto" />
+              <Skeleton className="h-7 w-10 mx-auto" />
+              <Skeleton className="h-3 w-24 mx-auto" />
+            </div>
           ))}
         </div>
-        <Skeleton className="h-96" />
+        {/* Filter bar */}
+        <div className="rounded-xl border bg-card p-4">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <Skeleton className="flex-1 h-10 rounded-md" />
+            <Skeleton className="w-full sm:w-48 h-10 rounded-md" />
+          </div>
+        </div>
+        {/* Tab strip */}
+        <Skeleton className="h-10 w-full rounded-lg" />
+        {/* Booking card grid */}
+        <div className="grid md:grid-cols-2 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="rounded-xl border bg-card overflow-hidden">
+              <div className="h-1 w-full bg-muted rounded-t-xl" />
+              <div className="p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <Skeleton className="w-9 h-9 rounded-lg flex-shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-5 w-24 rounded-full" />
+                  </div>
+                  <Skeleton className="h-6 w-20 rounded-full flex-shrink-0" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-full" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

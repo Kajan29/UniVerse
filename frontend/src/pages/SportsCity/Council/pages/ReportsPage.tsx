@@ -4,6 +4,7 @@ import CouncilPageShell from '../CouncilPageShell';
 import { useAuth } from '../../../../context/AuthContext';
 import { resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { BookingTrendPoint, DashboardSummary } from '../../../../services/sportsCouncilService';
+import { Skeleton } from '../../../../components/ui/skeleton';
 
 interface PostedReport {
   id: number;
@@ -126,7 +127,25 @@ const ReportsPage: React.FC = () => {
 
       {error && <div className="council-card text-rose-700 font-semibold">{error}</div>}
       {loading ? (
-        <div className="council-card">Loading reports...</div>
+        <div className="council-grid council-grid-2">
+          <div className="council-card space-y-3">
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-72 w-full rounded-lg" />
+          </div>
+          <div className="council-card space-y-3">
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-4 w-full" />
+            <div className="space-y-3 mt-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                  <Skeleton className="h-3 w-28" />
+                  <Skeleton className="h-7 w-16" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="council-grid council-grid-2">
           <section className="council-card">

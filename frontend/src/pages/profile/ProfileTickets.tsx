@@ -95,14 +95,55 @@ export default function ProfileTickets() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid sm:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24" />
+      <div className="space-y-6 max-w-4xl">
+        {/* Title + action button */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1.5">
+            <Skeleton className="h-8 w-52" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <Skeleton className="h-10 w-32 rounded-md" />
+        </div>
+        {/* 3 stat cards */}
+        <div className="grid grid-cols-3 gap-4">
+          {['blue', 'yellow', 'green'].map((c) => (
+            <div key={c} className="rounded-xl border bg-card p-4 text-center space-y-2">
+              <Skeleton className="h-8 w-10 mx-auto" />
+              <Skeleton className="h-3 w-20 mx-auto" />
+            </div>
           ))}
         </div>
-        <Skeleton className="h-96" />
+        {/* Filter bar */}
+        <div className="rounded-xl border bg-card p-4">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <Skeleton className="flex-1 h-10 rounded-md" />
+            <Skeleton className="w-full sm:w-48 h-10 rounded-md" />
+          </div>
+        </div>
+        {/* Tickets list card */}
+        <div className="rounded-xl border bg-card overflow-hidden">
+          <div className="p-6 border-b space-y-1">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+          <div className="p-6 space-y-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="p-4 border rounded-lg space-y-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+                <Skeleton className="h-5 w-3/4" />
+                <div className="flex gap-4">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Facility, CreateBookingRequest, AvailableSlot } from '../../types/booking';
 import { facilitiesApi, bookingsApi } from '../../services/bookingService';
 import { ArrowLeft, MapPin, Users, Clock, DollarSign, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Skeleton } from '../../components/ui/skeleton';
 
 export default function FacilityDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -86,8 +87,35 @@ export default function FacilityDetailPage() {
 
   if (loading || !facility) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="container mx-auto px-4 py-8">
+        <Skeleton className="h-5 w-36 mb-6" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Facility details skeleton */}
+          <div className="bg-white rounded-xl shadow-lg p-6 space-y-4">
+            <div className="flex items-start justify-between mb-2">
+              <Skeleton className="h-9 w-48" />
+              <Skeleton className="h-8 w-24 rounded-full" />
+            </div>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
+            <div className="space-y-3 mt-2">
+              {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-5 w-full" />)}
+            </div>
+            <Skeleton className="h-24 w-full rounded-lg mt-4" />
+          </div>
+          {/* Booking form skeleton */}
+          <div className="bg-white rounded-xl shadow-lg p-6 space-y-4">
+            <Skeleton className="h-8 w-44 mb-2" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+            <div className="grid grid-cols-2 gap-4">
+              <Skeleton className="h-10 w-full rounded-lg" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </div>
+            <Skeleton className="h-10 w-full rounded-lg" />
+            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-12 w-full rounded-lg" />
+          </div>
+        </div>
       </div>
     );
   }

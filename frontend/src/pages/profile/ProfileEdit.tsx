@@ -369,8 +369,84 @@ export default function ProfileEdit() {
   if (loading) {
     return (
       <div className="space-y-6 max-w-3xl">
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-96 w-full" />
+        {/* Title */}
+        <div className="space-y-1.5">
+          <Skeleton className="h-8 w-36" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        {/* Profile picture card */}
+        <div className="rounded-xl border bg-card overflow-hidden">
+          <div className="p-6 border-b space-y-1">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-5 rounded" />
+              <Skeleton className="h-5 w-36" />
+            </div>
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <div className="p-6">
+            <div className="flex flex-col sm:flex-row items-center gap-6">
+              <Skeleton className="h-32 w-32 rounded-full flex-shrink-0" />
+              <div className="space-y-3">
+                <Skeleton className="h-9 w-40 rounded-md" />
+                <Skeleton className="h-4 w-56" />
+              </div>
+            </div>
+          </div>
+        </div>
+        {/* Personal info form card */}
+        <div className="rounded-xl border bg-card overflow-hidden">
+          <div className="p-6 border-b space-y-1">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-5 rounded" />
+              <Skeleton className="h-5 w-44" />
+            </div>
+            <Skeleton className="h-4 w-48" />
+          </div>
+          <div className="p-6 space-y-6">
+            {/* First/Last name row */}
+            <div className="grid sm:grid-cols-2 gap-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="space-y-2">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+              ))}
+            </div>
+            {/* Phone/Gender row */}
+            <div className="grid sm:grid-cols-2 gap-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="space-y-2">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+              ))}
+            </div>
+            {/* DOB/Department row */}
+            <div className="grid sm:grid-cols-2 gap-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="space-y-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+              ))}
+            </div>
+            {/* Address */}
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-10 w-full rounded-md" />
+            </div>
+            {/* Bio */}
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-10" />
+              <Skeleton className="h-24 w-full rounded-md" />
+            </div>
+            {/* Action buttons */}
+            <div className="flex justify-end gap-4">
+              <Skeleton className="h-10 w-24 rounded-md" />
+              <Skeleton className="h-10 w-32 rounded-md" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }

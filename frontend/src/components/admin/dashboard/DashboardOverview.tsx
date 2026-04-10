@@ -7,6 +7,7 @@ import {
 import { cn } from "../../../utils/cn";
 import { ChartsSection } from "./ChartsSection";
 import { QuickActions } from "./QuickActions";
+import { Skeleton } from "../../ui/skeleton";
 
 const API_BASE = "/api/admin";
 
@@ -176,9 +177,15 @@ export const DashboardOverview = () => {
       {/* Stats grid */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {isLoading ? (
-          <div className="col-span-full flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-          </div>
+          <>
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="bg-card rounded-2xl p-4 border border-border shadow-card">
+                <Skeleton className="w-10 h-10 rounded-xl mb-3" />
+                <Skeleton className="h-3 w-20 mb-2" />
+                <Skeleton className="h-7 w-14" />
+              </div>
+            ))}
+          </>
         ) : (
           statsDisplay.map((stat) => {
             const Icon = iconMap[stat.icon];

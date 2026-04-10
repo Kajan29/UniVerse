@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Facility } from '../../types/booking';
 import { facilitiesApi } from '../../services/bookingService';
 import { Calendar, MapPin, Users, Clock, DollarSign, ChevronRight } from 'lucide-react';
+import { Skeleton } from '../../components/ui/skeleton';
 
 export default function FacilitiesPage() {
   const [facilities, setFacilities] = useState<Facility[]>([]);
@@ -35,8 +36,35 @@ export default function FacilitiesPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="container mx-auto px-4 py-8">
+        <div className="mb-8">
+          <Skeleton className="h-9 w-52 mb-2" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        {/* Sport filter chips */}
+        <div className="mb-8 flex flex-wrap gap-2">
+          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-9 w-24 rounded-full" />)}
+        </div>
+        {/* Facility card grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="bg-white rounded-xl shadow-md overflow-hidden">
+              <Skeleton className="h-48 w-full rounded-none" />
+              <div className="p-6 space-y-3">
+                <div className="flex items-start justify-between">
+                  <Skeleton className="h-6 w-36" />
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+                <div className="space-y-2">
+                  {[1, 2, 3, 4].map((j) => <Skeleton key={j} className="h-4 w-full" />)}
+                </div>
+                <Skeleton className="h-10 w-full rounded-lg mt-2" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

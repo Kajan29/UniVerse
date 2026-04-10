@@ -11,6 +11,7 @@ import Footer from "@/components/landing/Footer";
 import StudyPlaceBooking from "@/components/landing/StudyPlaceBooking";
 import FeaturedEventCard from "@/components/landing/FeaturedEventCard";
 import UpcomingEventsSection from "@/components/landing/UpcomingEventsSection";
+import FeaturedPostersSection from "@/components/landing/FeaturedPostersSection";
 import { mediaGalleryService } from "@/services/mediaGalleryService";
 import type { GalleryImage } from "@/types/media";
 
@@ -144,6 +145,9 @@ const Index = () => {
 
       {/* Announcement Ticker */}
       <AnnouncementTicker />
+
+      {/* Featured AI Posters Section */}
+      <FeaturedPostersSection />
 
       {/* Quick Navigation Cards */}
       <section className="py-20 bg-background">

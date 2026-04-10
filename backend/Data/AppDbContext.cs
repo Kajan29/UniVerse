@@ -48,6 +48,9 @@ public class AppDbContext : DbContext
     public DbSet<StudentMonthlyPoints> StudentMonthlyPoints { get; set; }
     public DbSet<StudentSportPoints> StudentSportPoints { get; set; }
     public DbSet<SportsBooking> SportsBookings { get; set; }
+    public DbSet<Sport> Sports { get; set; }
+    public DbSet<Team> Teams { get; set; }
+    public DbSet<Player> Players { get; set; }
     public DbSet<BookingConnectedPlayer> BookingConnectedPlayers { get; set; }
 
     // Sports Council tables
@@ -501,6 +504,11 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.CreatedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            entity.Property(e => e.IsPublished).HasDefaultValue(false);
+            entity.Property(e => e.SlotIndex);
+            entity.HasIndex(e => e.IsPublished);
+            entity.HasIndex(e => e.SlotIndex);
         });
 
         // Facility configuration
@@ -542,6 +550,39 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.ApprovedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // StudentMonthlyPoints configuration
+        modelBuilder.Entity<Sport>(entity =>
+        {
+            entity.ToTable("sports");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<Team>(entity =>
+        {
+            entity.ToTable("teams");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.HasOne(e => e.Sport)
+                .WithMany()
+                .HasForeignKey(e => e.SportId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Player>(entity =>
+        {
+            entity.ToTable("players");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.FullName).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Role).IsRequired().HasMaxLength(50);
+            entity.HasOne(e => e.Team)
+                .WithMany(t => t.Players)
+                .HasForeignKey(e => e.TeamId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // StudentMonthlyPoints configuration

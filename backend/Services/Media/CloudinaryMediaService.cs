@@ -1,6 +1,7 @@
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using Microsoft.Extensions.Options;
+using System.Text.RegularExpressions;
 
 namespace UniVerse.Api.Services.Media;
 
@@ -27,6 +28,42 @@ public class CloudinaryMediaService : ICloudinaryMediaService
         {
             File = new FileDescription(file.FileName, stream),
             Folder = "universe/gallery",
+            UseFilename = true,
+            UniqueFilename = true,
+            Overwrite = false
+        };
+
+        var result = await _cloudinary.UploadAsync(uploadParams, cancellationToken);
+        if (result.Error != null)
+        {
+            throw new InvalidOperationException(result.Error.Message);
+        }
+
+        return new CloudinaryUploadResult
+        {
+            SecureUrl = result.SecureUrl?.ToString() ?? string.Empty,
+            PublicId = result.PublicId,
+            Width = result.Width,
+            Height = result.Height,
+            Bytes = result.Bytes,
+            Format = result.Format
+        };
+    }
+
+    public async Task<CloudinaryUploadResult> UploadBase64ImageAsync(string imageBase64, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(imageBase64))
+        {
+            throw new InvalidOperationException("Poster image data is empty.");
+        }
+
+        var (bytes, extension) = DecodeBase64Image(imageBase64);
+        await using var stream = new MemoryStream(bytes);
+
+        var uploadParams = new ImageUploadParams
+        {
+            File = new FileDescription($"poster_{Guid.NewGuid():N}.{extension}", stream),
+            Folder = "universe/posters",
             UseFilename = true,
             UniqueFilename = true,
             Overwrite = false
@@ -128,6 +165,37 @@ public class CloudinaryMediaService : ICloudinaryMediaService
         if (result.Error != null)
         {
             throw new InvalidOperationException(result.Error.Message);
+        }
+    }
+
+    private static (byte[] Bytes, string Extension) DecodeBase64Image(string imageBase64)
+    {
+        var trimmed = imageBase64.Trim();
+        var dataUrlMatch = Regex.Match(trimmed, @"^data:image/(?<ext>[a-zA-Z0-9]+);base64,(?<data>.+)$", RegexOptions.Singleline);
+
+        string base64Data;
+        string extension;
+
+        if (dataUrlMatch.Success)
+        {
+            extension = dataUrlMatch.Groups["ext"].Value.ToLowerInvariant();
+            base64Data = dataUrlMatch.Groups["data"].Value;
+        }
+        else
+        {
+            extension = "jpg";
+            base64Data = trimmed;
+        }
+
+        var compact = Regex.Replace(base64Data, @"\s+", string.Empty);
+
+        try
+        {
+            return (Convert.FromBase64String(compact), extension);
+        }
+        catch (FormatException ex)
+        {
+            throw new InvalidOperationException("Poster image is not valid base64 data.", ex);
         }
     }
 }

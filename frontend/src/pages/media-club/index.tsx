@@ -8,6 +8,8 @@ import GalleryManagement from './GalleryManagement';
 import MemberAnalytics from './MemberAnalytics';
 import MediaHeroBuilderPage from './HeroBuilderPage';
 import AIPosterGenerator from './AIPosterGenerator';
+import AIPosterManagement from './AIPosterManagement';
+import AIPosterPublish from './AIPosterPublish';
 
 const MediaModule: React.FC = () => {
   const { isClubLeader, isAdmin } = useAuth();
@@ -25,6 +27,8 @@ const MediaModule: React.FC = () => {
         <Route path="analytics" element={<MemberAnalytics />} />
         <Route path="hero" element={<MediaHeroBuilderPage />} />
         <Route path="ai-poster" element={<AIPosterGenerator />} />
+        <Route path="ai-poster-management" element={<AIPosterManagement />} />
+        <Route path="ai-poster-publish" element={<AIPosterPublish />} />
       </Route>
       <Route path="*" element={<Navigate to="/media" replace />} />
     </Routes>

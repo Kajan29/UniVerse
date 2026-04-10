@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Booking, ApproveBookingRequest } from '../../types/booking';
 import { bookingsApi } from '../../services/bookingService';
 import { Calendar, Clock, Users, DollarSign, CheckCircle, XCircle, User, Mail } from 'lucide-react';
+import { Skeleton } from '../../components/ui/skeleton';
 
 export default function AdminBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -88,8 +89,38 @@ export default function AdminBookingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="container mx-auto px-4 py-8 space-y-6">
+        {/* Title */}
+        <div className="space-y-2">
+          <Skeleton className="h-9 w-52" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        {/* Tab strip */}
+        <div className="flex gap-2">
+          <Skeleton className="h-11 w-44 rounded-lg" />
+          <Skeleton className="h-11 w-36 rounded-lg" />
+        </div>
+        {/* Table */}
+        <div className="rounded-xl border overflow-hidden">
+          <div className="bg-gray-50 grid grid-cols-6 gap-4 px-4 py-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <Skeleton key={i} className="h-4" />
+            ))}
+          </div>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="grid grid-cols-6 gap-4 px-4 py-4 border-t">
+              <Skeleton className="h-4" />
+              <Skeleton className="h-4" />
+              <Skeleton className="h-4" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-4" />
+              <div className="flex gap-2">
+                <Skeleton className="h-8 w-16 rounded-md" />
+                <Skeleton className="h-8 w-16 rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

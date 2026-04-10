@@ -32,6 +32,7 @@ import {
   type SupportTicketCategory,
   type SupportTicketPriority,
 } from "@/types/supportTicket";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const MIN_DESCRIPTION_LENGTH = 10;
 
@@ -291,11 +292,27 @@ const SupportTickets = () => {
               </div>
 
               {loading ? (
-                <Card className="border-border shadow-card">
-                  <CardContent className="py-12 text-center text-sm text-muted-foreground">
-                    Loading your ticket history...
-                  </CardContent>
-                </Card>
+                <div className="space-y-4">
+                  {[1, 2, 3].map((i) => (
+                    <Card key={i} className="border-border shadow-card">
+                      <CardContent className="p-5 space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Skeleton className="h-5 w-20 rounded-full" />
+                          <Skeleton className="h-5 w-16 rounded-full" />
+                          <Skeleton className="h-5 w-24 rounded-full" />
+                          <Skeleton className="h-5 w-28" />
+                        </div>
+                        <Skeleton className="h-6 w-3/4" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-4/5" />
+                        <div className="flex gap-6">
+                          <Skeleton className="h-4 w-32" />
+                          <Skeleton className="h-4 w-28" />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
               ) : tickets.length === 0 ? (
                 <Card className="border-dashed border-border shadow-card">
                   <CardContent className="py-12 text-center">

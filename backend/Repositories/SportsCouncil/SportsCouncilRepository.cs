@@ -12,13 +12,11 @@ namespace UniVerse.Api.Repositories.SportsCouncil;
 public class SportsCouncilRepository : ISportsCouncilRepository
 {
     private readonly AppDbContext _appDbContext;
-    private readonly SportsDbContext _sportsDbContext;
     private bool _councilTablesEnsured;
 
-    public SportsCouncilRepository(AppDbContext appDbContext, SportsDbContext sportsDbContext)
+    public SportsCouncilRepository(AppDbContext appDbContext)
     {
         _appDbContext = appDbContext;
-        _sportsDbContext = sportsDbContext;
     }
 
     public async Task<List<User>> GetUsersAsync()
@@ -352,10 +350,10 @@ public class SportsCouncilRepository : ISportsCouncilRepository
     }
 
     public async Task<List<Team>> GetTeamsAsync()
-        => await _sportsDbContext.Teams.Include(t => t.Players).AsNoTracking().ToListAsync();
+        => await _appDbContext.Teams.Include(t => t.Players).AsNoTracking().ToListAsync();
 
     public async Task<List<Player>> GetPlayersAsync()
-        => await _sportsDbContext.Players.AsNoTracking().ToListAsync();
+        => await _appDbContext.Players.AsNoTracking().ToListAsync();
 
     public async Task<List<CouncilEvent>> GetEventsAsync()
     {

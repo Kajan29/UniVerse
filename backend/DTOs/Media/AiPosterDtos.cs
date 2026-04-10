@@ -17,6 +17,8 @@ public class GeneratePosterRequest
 
 public class SavePosterDesignRequest
 {
+    public int? DesignId { get; set; }
+
     [Required]
     public PosterDesignJson Design { get; set; } = new();
 
@@ -32,6 +34,8 @@ public class SavePosterDesignRequest
 
     [MaxLength(1000)]
     public string? ImageUrl { get; set; }
+
+    public string? ImageBase64 { get; set; }
 }
 
 public class PosterDesignResponse

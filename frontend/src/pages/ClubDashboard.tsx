@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { clubPositionService } from '../services/clubPositionService';
 import type { ClubSummary, HighPositionHolder, PositionHolder } from '../types/clubManagement';
 import { getPositionColor } from '../types/clubManagement';
+import { Skeleton } from '../components/ui/skeleton';
 
 interface FixResult {
   totalFixed: number;
@@ -87,8 +88,31 @@ export default function ClubDashboard() {
 
   if (loading) {
     return (
-      <div className="container" style={{ padding: '24px', textAlign: 'center' }}>
-        <p>Loading club data...</p>
+      <div className="container" style={{ padding: '24px' }}>
+        <div style={{ marginBottom: '24px' }} className="space-y-2">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        {/* Stats row */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
+          {[1, 2, 3].map((i) => (
+            <div key={i} style={{ padding: '16px', borderRadius: '8px', border: '1px solid #e5e7eb', background: '#fff' }} className="space-y-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-8 w-12" />
+            </div>
+          ))}
+        </div>
+        {/* Table skeleton */}
+        <div style={{ borderRadius: '8px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+          <div style={{ padding: '12px 16px', background: '#f9fafb', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+            {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-4" />)}
+          </div>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} style={{ padding: '12px 16px', borderTop: '1px solid #e5e7eb', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+              {[1, 2, 3, 4].map((j) => <Skeleton key={j} className="h-4" />)}
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

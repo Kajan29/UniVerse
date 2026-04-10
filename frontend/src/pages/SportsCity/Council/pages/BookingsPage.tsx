@@ -4,6 +4,7 @@ import CouncilPageShell from '../CouncilPageShell';
 import { useAuth } from '../../../../context/AuthContext';
 import { resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { CouncilBookingItem } from '../../../../services/sportsCouncilService';
+import { Skeleton } from '../../../../components/ui/skeleton';
 
 const BookingsPage: React.FC = () => {
   const { user } = useAuth();
@@ -93,7 +94,22 @@ const BookingsPage: React.FC = () => {
         </div>
 
         {error && <div className="text-rose-700 font-semibold mt-3">{error}</div>}
-        {loading && <div className="mt-3">Loading bookings...</div>}
+        {loading && (
+          <div className="mt-4 space-y-2">
+            <div className="grid grid-cols-5 gap-3 pb-2 border-b border-slate-200">
+              {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-3 w-16" />)}
+            </div>
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="grid grid-cols-5 gap-3 py-2.5">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-10" />
+              </div>
+            ))}
+          </div>
+        )}
 
         {!loading && (
           <div className="overflow-x-auto mt-4">

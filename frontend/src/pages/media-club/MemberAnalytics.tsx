@@ -5,6 +5,7 @@ import {
   Image, Users, HardDrive, TrendingUp, RefreshCw, AlertCircle,
   Loader2
 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, BarChart, Bar,
@@ -49,9 +50,60 @@ const MemberAnalytics: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-        <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
-        <p className="text-gray-600">Loading analytics data...</p>
+      <div className="space-y-8">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-44" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-10 rounded-lg" />
+            <Skeleton className="h-10 w-36 rounded-lg" />
+          </div>
+        </div>
+        {/* 4 stat cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="bg-white rounded-xl shadow border border-gray-200 p-5 space-y-3">
+              <div className="flex items-center gap-3">
+                <Skeleton className="w-10 h-10 rounded-lg flex-shrink-0" />
+                <div className="space-y-1.5">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-6 w-12" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {/* Charts row */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm border border-gray-200 space-y-4">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-56 w-full rounded-xl" />
+          </div>
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-200 space-y-4">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-44 w-full rounded-xl" />
+          </div>
+        </div>
+        {/* Members table */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200">
+          <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-9 w-48 rounded-lg" />
+          </div>
+          <div className="divide-y divide-gray-100">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="px-5 py-3.5 flex items-center gap-4">
+                <Skeleton className="w-8 h-8 rounded-full flex-shrink-0" />
+                <Skeleton className="flex-1 h-4" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

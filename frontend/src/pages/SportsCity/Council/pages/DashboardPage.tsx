@@ -5,6 +5,7 @@ import CouncilPageShell from '../CouncilPageShell';
 import { useAuth } from '../../../../context/AuthContext';
 import { resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { BookingTrendPoint, DashboardSummary } from '../../../../services/sportsCouncilService';
+import { Skeleton } from '../../../../components/ui/skeleton';
 
 const quickModules = [
   { label: 'Booking Desk', to: '/sports-manage/bookings' },
@@ -60,7 +61,34 @@ const DashboardPage: React.FC = () => {
       </section>
 
       {error && <div className="council-card text-rose-700 font-semibold">{error}</div>}
-      {loading && <div className="council-card">Loading dashboard...</div>}
+      {loading && (
+        <>
+          <div className="council-grid council-grid-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="council-card space-y-2">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-9 w-16" />
+              </div>
+            ))}
+          </div>
+          <div className="council-grid council-grid-2">
+            <div className="council-card space-y-3">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-72 w-full rounded-lg" />
+            </div>
+            <div className="council-card space-y-3">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-full" />
+              <div className="grid grid-cols-2 gap-3 mt-4">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                  <Skeleton key={i} className="h-10 rounded-xl" />
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {!loading && summary && (
         <>

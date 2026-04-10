@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { adminSettingsService, SystemSettings, UpdateSystemSettings } from "../../../services/adminSettingsService";
+import { Skeleton } from "../../ui/skeleton";
 import { toast } from "sonner";
 
 interface SettingSection {
@@ -406,9 +407,39 @@ export const SettingsPage = () => {
 
       {/* Loading State */}
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <span className="ml-3 text-muted-foreground">Loading settings...</span>
+        <div className="grid lg:grid-cols-4 gap-6">
+          {/* Sidebar nav skeleton */}
+          <div className="lg:col-span-1 space-y-1">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className="h-10 w-full rounded-lg" />
+            ))}
+          </div>
+          {/* Settings content skeleton */}
+          <div className="lg:col-span-3">
+            <div className="bg-card border border-border rounded-xl p-6 space-y-6">
+              <Skeleton className="h-6 w-48" />
+              <div className="space-y-4">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-10 w-full rounded-lg" />
+                  </div>
+                ))}
+                <div className="grid grid-cols-2 gap-4">
+                  {[1, 2].map((i) => (
+                    <div key={i} className="space-y-2">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-10 w-full rounded-lg" />
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-24 w-full rounded-lg" />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       ) : (
         /* Main Content */

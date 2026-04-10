@@ -38,6 +38,7 @@ import {
 } from "recharts";
 import { cn } from "../../../utils/cn";
 import { mediaAnalyticsService, type MediaAnalyticsResponse } from "../../../services/mediaAnalyticsService";
+import { Skeleton } from "../../ui/skeleton";
 import { eventManagementService } from "../../../services/eventManagementService";
 import { studyAreaBookingService, type StudyAreaAdminBookingSummary } from "../../../services/studyAreaBookingService";
 import type { EventDashboardStats, EventFunctionListItem } from "../../../types/eventManagement";
@@ -290,9 +291,52 @@ export const ReportsAnalyticsPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center h-96">
-        <Loader2 className="w-10 h-10 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground">Loading analytics data...</p>
+      <div className="space-y-8">
+        {/* Header skeleton */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-52" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-64 rounded-xl" />
+            <Skeleton className="h-10 w-24 rounded-xl" />
+            <Skeleton className="h-10 w-32 rounded-xl" />
+          </div>
+        </div>
+        {/* Overview stats skeleton — 6 cards */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="bg-card rounded-2xl p-4 border border-border shadow-card">
+              <Skeleton className="w-9 h-9 rounded-xl mb-3" />
+              <Skeleton className="h-7 w-14 mb-1" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          ))}
+        </div>
+        {/* Charts row skeleton */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 bg-card rounded-2xl p-5 border border-border shadow-card">
+            <Skeleton className="h-4 w-36 mb-1" />
+            <Skeleton className="h-3 w-48 mb-4" />
+            <Skeleton className="h-56 w-full rounded-xl" />
+          </div>
+          <div className="bg-card rounded-2xl p-5 border border-border shadow-card">
+            <Skeleton className="h-4 w-28 mb-1" />
+            <Skeleton className="h-3 w-36 mb-4" />
+            <Skeleton className="h-56 w-full rounded-xl" />
+          </div>
+        </div>
+        {/* Second charts row skeleton */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {[1, 2].map((i) => (
+            <div key={i} className="bg-card rounded-2xl p-5 border border-border shadow-card">
+              <Skeleton className="h-4 w-40 mb-1" />
+              <Skeleton className="h-3 w-52 mb-4" />
+              <Skeleton className="h-48 w-full rounded-xl" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Users, Search, Crown, Shield, Award, FileText, UserPlus,
-  X, AlertCircle, CheckCircle2, Loader2, RefreshCw,
+  X, AlertCircle, CheckCircle2, Loader2, RefreshCw, UserPlus,
   Building2, Edit2, UserMinus, AlertTriangle
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useToast } from "../../../hooks";
+import { Skeleton } from "../../ui/skeleton";
 import { clubPositionService } from "../../../services/clubPositionService";
 import type {
   ClubSummary,
@@ -328,8 +329,67 @@ const ClubManagementPage = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="space-y-6">
+        {/* Header skeleton */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <div className="flex gap-3">
+            <Skeleton className="h-10 w-24 rounded-xl" />
+            <Skeleton className="h-10 w-32 rounded-xl" />
+          </div>
+        </div>
+        {/* Stats cards skeleton */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="bg-card rounded-2xl p-5 border border-border shadow-card">
+              <div className="flex items-center justify-between mb-4">
+                <Skeleton className="h-10 w-10 rounded-xl" />
+                <Skeleton className="h-6 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-8 w-16 mb-1" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          ))}
+        </div>
+        {/* Club tabs + member table skeleton */}
+        <div className="bg-card rounded-2xl border border-border shadow-card overflow-hidden">
+          {/* Tab bar */}
+          <div className="flex gap-1 p-4 border-b border-border">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-32 rounded-lg" />)}
+          </div>
+          {/* Table skeleton */}
+          <div className="p-4 space-y-3">
+            <div className="flex justify-between items-center mb-4">
+              <Skeleton className="h-9 w-64 rounded-xl" />
+              <Skeleton className="h-9 w-32 rounded-xl" />
+            </div>
+            <div className="space-y-2">
+              {/* Header row */}
+              <div className="grid grid-cols-5 gap-4 pb-2 border-b border-border">
+                {[1, 2, 3, 4, 5].map((h) => <Skeleton key={h} className="h-3 w-20" />)}
+              </div>
+              {/* Data rows */}
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div key={i} className="grid grid-cols-5 gap-4 py-3 border-b border-border/50">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="w-8 h-8 rounded-full flex-shrink-0" />
+                    <Skeleton className="h-3.5 w-24" />
+                  </div>
+                  <Skeleton className="h-3.5 w-32" />
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                  <div className="flex gap-1.5">
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }

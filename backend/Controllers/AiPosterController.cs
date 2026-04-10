@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,15 +18,18 @@ public class AiPosterController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IAiPosterGenerationService _posterGenerationService;
+    private readonly ICloudinaryMediaService _cloudinaryMediaService;
     private readonly ILogger<AiPosterController> _logger;
 
     public AiPosterController(
         AppDbContext context,
         IAiPosterGenerationService posterGenerationService,
+        ICloudinaryMediaService cloudinaryMediaService,
         ILogger<AiPosterController> logger)
     {
         _context = context;
         _posterGenerationService = posterGenerationService;
+        _cloudinaryMediaService = cloudinaryMediaService;
         _logger = logger;
     }
 
@@ -47,6 +51,7 @@ public class AiPosterController : ControllerBase
     }
 
     [HttpPost("design/save")]
+    [RequestSizeLimit(25 * 1024 * 1024)] // Allow larger body for base64 image
     public async Task<IActionResult> SaveDesign([FromBody] SavePosterDesignRequest request, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -62,13 +67,82 @@ public class AiPosterController : ControllerBase
         var actorId = GetActorId();
         var actorType = GetActorType();
 
+        var existingDesign = request.DesignId.HasValue
+            ? await _context.Set<AiPosterDesign>().FirstOrDefaultAsync(d => d.Id == request.DesignId.Value, cancellationToken)
+            : null;
+
+        if (request.DesignId.HasValue && existingDesign == null)
+        {
+            return NotFound(new { message = "Design not found." });
+        }
+
+        // If base64 image is provided, upload it via backend Cloudinary service
+        string? finalImageUrl = request.ImageUrl;
+        var previousImageUrl = existingDesign?.ImageUrl;
+
+        if (existingDesign != null && string.IsNullOrWhiteSpace(finalImageUrl) && string.IsNullOrWhiteSpace(request.ImageBase64))
+        {
+            finalImageUrl = existingDesign.ImageUrl;
+        }
+
+        if (!string.IsNullOrEmpty(request.ImageBase64))
+        {
+            try
+            {
+                var uploadResult = await _cloudinaryMediaService.UploadBase64ImageAsync(request.ImageBase64, cancellationToken);
+                finalImageUrl = uploadResult.SecureUrl;
+
+                if (string.IsNullOrWhiteSpace(finalImageUrl))
+                {
+                    throw new InvalidOperationException("Cloudinary upload did not return a secure URL.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to upload base64 poster image to Cloudinary.");
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    message = $"Failed to upload image to the media vault. {ex.Message}"
+                });
+            }
+        }
+
+        if (existingDesign != null)
+        {
+            existingDesign.DesignJson = JsonSerializer.Serialize(request.Design);
+            existingDesign.Prompt = request.Prompt;
+            existingDesign.Template = request.Template ?? request.Design.Template;
+            existingDesign.Style = request.Style ?? request.Design.Style;
+            existingDesign.ImageUrl = finalImageUrl;
+            existingDesign.UpdatedAtUtc = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(previousImageUrl)
+                && !string.Equals(previousImageUrl, finalImageUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                await TryDeleteCloudinaryImageByUrlAsync(previousImageUrl, cancellationToken);
+            }
+
+            return Ok(new
+            {
+                message = "Design updated successfully.",
+                data = new
+                {
+                    id = existingDesign.Id,
+                    createdAt = existingDesign.CreatedAtUtc,
+                    imageUrl = existingDesign.ImageUrl
+                }
+            });
+        }
+
         var design = new AiPosterDesign
         {
             DesignJson = JsonSerializer.Serialize(request.Design),
             Prompt = request.Prompt,
             Template = request.Template ?? request.Design.Template,
             Style = request.Style ?? request.Design.Style,
-            ImageUrl = request.ImageUrl,
+            ImageUrl = finalImageUrl,
             CreatedAtUtc = DateTime.UtcNow,
             UpdatedAtUtc = DateTime.UtcNow,
             CreatedByAdminId = string.Equals(actorType, "Admin", StringComparison.OrdinalIgnoreCase) ? actorId : null,
@@ -84,7 +158,8 @@ public class AiPosterController : ControllerBase
             data = new
             {
                 id = design.Id,
-                createdAt = design.CreatedAtUtc
+                createdAt = design.CreatedAtUtc,
+                imageUrl = design.ImageUrl
             }
         });
     }
@@ -165,6 +240,179 @@ public class AiPosterController : ControllerBase
         return Ok(new { message = "Poster history fetched successfully.", data = history });
     }
 
+    [HttpPost("design/publish")]
+    public async Task<IActionResult> PublishToSlot([FromBody] PublishPosterRequest request, CancellationToken cancellationToken)
+    {
+        if (!await CanManagePosterDesignsAsync(cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to publish posters." });
+        }
+
+        if (request.SlotIndex < 0 || request.SlotIndex > 2)
+        {
+            return BadRequest(new { message = "Invalid slot index. Must be 0, 1, or 2." });
+        }
+
+        // 1. Unpublish any design currently in this slot
+        var currentInSlot = await _context.Set<AiPosterDesign>()
+            .FirstOrDefaultAsync(d => d.SlotIndex == request.SlotIndex, cancellationToken);
+        
+        if (currentInSlot != null)
+        {
+            currentInSlot.IsPublished = false;
+            currentInSlot.SlotIndex = null;
+        }
+
+        // 2. Publish the new design
+        var newDesign = await _context.Set<AiPosterDesign>()
+            .FirstOrDefaultAsync(d => d.Id == request.DesignId, cancellationToken);
+
+        if (newDesign == null)
+        {
+            return NotFound(new { message = "Design not found." });
+        }
+
+        newDesign.IsPublished = true;
+        newDesign.SlotIndex = request.SlotIndex;
+        newDesign.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Ok(new { message = $"Poster published to slot {request.SlotIndex + 1} successfully." });
+    }
+
+    [HttpDelete("design/unpublish/{slotIndex:int}")]
+    public async Task<IActionResult> UnpublishSlot(int slotIndex, CancellationToken cancellationToken)
+    {
+        if (!await CanManagePosterDesignsAsync(cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to unpublish posters." });
+        }
+
+        var design = await _context.Set<AiPosterDesign>()
+            .FirstOrDefaultAsync(d => d.SlotIndex == slotIndex, cancellationToken);
+
+        if (design != null)
+        {
+            design.IsPublished = false;
+            design.SlotIndex = null;
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        return Ok(new { message = "Slot cleared." });
+    }
+
+    [HttpGet("public/featured-posters")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetFeaturedPosters(CancellationToken cancellationToken)
+    {
+        var featured = await _context.Set<AiPosterDesign>()
+            .AsNoTracking()
+            .Where(d => d.IsPublished && d.SlotIndex != null)
+            .OrderBy(d => d.SlotIndex)
+            .Select(d => new 
+            {
+                d.Id,
+                d.ImageUrl,
+                d.Prompt,
+                d.Template,
+                d.SlotIndex,
+                d.DesignJson // If needed for HTML rendering on home page
+            })
+            .ToListAsync(cancellationToken);
+
+        return Ok(new { data = featured });
+    }
+
+    public class PublishPosterRequest
+    {
+        public int DesignId { get; set; }
+        public int SlotIndex { get; set; }
+    }
+
+    [HttpGet("public/publish-settings")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetPublishSettings(CancellationToken cancellationToken)
+    {
+        var setting = await _context.Set<SystemSettings>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.SettingKey == "Media_Poster_Publish_Config", cancellationToken);
+
+        if (setting == null)
+        {
+            return Ok(new 
+            { 
+                data = new 
+                { 
+                    animation = "scroll", 
+                    speed = 5, 
+                    slotCount = 3 
+                } 
+            });
+        }
+
+        return Ok(new { data = JsonSerializer.Deserialize<object>(setting.SettingValue) });
+    }
+
+    [HttpPost("design/publish-settings")]
+    public async Task<IActionResult> SavePublishSettings([FromBody] object settings, CancellationToken cancellationToken)
+    {
+        if (!await CanManagePosterDesignsAsync(cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to change settings." });
+        }
+
+        var setting = await _context.Set<SystemSettings>()
+            .FirstOrDefaultAsync(s => s.SettingKey == "Media_Poster_Publish_Config", cancellationToken);
+
+        var jsonValue = JsonSerializer.Serialize(settings);
+
+        if (setting == null)
+        {
+            setting = new SystemSettings
+            {
+                SettingKey = "Media_Poster_Publish_Config",
+                SettingValue = jsonValue,
+                Category = "MediaClub",
+                Description = "Configuration for featured posters on the home page."
+            };
+            _context.Set<SystemSettings>().Add(setting);
+        }
+        else
+        {
+            setting.SettingValue = jsonValue;
+            setting.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Ok(new { message = "Publish settings updated successfully." });
+    }
+
+    [HttpDelete("design/{id:int}")]
+    public async Task<IActionResult> DeleteDesign(int id, CancellationToken cancellationToken)
+    {
+        if (!await CanManagePosterDesignsAsync(cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to delete posters." });
+        }
+
+        var design = await _context.Set<AiPosterDesign>()
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+
+        if (design == null)
+        {
+            return NotFound(new { message = "Design not found." });
+        }
+
+        await TryDeleteCloudinaryImageByUrlAsync(design.ImageUrl, cancellationToken);
+
+        _context.Set<AiPosterDesign>().Remove(design);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Ok(new { message = "Design deleted successfully." });
+    }
+
     private int? GetActorId()
     {
         var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -217,5 +465,43 @@ public class AiPosterController : ControllerBase
             m.UserId == actorId
             && m.ClubType == Clubs.MediaClub
             && m.IsActive, cancellationToken);
+    }
+
+    private async Task TryDeleteCloudinaryImageByUrlAsync(string? imageUrl, CancellationToken cancellationToken)
+    {
+        var publicId = ExtractCloudinaryPosterPublicId(imageUrl);
+        if (string.IsNullOrWhiteSpace(publicId))
+        {
+            return;
+        }
+
+        try
+        {
+            await _cloudinaryMediaService.DeleteImageAsync(publicId, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to delete Cloudinary image for URL {ImageUrl}", imageUrl);
+        }
+    }
+
+    private static string? ExtractCloudinaryPosterPublicId(string? imageUrl)
+    {
+        if (string.IsNullOrWhiteSpace(imageUrl))
+        {
+            return null;
+        }
+
+        var match = Regex.Match(
+            imageUrl,
+            @"(?<publicId>universe/posters/[^.?]+)(?:\.[a-zA-Z0-9]+)?(?:\?|$)",
+            RegexOptions.IgnoreCase);
+
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        return Uri.UnescapeDataString(match.Groups["publicId"].Value);
     }
 }

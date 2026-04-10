@@ -5,6 +5,7 @@ import {
   GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
   Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen, Crown, Award, Shield, Plus
 } from "lucide-react";
+import { Skeleton } from "../../ui/skeleton";
 import { cn } from "../../../utils/cn";
 import { useToast } from "../../../hooks";
 
@@ -1673,14 +1674,40 @@ export const UserManagementPage = () => {
             </thead>
             <tbody className="divide-y divide-border">
               {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="py-16 text-center">
-                    <div className="flex flex-col items-center gap-3">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      <p className="text-sm text-muted-foreground">Loading users...</p>
-                    </div>
-                  </td>
-                </tr>
+                <>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                    <tr key={i} className="border-b border-border">
+                      <td className="pl-5 pr-2 py-3.5">
+                        <Skeleton className="h-3 w-5" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="w-9 h-9 rounded-xl flex-shrink-0" />
+                          <div className="space-y-1.5">
+                            <Skeleton className="h-3.5 w-32" />
+                            <Skeleton className="h-3 w-40" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <Skeleton className="h-6 w-24 rounded-full" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <Skeleton className="h-6 w-16 rounded-full" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <Skeleton className="h-3 w-20" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex gap-1.5">
+                          <Skeleton className="h-7 w-7 rounded-lg" />
+                          <Skeleton className="h-7 w-7 rounded-lg" />
+                          <Skeleton className="h-7 w-7 rounded-lg" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </>
               ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-16 text-center">

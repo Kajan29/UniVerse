@@ -1,6 +1,7 @@
 import { PartyPopper, CalendarDays, LayoutDashboard, Users, Clock, Image, Star, UserCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { EventDashboardStats, EventFunctionListItem } from "../../../types/eventManagement";
 
 interface StatCardProps {
@@ -36,11 +37,46 @@ interface DashboardOverviewProps {
 export const DashboardOverview = ({ stats, functions, loading }: DashboardOverviewProps) => {
   if (loading) {
     return (
-      <Card>
-        <CardContent className="py-10 text-center text-muted-foreground">
-          <div className="animate-pulse">Loading event dashboard...</div>
-        </CardContent>
-      </Card>
+      <div className="space-y-6">
+        {/* Stat cards grid */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Card key={i}>
+              <CardContent className="p-6">
+                <div className="flex items-start justify-between">
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-8 w-12" />
+                  </div>
+                  <Skeleton className="w-12 h-12 rounded-xl flex-shrink-0" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        {/* Events list card */}
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-4 w-48" />
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-center gap-4 p-3 rounded-lg border">
+                <Skeleton className="w-1 h-12 rounded-full flex-shrink-0" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-2/3" />
+                  <div className="flex gap-2">
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                </div>
+                <Skeleton className="h-6 w-16 rounded-full flex-shrink-0" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 

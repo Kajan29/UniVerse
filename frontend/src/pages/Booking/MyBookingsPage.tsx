@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Booking, CancelBookingRequest } from '../../types/booking';
 import { bookingsApi } from '../../services/bookingService';
 import { Calendar, Clock, MapPin, Users, DollarSign, X, CheckCircle, AlertCircle, XCircle } from 'lucide-react';
+import { Skeleton } from '../../components/ui/skeleton';
 
 export default function MyBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -88,8 +89,33 @@ export default function MyBookingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="container mx-auto px-4 py-8">
+        <div className="mb-8">
+          <Skeleton className="h-9 w-48 mb-2" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        {/* Filter tab skeletons */}
+        <div className="mb-6 flex gap-2">
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-28 rounded-lg" />)}
+        </div>
+        {/* Booking card skeletons */}
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="bg-white rounded-xl shadow-md p-6">
+              <div className="flex justify-between items-start mb-4">
+                <div className="space-y-2">
+                  <Skeleton className="h-6 w-48" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+                <Skeleton className="h-7 w-24 rounded-full" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                {[1, 2, 3, 4].map((j) => <Skeleton key={j} className="h-5 w-full" />)}
+              </div>
+              <Skeleton className="h-9 w-36 rounded-lg" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

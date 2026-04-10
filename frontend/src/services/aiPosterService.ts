@@ -7,11 +7,13 @@ interface GeneratePosterApiResponse {
 }
 
 interface SaveDesignPayload {
+  designId?: number;
   design: PosterDesignJson;
   prompt: string;
   template?: string;
   style?: string;
   imageUrl?: string;
+  imageBase64?: string;
 }
 
 interface PosterHistoryItem {
@@ -34,7 +36,7 @@ export const aiPosterService = {
     return response.data?.data;
   },
 
-  async save(payload: SaveDesignPayload): Promise<{ id: number; createdAt: string }> {
+  async save(payload: SaveDesignPayload): Promise<{ id: number; createdAt: string; imageUrl?: string }> {
     const response = await api.post('/design/save', payload);
     return response.data?.data;
   },

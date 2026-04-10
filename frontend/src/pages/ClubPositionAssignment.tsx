@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { clubPositionService } from '../services/clubPositionService';
+import { Skeleton } from '../components/ui/skeleton';
 import type {
   ClubType,
   UserClubInfo,
@@ -218,8 +219,23 @@ export default function ClubPositionAssignment() {
 
   if (loading) {
     return (
-      <div className="container" style={{ padding: '24px', textAlign: 'center' }}>
-        <p>Loading...</p>
+      <div className="container" style={{ padding: '24px' }}>
+        <div style={{ marginBottom: '24px' }} className="space-y-2">
+          <Skeleton className="h-8 w-52" />
+          <Skeleton className="h-4 w-80" />
+        </div>
+        {/* Search input skeleton */}
+        <Skeleton className="h-10 w-full rounded-lg mb-6" />
+        {/* Form card */}
+        <div style={{ padding: '20px', borderRadius: '8px', border: '1px solid #e5e7eb', background: '#fff' }} className="space-y-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </div>
+          ))}
+          <Skeleton className="h-10 w-32 rounded-lg mt-2" />
+        </div>
       </div>
     );
   }

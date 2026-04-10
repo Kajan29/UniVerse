@@ -3,6 +3,7 @@ import CouncilPageShell from '../CouncilPageShell';
 import { useAuth } from '../../../../context/AuthContext';
 import { hasCouncilPermission, resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { CouncilUserItem } from '../../../../services/sportsCouncilService';
+import { Skeleton } from '../../../../components/ui/skeleton';
 
 const MembersPage: React.FC = () => {
   const { user } = useAuth();
@@ -73,7 +74,25 @@ const MembersPage: React.FC = () => {
         />
 
         {error && <div className="mt-3 font-semibold text-rose-700">{error}</div>}
-        {loading && <div className="mt-3">Loading members...</div>}
+        {loading && (
+          <div className="mt-4 space-y-2">
+            {/* Table header skeleton */}
+            <div className="grid grid-cols-4 gap-3 pb-2 border-b border-slate-200">
+              {['Name', 'Email', 'Role', 'Actions'].map((h) => (
+                <Skeleton key={h} className="h-3 w-16" />
+              ))}
+            </div>
+            {/* Row skeletons */}
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="grid grid-cols-4 gap-3 py-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            ))}
+          </div>
+        )}
 
         {!loading && (
           <table className="council-table mt-3">

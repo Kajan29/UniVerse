@@ -214,20 +214,6 @@ builder.Services.AddHttpClient<IAiPosterGenerationService, AiPosterGenerationSer
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
 
-// Add SportsDbContext
-builder.Services.AddDbContext<SportsDbContext>(options =>
-{
-    if (mysqlEnabled)
-    {
-        options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
-    }
-    else
-    {
-        options.UseNpgsql(connectionString);
-    }
-}
-);
-
 // Add Sports Services
 builder.Services.AddScoped<ISportsService, SportsService>();
 builder.Services.AddScoped<UniVerse.Api.Services.SportsCity.ITeamService, UniVerse.Api.Services.SportsCity.TeamService>();

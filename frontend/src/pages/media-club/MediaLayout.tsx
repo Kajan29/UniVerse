@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Image, BarChart3, MonitorPlay, Sparkles, LogOut, Home, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Image, BarChart3, MonitorPlay, Sparkles, LogOut, Home, Menu, X, History, Send } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const NAV_ITEMS = [
@@ -8,7 +8,9 @@ const NAV_ITEMS = [
   { to: '/media/gallery', label: 'Gallery', icon: Image },
   { to: '/media/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/media/hero', label: 'Hero Customizer', icon: MonitorPlay },
-  { to: '/media/ai-poster', label: 'AI Poster', icon: Sparkles },
+  { to: '/media/ai-poster', label: 'AI Poster Studio', icon: Sparkles },
+  { to: '/media/ai-poster-publish', label: 'Publish Posters', icon: Send },
+  { to: '/media/ai-poster-management', label: 'Poster History', icon: History },
 ];
 
 const MediaLayout: React.FC = () => {

@@ -4,6 +4,7 @@ import FacilityCard from '../../../components/SportsCity/FacilityCard';
 import { Facility } from '../../../types';
 import api from '../../../services/api';
 import { SportsCityLayout } from '../../../components/SportsCity/SportsCityLayout';
+import { Skeleton } from '../../../components/ui/skeleton';
 
 const SPORT_FILTERS = ['All', 'Cricket', 'Football', 'Badminton', 'Basketball', 'Tennis', 'Swimming'];
 
@@ -45,10 +46,42 @@ const FacilitiesPage: React.FC = () => {
   if (loading) {
     return (
       <SportsCityLayout>
-        <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <div className="text-center space-y-4">
-            <div className="w-12 h-12 mx-auto rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
-            <p className="text-sm font-medium text-gray-500">Loading facilities…</p>
+        <div className="min-h-screen bg-gray-50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="space-y-2">
+                <Skeleton className="h-7 w-44" />
+                <Skeleton className="h-4 w-56" />
+              </div>
+              <div className="flex gap-2">
+                <Skeleton className="h-7 w-24 rounded-full" />
+                <Skeleton className="h-7 w-20 rounded-full" />
+              </div>
+            </div>
+            {/* Search + filter chips */}
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <div className="flex gap-2 flex-wrap">
+                {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <Skeleton key={i} className="h-7 w-20 rounded-full" />
+                ))}
+              </div>
+            </div>
+            {/* Facility card grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <div key={i} className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+                  <Skeleton className="h-40 w-full rounded-none" />
+                  <div className="p-4 space-y-2">
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-9 w-full rounded-xl mt-2" />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </SportsCityLayout>

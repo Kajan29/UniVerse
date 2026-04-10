@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -r \"loading\\\\|Loading\\\\|Skeleton\\\\|spinner\\\\|Spinner\" /c/Users/Kajan29/Desktop/Shiromyitpm/UniVerse/frontend/src/pages/*.tsx)"
+    ]
+  }
+}

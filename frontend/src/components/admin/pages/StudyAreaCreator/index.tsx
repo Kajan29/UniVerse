@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, BookOpen, Clock3, Download, Loader2, PanelRightClose, PanelRightOpen, Plus, Save, Sparkles } from 'lucide-react';
+import { Skeleton } from '../../../ui/skeleton';
 import { CreateRoomModal } from './CreateRoomModal';
 import { FurniturePanel } from './FurniturePanel';
 import { RoomCanvas } from './RoomCanvas';
@@ -731,10 +732,52 @@ const StudyAreaCreatorPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-border bg-card shadow-card">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <Loader2 size={18} className="animate-spin" />
-          Loading saved study rooms...
+      <div className="min-h-full flex flex-col gap-4">
+        {/* Header card skeleton */}
+        <div className="rounded-2xl border border-border bg-card shadow-card p-5">
+          <div className="flex items-start justify-between flex-wrap gap-4">
+            <div className="flex items-start gap-4">
+              <Skeleton className="w-12 h-12 rounded-xl flex-shrink-0" />
+              <div className="space-y-2">
+                <Skeleton className="h-7 w-48" />
+                <Skeleton className="h-4 w-80" />
+                <Skeleton className="h-7 w-36 rounded-lg" />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 w-28 rounded-xl" />
+              <Skeleton className="h-9 w-28 rounded-xl" />
+              <Skeleton className="h-9 w-28 rounded-xl" />
+            </div>
+          </div>
+        </div>
+        {/* Main content: sidebar list + canvas area */}
+        <div className="flex gap-4 flex-1">
+          {/* Room list sidebar skeleton */}
+          <div className="w-64 rounded-2xl border border-border bg-card shadow-card p-4 space-y-3 flex-shrink-0">
+            <Skeleton className="h-5 w-24 mb-2" />
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="rounded-xl border border-border p-3 space-y-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+            ))}
+            <Skeleton className="h-10 w-full rounded-xl mt-2" />
+          </div>
+          {/* Canvas area skeleton */}
+          <div className="flex-1 rounded-2xl border border-border bg-card shadow-card p-4">
+            <Skeleton className="h-full w-full rounded-xl min-h-[400px]" />
+          </div>
+          {/* Furniture panel skeleton */}
+          <div className="w-56 rounded-2xl border border-border bg-card shadow-card p-4 space-y-3 flex-shrink-0">
+            <Skeleton className="h-5 w-28 mb-2" />
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex items-center gap-3 p-2 rounded-lg border border-border">
+                <Skeleton className="w-10 h-10 rounded-lg flex-shrink-0" />
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );

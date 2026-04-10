@@ -33,4 +33,7 @@ public class AiPosterDesign
 
     public int? CreatedByAdminId { get; set; }
     public Admin? CreatedByAdmin { get; set; }
+
+    public bool IsPublished { get; set; } = false;
+    public int? SlotIndex { get; set; }
 }

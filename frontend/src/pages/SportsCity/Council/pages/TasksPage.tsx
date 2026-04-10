@@ -3,6 +3,7 @@ import CouncilPageShell from '../CouncilPageShell';
 import { useAuth } from '../../../../context/AuthContext';
 import { hasCouncilPermission, resolveCouncilRole } from '../roleAccess';
 import sportsCouncilService, { CouncilTask, CouncilUserItem } from '../../../../services/sportsCouncilService';
+import { Skeleton } from '../../../../components/ui/skeleton';
 
 const statusClass: Record<string, string> = {
   Pending: 'council-badge council-badge-pending',
@@ -136,7 +137,21 @@ const TasksPage: React.FC = () => {
 
         {error && <div className="text-rose-700 font-semibold mt-3">{error}</div>}
         {loading ? (
-          <div className="mt-3">Loading tasks...</div>
+          <div className="mt-4 space-y-2">
+            <div className="grid grid-cols-4 gap-3 pb-2 border-b border-slate-200">
+              {['Task', 'Assignee', 'Deadline', 'Status'].map((h) => (
+                <Skeleton key={h} className="h-3 w-16" />
+              ))}
+            </div>
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="grid grid-cols-4 gap-3 py-2.5">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+            ))}
+          </div>
         ) : (
           <table className="council-table">
             <thead>

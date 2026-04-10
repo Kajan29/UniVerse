@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Activity, CheckCircle2, Database, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { Skeleton } from "../../ui/skeleton";
 import { adminDatabaseService, type AdminDatabaseSettings } from "@/services/adminDatabaseService";
 
 const speedClassName = (speed: number | null) => {
@@ -40,9 +41,27 @@ export const DatabaseSettingsPage = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-[280px] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-violet-600" />
-        <span className="ml-2 text-sm text-muted-foreground">Loading database settings...</span>
+      <div className="space-y-5">
+        {/* Hero banner skeleton */}
+        <Skeleton className="h-36 w-full rounded-2xl" />
+        {/* 3 stat cards skeleton */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-4 w-4 rounded" />
+                <Skeleton className="h-3 w-28" />
+              </div>
+              <Skeleton className="h-7 w-24" />
+              <Skeleton className="h-3 w-36" />
+            </div>
+          ))}
+        </div>
+        {/* Connection string skeleton */}
+        <div className="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3">
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-10 w-full rounded-lg" />
+        </div>
       </div>
     );
   }
