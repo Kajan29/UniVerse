@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using UniVerse.Api.DTOs.SportsCity;
 using UniVerse.Api.Services.SportsCity;
 
@@ -30,6 +31,17 @@ namespace UniVerse.Api.Controllers.SportsCity
                 return BadRequest(ModelState);
             }
 
+            var currentUserId = GetCurrentUserId();
+            if (currentUserId == null)
+            {
+                return Unauthorized(new { message = "Invalid token" });
+            }
+
+            if (currentUserId.Value != dto.StudentId)
+            {
+                return Forbid();
+            }
+
             var (success, message, booking) = await _bookingService.CreateBookingAsync(dto);
 
             if (!success)
@@ -50,8 +62,56 @@ namespace UniVerse.Api.Controllers.SportsCity
         [HttpGet("student/{studentId}")]
         public async Task<IActionResult> GetStudentBookings(int studentId)
         {
+            var currentUserId = GetCurrentUserId();
+            if (currentUserId == null || currentUserId.Value != studentId)
+            {
+                return Forbid();
+            }
+
             var bookings = await _bookingService.GetStudentBookingsAsync(studentId);
             return Ok(bookings);
+        }
+
+        /// <summary>
+        /// Get pending booking invites for the logged-in student.
+        /// </summary>
+        [HttpGet("invites/pending/{studentId}")]
+        public async Task<IActionResult> GetPendingInvites(int studentId)
+        {
+            var currentUserId = GetCurrentUserId();
+            if (currentUserId == null || currentUserId.Value != studentId)
+            {
+                return Forbid();
+            }
+
+            var invites = await _bookingService.GetPendingInvitesAsync(studentId);
+            return Ok(invites);
+        }
+
+        /// <summary>
+        /// Respond to a booking invite (Accept or Reject).
+        /// </summary>
+        [HttpPost("invites/respond")]
+        public async Task<IActionResult> RespondToInvite([FromBody] RespondBookingInviteDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var currentUserId = GetCurrentUserId();
+            if (currentUserId == null)
+            {
+                return Unauthorized(new { message = "Invalid token" });
+            }
+
+            var (success, message, booking) = await _bookingService.RespondToInviteAsync(currentUserId.Value, dto);
+            if (!success)
+            {
+                return BadRequest(new { message, booking });
+            }
+
+            return Ok(new { message, booking });
         }
 
         /// <summary>
@@ -98,14 +158,10 @@ namespace UniVerse.Api.Controllers.SportsCity
         /// Search for players to add as connected players
         /// </summary>
         [HttpGet("search-players")]
-        public async Task<IActionResult> SearchPlayers([FromQuery] string searchTerm, [FromQuery] int? facilityId = null)
+        public async Task<IActionResult> SearchPlayers([FromQuery] string? searchTerm = null, [FromQuery] int? facilityId = null)
         {
-            if (string.IsNullOrWhiteSpace(searchTerm))
-            {
-                return BadRequest(new { message = "Search term is required" });
-            }
-
-            var players = await _bookingService.SearchPlayersAsync(searchTerm, facilityId);
+            var currentUserId = GetCurrentUserId();
+            var players = await _bookingService.SearchPlayersAsync(searchTerm ?? string.Empty, facilityId, currentUserId);
             return Ok(players);
         }
 
@@ -115,6 +171,12 @@ namespace UniVerse.Api.Controllers.SportsCity
         [HttpGet("points/{studentId}/facility/{facilityId}")]
         public async Task<IActionResult> GetStudentPoints(int studentId, int facilityId)
         {
+            var currentUserId = GetCurrentUserId();
+            if (currentUserId == null || currentUserId.Value != studentId)
+            {
+                return Forbid();
+            }
+
             var points = await _sportPointsService.GetFacilityPointsDtoAsync(studentId, facilityId);
 
             if (points == null)
@@ -131,6 +193,12 @@ namespace UniVerse.Api.Controllers.SportsCity
         [HttpGet("points/{studentId}/sport/{sportType}/{year}/{month}")]
         public async Task<IActionResult> GetStudentPointsByMonth(int studentId, string sportType, int year, int month)
         {
+            var currentUserId = GetCurrentUserId();
+            if (currentUserId == null || currentUserId.Value != studentId)
+            {
+                return Forbid();
+            }
+
             if (month < 1 || month > 12)
             {
                 return BadRequest(new { message = "Invalid month" });
@@ -167,6 +235,15 @@ namespace UniVerse.Api.Controllers.SportsCity
             };
 
             return Ok(points);
+        }
+
+        private int? GetCurrentUserId()
+        {
+            var claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst("nameid")?.Value
+                ?? User.FindFirst("sub")?.Value;
+
+            return int.TryParse(claim, out var userId) ? userId : null;
         }
     }
 }

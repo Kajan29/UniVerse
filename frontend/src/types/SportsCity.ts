@@ -56,6 +56,10 @@ export interface ConnectedPlayer {
   studentId: number;
   studentName: string;
   availablePoints: number;
+  playerId?: number;
+  inviteStatus?: string;
+  inviteExpiresAt?: string;
+  respondedAt?: string;
 }
 
 export interface CreateBookingDto {
@@ -70,8 +74,12 @@ export interface BookingDto {
   id: number;
   facilityId: number;
   facilityName: string;
+  facilityLocation?: string;
   mainStudentId: number;
   mainStudentName: string;
+  studentId?: number;
+  studentName?: string;
+  studentEmail?: string;
   bookingDate: string;
   startTime: string;
   endTime: string;
@@ -80,6 +88,8 @@ export interface BookingDto {
   pointsUsed: number;
   sportType: string;
   connectedPlayers: ConnectedPlayer[];
+  rejectionReason?: string;
+  inviteExpiresAt?: string;
   createdAt: string;
 }
 

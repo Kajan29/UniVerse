@@ -1230,8 +1230,24 @@ namespace UniVerse.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("InviteExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("InviteSentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("InviteStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Pending");
+
                     b.Property<int>("PlayerId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.HasKey("Id");
 
@@ -1268,6 +1284,9 @@ namespace UniVerse.Api.Migrations
 
                     b.Property<int>("FacilityId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("InviteExpiresAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("PointsUsed")
                         .HasColumnType("int");

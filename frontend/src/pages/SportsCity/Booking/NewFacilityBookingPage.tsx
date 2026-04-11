@@ -18,7 +18,7 @@ import {
 
 // Services & Hooks
 import api from '../../../services/api';
-import { sportsCityBookingService } from '../../../services/sportsCityBookingService';
+import { PendingBookingInviteDto, sportsCityBookingService } from '../../../services/sportsCityBookingService';
 import { useAuth } from '../../../context/AuthContext';
 
 // Components
@@ -46,6 +46,8 @@ const NewFacilityBookingPage: React.FC = () => {
   const [selectedSlot, setSelectedSlot] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [pendingInvites, setPendingInvites] = useState<PendingBookingInviteDto[]>([]);
+  const [respondingInviteId, setRespondingInviteId] = useState<number | null>(null);
 
   useEffect(() => {
     if (facilityId && user) fetchAllData();
@@ -75,6 +77,7 @@ const NewFacilityBookingPage: React.FC = () => {
       await Promise.all([
         fetchStudentPoints(),
         fetchStudentBookings(),
+        fetchPendingInvites(),
         fetchFacilityBookings(loadedFacility?.sportType),
         fetchMyPastMonthBookings(loadedFacility?.sportType),
         fetchBlockedSlots(loadedFacility?.id),
@@ -99,6 +102,12 @@ const NewFacilityBookingPage: React.FC = () => {
     if (!user?.id) return;
     const bookings = await sportsCityBookingService.getStudentBookings(user.id);
     setStudentBookings(bookings as any[]);
+  };
+
+  const fetchPendingInvites = async () => {
+    if (!user?.id) return;
+    const invites = await sportsCityBookingService.getPendingInvites(user.id);
+    setPendingInvites(invites);
   };
 
   const fetchFacilityBookings = async (resolvedSportType?: string) => {
@@ -169,48 +178,98 @@ const NewFacilityBookingPage: React.FC = () => {
     if (!parsedFacilityId) return;
 
     const toIsoDate = (date: Date) => date.toISOString().slice(0, 10);
-    const today = new Date();
-    const tomorrow = new Date(Date.now() + 86400000);
-    const dates = [toIsoDate(today), toIsoDate(tomorrow)];
+    const todayDate = new Date();
+    const tomorrowDate = new Date(Date.now() + 86400000);
+    const today = toIsoDate(todayDate);
+    const tomorrow = toIsoDate(tomorrowDate);
+    const allowedDates = new Set([today, tomorrow]);
 
-    const responses = await Promise.all(
-      dates.map(async (date) => {
-        const params: Record<string, string | number> = {
-          facilityId: parsedFacilityId,
-          date,
-          actorUserId: user.id,
-        };
+    const bookings = await sportsCityBookingService.getBookingHistory({ facilityId: parsedFacilityId });
+    const nextState: Record<string, Array<{ startTime: string; endTime: string; status: string; blockReason: string }>> = {
+      [today]: [],
+      [tomorrow]: [],
+    };
 
-        const response = await api.get('/facility/availability', { params });
-        return {
-          date,
-          slots: (response.data?.blockedSlots || []) as Array<{ startTime: string; endTime: string; status: string; blockReason: string }>,
-        };
-      })
-    );
+    (bookings as any[])
+      .filter((b) => (b.status || '').toLowerCase() !== 'rejected')
+      .forEach((b) => {
+        const dateText = typeof b.bookingDate === 'string'
+          ? b.bookingDate.slice(0, 10)
+          : toIsoDate(new Date(b.bookingDate));
 
-    const nextState: Record<string, Array<{ startTime: string; endTime: string; status: string; blockReason: string }>> = {};
-    responses.forEach((item) => {
-      nextState[item.date] = item.slots;
-    });
+        if (!allowedDates.has(dateText)) return;
+
+        nextState[dateText].push({
+          startTime: b.startTime,
+          endTime: b.endTime,
+          status: b.status,
+          blockReason: (b.status || '').toLowerCase() === 'pending'
+            ? 'Unavailable due to pending invite confirmation'
+            : 'Unavailable due to existing booking',
+        });
+      });
+
     setBlockedSlotsByDate(nextState);
   };
 
   const handleBookingSubmit = async (bookingData: any) => {
+    if (!user?.id) {
+      alert('User session not found. Please log in again.');
+      return;
+    }
+
     try {
       const result = await sportsCityBookingService.createBooking({
-        ...bookingData,
-        bookingDate: bookingData.date, // Map date to matching API field
-        studentId: user?.id,
+        studentId: user.id,
         facilityId: parseInt(facilityId!, 10),
-        pointsUsed: bookingData.pointsUsed ?? 1
+        bookingDate: bookingData.date,
+        startTime: bookingData.startTime,
+        endTime: bookingData.endTime,
+        pointsUsed: bookingData.pointsUsed ?? 1,
+        connectedPlayerIds: bookingData.connectedPlayerIds || [],
+        agreeToTerms: bookingData.agreeToTerms === true,
       });
       alert(result.message);
       setShowModal(false);
       await fetchAllData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Reservation failed');
+      const data = err?.response?.data;
+      const modelStateErrors = data && typeof data === 'object'
+        ? Object.values(data)
+            .filter((value) => Array.isArray(value))
+            .flat() as string[]
+        : [];
+
+      const message = data?.message
+        || (modelStateErrors.length ? modelStateErrors[0] : null)
+        || 'Reservation failed';
+
+      alert(message);
     }
+  };
+
+  const handleRespondInvite = async (bookingId: number, response: 'Accept' | 'Reject') => {
+    if (!user?.id) return;
+
+    try {
+      setRespondingInviteId(bookingId);
+      const result = await sportsCityBookingService.respondToInvite({ bookingId, response });
+      alert(result.message);
+      await fetchAllData();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to respond to invite');
+    } finally {
+      setRespondingInviteId(null);
+    }
+  };
+
+  const getTimeLeftLabel = (expiresAt: string) => {
+    const remainingMs = new Date(expiresAt).getTime() - Date.now();
+    if (remainingMs <= 0) return 'Expired';
+    const totalSec = Math.floor(remainingMs / 1000);
+    const minutes = Math.floor(totalSec / 60);
+    const seconds = totalSec % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')} left`;
   };
 
   const slotOptions = useMemo(() => {
@@ -333,7 +392,13 @@ const NewFacilityBookingPage: React.FC = () => {
                           key={slot}
                           disabled={booked}
                           title={booked ? availability.reason : 'Available'}
-                          onClick={() => setSelectedSlot(prev => prev === slot ? '' : slot)}
+                          onClick={() => {
+                            const nextSlot = selectedSlot === slot ? '' : slot;
+                            setSelectedSlot(nextSlot);
+                            if (nextSlot) {
+                              setShowModal(true);
+                            }
+                          }}
                           className={`
                             py-3 px-3 rounded-lg text-xs font-bold transition-all border
                             ${booked ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed' : 
@@ -348,7 +413,7 @@ const NewFacilityBookingPage: React.FC = () => {
                   </div>
                   <div className="mt-4 text-xs text-slate-500 space-y-1">
                     <p>Unavailable slots are blocked by active bookings in the selected facility.</p>
-                    <p>Bookings are confirmed immediately after successful submission.</p>
+                    <p>If teammates are invited, booking stays pending until they accept.</p>
                     <p>New bookings must be created at least 1 hour before the selected start time.</p>
                   </div>
                 </div>
@@ -376,6 +441,45 @@ const NewFacilityBookingPage: React.FC = () => {
 
             {/* RIGHT SIDEBAR */}
             <aside className="lg:col-span-4 space-y-6">
+
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Pending Invites</h3>
+                  <span className="text-[10px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 rounded-full">{pendingInvites.length} active</span>
+                </div>
+
+                {pendingInvites.length > 0 ? (
+                  <div className="space-y-3">
+                    {pendingInvites.map((invite) => (
+                      <div key={invite.bookingId} className="border border-orange-100 rounded-xl p-3 bg-orange-50/40">
+                        <p className="text-sm font-bold text-slate-900">{invite.facilityName}</p>
+                        <p className="text-xs text-slate-500">{invite.bookingDate.slice(0, 10)} | {invite.startTime} - {invite.endTime}</p>
+                        <p className="text-xs text-slate-600 mt-1">Invited by {invite.invitedByName}</p>
+                        <p className="text-[11px] font-bold text-rose-600 mt-2">{getTimeLeftLabel(invite.inviteExpiresAt)}</p>
+
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            onClick={() => handleRespondInvite(invite.bookingId, 'Accept')}
+                            disabled={respondingInviteId === invite.bookingId}
+                            className="flex-1 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            onClick={() => handleRespondInvite(invite.bookingId, 'Reject')}
+                            disabled={respondingInviteId === invite.bookingId}
+                            className="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 disabled:opacity-60"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-400 text-xs italic">No pending invites right now.</p>
+                )}
+              </div>
               
               {/* POINT SUMMARY - CLEAN PROFESSIONAL CARD */}
               {studentPoints && (

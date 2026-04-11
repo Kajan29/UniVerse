@@ -682,6 +682,7 @@ public class AppDbContext : DbContext
             entity.ToTable("bookingconnectedplayers");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.BookingId, e.PlayerId }).IsUnique();
+            entity.Property(e => e.InviteStatus).IsRequired().HasMaxLength(20).HasDefaultValue("Pending");
 
             entity.HasOne(e => e.Booking)
                 .WithMany(b => b.ConnectedPlayers)

@@ -85,6 +85,12 @@ const BookingModal: React.FC<Props> = ({
     else document.body.style.overflow = 'unset';
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedSlots(initialSlot ? [initialSlot] : []);
+    setSelectionError('');
+  }, [isOpen, initialSlot]);
+
   if (!isOpen) return null;
 
   const handleBook = () => {
@@ -99,7 +105,7 @@ const BookingModal: React.FC<Props> = ({
         startTime: start, 
         endTime: end, 
         pointsUsed: sortedSlots.length,
-        connectedPlayers: players,
+        connectedPlayerIds: players.map((p) => p.studentId),
         agreeToTerms: agreedToTerms 
       });
       setIsProcessing(false);
@@ -210,7 +216,7 @@ const BookingModal: React.FC<Props> = ({
           {/* Section: Squad */}
           <div className="space-y-4 pt-2">
             <div className="flex justify-between items-center px-1">
-              <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Add Teammates</h3>
+              <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Add Connected Students</h3>
               <div className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-600 text-[9px] font-black uppercase">Optional</div>
             </div>
             <div className="bg-orange-50/30 border-2 border-dashed border-orange-100 rounded-[2rem] p-2">
@@ -237,7 +243,7 @@ const BookingModal: React.FC<Props> = ({
               <div className="space-y-1">
                 <h4 className={`text-[10px] font-black uppercase tracking-widest ${agreedToTerms ? 'text-orange-600' : 'text-slate-400'}`}>Terms & Conditions</h4>
                 <p className={`text-xs font-medium leading-relaxed ${agreedToTerms ? 'text-orange-800' : 'text-slate-500'}`}>
-                  I understand that connecting with another player or student will deduct <strong className="font-bold">1 point per hour</strong> and successful bookings are confirmed immediately.
+                  I understand that connecting with another student will deduct <strong className="font-bold">1 point per hour</strong>. If connected students are invited, the booking stays pending and is approved only after they accept within 5 minutes.
                 </p>
               </div>
             </label>
@@ -256,7 +262,7 @@ const BookingModal: React.FC<Props> = ({
             </div>
             <div className="text-right">
               <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-tighter">
-                Secure Payment
+                Secure Process
               </span>
             </div>
           </div>
@@ -270,7 +276,7 @@ const BookingModal: React.FC<Props> = ({
               <div className="h-5 w-5 border-3 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
               <>
-                <span>Confirm Session</span>
+                <span>{players.length > 0 ? 'Send Invite Request' : 'Confirm Session'}</span>
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                 </svg>

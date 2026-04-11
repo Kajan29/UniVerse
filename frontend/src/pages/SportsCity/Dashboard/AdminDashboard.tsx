@@ -4,7 +4,6 @@ import { Team, Player } from "../../../types";
 import api from "../../../services/api";
 import TeamList from "../Teams/TeamList";
 import PlayerList from "../Players/PlayerList";
-import BookingForm from "../Booking/BookingForm";
 import PastYearHistory from "../History/PastYearHistory";
 import { SportsCityLayout } from "../../../components/SportsCity/SportsCityLayout";
 
@@ -29,6 +28,7 @@ const AdminDashboard: React.FC = () => {
       <div className="sports-dashboard-shell">
         <div className="sports-dashboard-header">
           <h1 className="sports-dashboard-title">Admin / Council Dashboard</h1>
+          <div className="flex gap-2">
           <button 
             className="sports-facilities-btn"
             onClick={() => navigate('/sports-manage/facilities')}
@@ -48,8 +48,14 @@ const AdminDashboard: React.FC = () => {
             </svg>
             Facilities Booking
           </button>
+          <button
+            className="sports-facilities-btn"
+            onClick={() => navigate('/sports-booking/new')}
+          >
+            New Booking
+          </button>
+          </div>
         </div>
-        <BookingForm onBookingSuccess={fetchAll} />
         <TeamList teams={teams} refresh={fetchAll} />
         <PlayerList players={players} refresh={fetchAll} />
         <PastYearHistory />

@@ -4,19 +4,24 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using UniVerse.Api.Data;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.DTOs.SportsCity;
 using UniVerse.Api.Models.SportsCity;
+using UniVerse.Api.Services.Notifications;
 
 namespace UniVerse.Api.Services.SportsCity
 {
     public interface IFacilityBookingService
     {
         Task<(bool Success, string Message, SportsBookingDto? Booking)> CreateBookingAsync(CreateSportsBookingDto dto);
+        Task<List<PendingBookingInviteDto>> GetPendingInvitesAsync(int studentId);
+        Task<(bool Success, string Message, SportsBookingDto? Booking)> RespondToInviteAsync(int studentId, RespondBookingInviteDto dto);
         Task<List<SportsBookingDto>> GetStudentBookingsAsync(int studentId);
         Task<List<TodayBookingDto>> GetTodayBookingsAsync();
         Task<SportsBookingDto?> GetBookingByIdAsync(int bookingId);
-        Task<List<ConnectedPlayerDto>> SearchPlayersAsync(string searchTerm, int? facilityId = null);
+        Task<List<ConnectedPlayerDto>> SearchPlayersAsync(string searchTerm, int? facilityId = null, int? excludeUserId = null);
         Task<List<SportsBookingDto>> GetBookingHistoryAsync(int? studentId = null, int? facilityId = null, string? sportType = null);
     }
 
@@ -24,15 +29,34 @@ namespace UniVerse.Api.Services.SportsCity
     {
         private readonly AppDbContext _context;
         private readonly IStudentSportPointsService _facilityPointsService;
+        private readonly INotificationService _notificationService;
+        private bool _inviteSchemaChecked;
 
-        public FacilityBookingService(AppDbContext context, IStudentSportPointsService facilityPointsService)
+        private const string BookingStatusPending = "Pending";
+        private const string BookingStatusApproved = "Approved";
+        private const string BookingStatusRejected = "Rejected";
+
+        private const string InviteStatusPending = "Pending";
+        private const string InviteStatusAccepted = "Accepted";
+        private const string InviteStatusRejected = "Rejected";
+        private const string InviteStatusExpired = "Expired";
+
+        private static readonly TimeSpan InviteWindow = TimeSpan.FromMinutes(5);
+
+        public FacilityBookingService(
+            AppDbContext context,
+            IStudentSportPointsService facilityPointsService,
+            INotificationService notificationService)
         {
             _context = context;
             _facilityPointsService = facilityPointsService;
+            _notificationService = notificationService;
         }
 
         public async Task<(bool Success, string Message, SportsBookingDto? Booking)> CreateBookingAsync(CreateSportsBookingDto dto)
         {
+            await ExpirePendingInvitesAsync();
+
             // Validation 1: Check if terms are agreed
             if (!dto.AgreeToTerms)
             {
@@ -119,7 +143,7 @@ namespace UniVerse.Api.Services.SportsCity
             var hasOverlap = await _context.SportsBookings
                 .AnyAsync(b => b.FacilityId == dto.FacilityId &&
                                b.BookingDate.Date == bookingDate &&
-                               b.Status != "Rejected" &&
+                               b.Status != BookingStatusRejected &&
                                (
                                    (b.StartTime.CompareTo(dto.StartTime) <= 0 && b.EndTime.CompareTo(dto.StartTime) > 0) ||
                                    (b.StartTime.CompareTo(dto.EndTime) < 0 && b.EndTime.CompareTo(dto.EndTime) >= 0) ||
@@ -135,7 +159,7 @@ namespace UniVerse.Api.Services.SportsCity
             var studentHasOverlap = await _context.SportsBookings
                 .AnyAsync(b => b.StudentId == dto.StudentId &&
                                b.BookingDate.Date == bookingDate &&
-                               b.Status != "Rejected" &&
+                               b.Status != BookingStatusRejected &&
                                (
                                    (b.StartTime.CompareTo(dto.StartTime) <= 0 && b.EndTime.CompareTo(dto.StartTime) > 0) ||
                                    (b.StartTime.CompareTo(dto.EndTime) < 0 && b.EndTime.CompareTo(dto.EndTime) >= 0) ||
@@ -178,6 +202,9 @@ namespace UniVerse.Api.Services.SportsCity
                     return (false, "Failed to deduct points", null);
                 }
 
+                var hasInvitedPlayers = dto.ConnectedPlayerIds.Any();
+                var inviteExpiryUtc = hasInvitedPlayers ? DateTime.UtcNow.Add(InviteWindow) : (DateTime?)null;
+
                 // Create booking
                 var booking = new UniVerse.Api.Models.SportsCity.SportsBooking
                 {
@@ -187,7 +214,9 @@ namespace UniVerse.Api.Services.SportsCity
                     StartTime = dto.StartTime,
                     EndTime = dto.EndTime,
                     PointsUsed = dto.PointsUsed,
-                    Status = "Approved",
+                    Status = hasInvitedPlayers ? BookingStatusPending : BookingStatusApproved,
+                    InviteExpiresAt = inviteExpiryUtc,
+                    ApprovedAt = hasInvitedPlayers ? null : DateTime.UtcNow,
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow
                 };
@@ -202,6 +231,9 @@ namespace UniVerse.Api.Services.SportsCity
                     {
                         BookingId = booking.Id,
                         PlayerId = playerId,
+                        InviteStatus = InviteStatusPending,
+                        InviteSentAt = DateTime.UtcNow,
+                        InviteExpiresAt = inviteExpiryUtc,
                         CreatedAt = DateTime.UtcNow
                     }).ToList();
 
@@ -211,8 +243,36 @@ namespace UniVerse.Api.Services.SportsCity
 
                 await transaction.CommitAsync();
 
+                if (dto.ConnectedPlayerIds.Any())
+                {
+                    foreach (var invitedPlayerId in dto.ConnectedPlayerIds.Distinct())
+                    {
+                        await _notificationService.NotifyUserAsync(invitedPlayerId, new NotificationMessageDto
+                        {
+                            Type = "sports-booking-invite",
+                            Title = "Sports booking invite",
+                            Message = $"{student.FirstName} {student.LastName} invited you for {facility.Name} on {bookingDate:yyyy-MM-dd} ({dto.StartTime}-{dto.EndTime}). Accept within 5 minutes.",
+                            Data = new
+                            {
+                                bookingId = booking.Id,
+                                facilityId = facility.Id,
+                                facilityName = facility.Name,
+                                bookingDate,
+                                startTime = dto.StartTime,
+                                endTime = dto.EndTime,
+                                expiresAtUtc = inviteExpiryUtc
+                            }
+                        });
+                    }
+                }
+
                 // Return the created booking
                 var bookingDto = await GetBookingByIdAsync(booking.Id);
+                if (dto.ConnectedPlayerIds.Any())
+                {
+                    return (true, "Invite sent. Booking stays pending until all invited players accept within 5 minutes.", bookingDto);
+                }
+
                 return (true, "Booking confirmed successfully", bookingDto);
             }
             catch (Exception ex)
@@ -227,8 +287,149 @@ namespace UniVerse.Api.Services.SportsCity
             return time.Minutes == 0;
         }
 
+        public async Task<List<PendingBookingInviteDto>> GetPendingInvitesAsync(int studentId)
+        {
+            await ExpirePendingInvitesAsync();
+
+            var nowUtc = DateTime.UtcNow;
+
+            var invites = await _context.BookingConnectedPlayers
+                .Include(cp => cp.Booking)
+                    .ThenInclude(b => b.Facility)
+                .Include(cp => cp.Booking)
+                    .ThenInclude(b => b.Student)
+                .Where(cp => cp.PlayerId == studentId &&
+                             cp.InviteStatus == InviteStatusPending &&
+                             cp.Booking.Status == BookingStatusPending &&
+                             cp.InviteExpiresAt.HasValue &&
+                             cp.InviteExpiresAt.Value > nowUtc)
+                .OrderBy(cp => cp.InviteExpiresAt)
+                .ToListAsync();
+
+            return invites.Select(cp => new PendingBookingInviteDto
+            {
+                BookingId = cp.BookingId,
+                FacilityId = cp.Booking.FacilityId,
+                FacilityName = cp.Booking.Facility.Name,
+                FacilityLocation = cp.Booking.Facility.Location,
+                SportType = cp.Booking.Facility.SportType,
+                InvitedByStudentId = cp.Booking.StudentId,
+                InvitedByName = $"{cp.Booking.Student.FirstName} {cp.Booking.Student.LastName}",
+                BookingDate = cp.Booking.BookingDate,
+                StartTime = cp.Booking.StartTime,
+                EndTime = cp.Booking.EndTime,
+                InviteExpiresAt = cp.InviteExpiresAt!.Value,
+                InviteSentAt = cp.InviteSentAt
+            }).ToList();
+        }
+
+        public async Task<(bool Success, string Message, SportsBookingDto? Booking)> RespondToInviteAsync(int studentId, RespondBookingInviteDto dto)
+        {
+            await ExpirePendingInvitesAsync();
+
+            var normalizedResponse = dto.Response.Trim();
+            var nowUtc = DateTime.UtcNow;
+
+            var invite = await _context.BookingConnectedPlayers
+                .Include(cp => cp.Booking)
+                    .ThenInclude(b => b.Facility)
+                .Include(cp => cp.Booking)
+                    .ThenInclude(b => b.Student)
+                .Include(cp => cp.Booking)
+                    .ThenInclude(b => b.ConnectedPlayers)
+                .FirstOrDefaultAsync(cp => cp.BookingId == dto.BookingId && cp.PlayerId == studentId);
+
+            if (invite == null)
+            {
+                return (false, "Invite not found", null);
+            }
+
+            if (invite.Booking.Status != BookingStatusPending)
+            {
+                return (false, "This booking is already finalized", await GetBookingByIdAsync(invite.BookingId));
+            }
+
+            if (invite.InviteStatus != InviteStatusPending)
+            {
+                return (false, "This invite is already responded", await GetBookingByIdAsync(invite.BookingId));
+            }
+
+            var inviteExpiresAt = invite.InviteExpiresAt ?? invite.Booking.InviteExpiresAt;
+            if (inviteExpiresAt.HasValue && inviteExpiresAt.Value <= nowUtc)
+            {
+                await RejectBookingAsync(invite.Booking, "Invite expired after 5 minutes", InviteStatusExpired, nowUtc);
+                return (false, "Invite expired. Booking rejected.", await GetBookingByIdAsync(invite.BookingId));
+            }
+
+            if (string.Equals(normalizedResponse, "Reject", StringComparison.OrdinalIgnoreCase))
+            {
+                invite.InviteStatus = InviteStatusRejected;
+                invite.RespondedAt = nowUtc;
+
+                await RejectBookingAsync(
+                    invite.Booking,
+                    "An invited player rejected the booking request",
+                    InviteStatusRejected,
+                    nowUtc);
+
+                await _notificationService.NotifyUserAsync(invite.Booking.StudentId, new NotificationMessageDto
+                {
+                    Type = "sports-booking-rejected",
+                    Title = "Booking rejected",
+                    Message = "An invited player rejected your booking. Points were refunded.",
+                    Data = new { bookingId = invite.BookingId }
+                });
+
+                return (true, "Invite rejected and booking cancelled", await GetBookingByIdAsync(invite.BookingId));
+            }
+
+            invite.InviteStatus = InviteStatusAccepted;
+            invite.RespondedAt = nowUtc;
+            invite.Booking.UpdatedAt = nowUtc;
+
+            var allAccepted = invite.Booking.ConnectedPlayers.All(cp =>
+                cp.PlayerId == studentId
+                    ? InviteStatusAccepted == invite.InviteStatus
+                    : cp.InviteStatus == InviteStatusAccepted);
+
+            if (allAccepted)
+            {
+                invite.Booking.Status = BookingStatusApproved;
+                invite.Booking.ApprovedAt = nowUtc;
+                invite.Booking.InviteExpiresAt = null;
+                invite.Booking.RejectionReason = null;
+            }
+
+            await _context.SaveChangesAsync();
+
+            if (allAccepted)
+            {
+                await _notificationService.NotifyUserAsync(invite.Booking.StudentId, new NotificationMessageDto
+                {
+                    Type = "sports-booking-approved",
+                    Title = "Booking approved",
+                    Message = "All invited players accepted. Your booking is now approved.",
+                    Data = new { bookingId = invite.BookingId }
+                });
+
+                return (true, "Invite accepted. Booking approved.", await GetBookingByIdAsync(invite.BookingId));
+            }
+
+            await _notificationService.NotifyUserAsync(invite.Booking.StudentId, new NotificationMessageDto
+            {
+                Type = "sports-booking-partial-accept",
+                Title = "Invite accepted",
+                Message = "One invited player accepted. Waiting for remaining responses.",
+                Data = new { bookingId = invite.BookingId }
+            });
+
+            return (true, "Invite accepted. Waiting for other invited players.", await GetBookingByIdAsync(invite.BookingId));
+        }
+
         public async Task<List<SportsBookingDto>> GetStudentBookingsAsync(int studentId)
         {
+            await ExpirePendingInvitesAsync();
+
             var bookings = await _context.SportsBookings
                 .Include(b => b.Student)
                 .Include(b => b.Facility)
@@ -254,6 +455,7 @@ namespace UniVerse.Api.Services.SportsCity
                 PointsUsed = b.PointsUsed,
                 Status = b.Status,
                 RejectionReason = b.RejectionReason,
+                InviteExpiresAt = b.InviteExpiresAt,
                 CreatedAt = b.CreatedAt,
                 ConnectedPlayers = b.ConnectedPlayers.Select(cp => new ConnectedPlayerDto
                 {
@@ -261,13 +463,18 @@ namespace UniVerse.Api.Services.SportsCity
                     Name = $"{cp.Player.FirstName} {cp.Player.LastName}",
                     Email = cp.Player.Email,
                     StudentId = cp.Player.StudentId ?? "",
-                    AvailablePoints = 0 // Will be calculated if needed
+                    AvailablePoints = 0,
+                    InviteStatus = cp.InviteStatus,
+                    InviteExpiresAt = cp.InviteExpiresAt,
+                    RespondedAt = cp.RespondedAt
                 }).ToList()
             }).ToList();
         }
 
         public async Task<List<TodayBookingDto>> GetTodayBookingsAsync()
         {
+            await ExpirePendingInvitesAsync();
+
             var today = DateTime.Today;
 
             var bookings = await _context.SportsBookings
@@ -289,6 +496,8 @@ namespace UniVerse.Api.Services.SportsCity
 
         public async Task<SportsBookingDto?> GetBookingByIdAsync(int bookingId)
         {
+            await ExpirePendingInvitesAsync();
+
             var booking = await _context.SportsBookings
                 .Include(b => b.Student)
                 .Include(b => b.Facility)
@@ -314,6 +523,7 @@ namespace UniVerse.Api.Services.SportsCity
                 PointsUsed = booking.PointsUsed,
                 Status = booking.Status,
                 RejectionReason = booking.RejectionReason,
+                InviteExpiresAt = booking.InviteExpiresAt,
                 CreatedAt = booking.CreatedAt,
                 ConnectedPlayers = booking.ConnectedPlayers.Select(cp => new ConnectedPlayerDto
                 {
@@ -321,23 +531,37 @@ namespace UniVerse.Api.Services.SportsCity
                     Name = $"{cp.Player.FirstName} {cp.Player.LastName}",
                     Email = cp.Player.Email,
                     StudentId = cp.Player.StudentId ?? "",
-                    AvailablePoints = 0
+                    AvailablePoints = 0,
+                    InviteStatus = cp.InviteStatus,
+                    InviteExpiresAt = cp.InviteExpiresAt,
+                    RespondedAt = cp.RespondedAt
                 }).ToList()
             };
         }
 
-        public async Task<List<ConnectedPlayerDto>> SearchPlayersAsync(string searchTerm, int? facilityId = null)
+        public async Task<List<ConnectedPlayerDto>> SearchPlayersAsync(string searchTerm, int? facilityId = null, int? excludeUserId = null)
         {
-            if (string.IsNullOrWhiteSpace(searchTerm))
-                return new List<ConnectedPlayerDto>();
+            var term = searchTerm?.Trim();
 
-            var players = await _context.Users
-                .Where(u => u.Role == "NormalStudent" &&
-                           (u.FirstName.Contains(searchTerm) ||
-                            u.LastName.Contains(searchTerm) ||
-                            u.Email.Contains(searchTerm) ||
-                            (u.StudentId != null && u.StudentId.Contains(searchTerm))))
-                .Take(10)
+            var playersQuery = _context.Users.AsQueryable();
+
+            if (excludeUserId.HasValue)
+            {
+                playersQuery = playersQuery.Where(u => u.Id != excludeUserId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(term))
+            {
+                playersQuery = playersQuery.Where(u =>
+                    u.FirstName.Contains(term) ||
+                    u.LastName.Contains(term) ||
+                    (u.StudentId != null && u.StudentId.Contains(term)));
+            }
+
+            var players = await playersQuery
+                .OrderBy(u => u.FirstName)
+                .ThenBy(u => u.LastName)
+                .Take(1000)
                 .ToListAsync();
 
             var playerDtos = new List<ConnectedPlayerDto>();
@@ -372,6 +596,8 @@ namespace UniVerse.Api.Services.SportsCity
 
         public async Task<List<SportsBookingDto>> GetBookingHistoryAsync(int? studentId = null, int? facilityId = null, string? sportType = null)
         {
+            await ExpirePendingInvitesAsync();
+
             var query = _context.SportsBookings
                 .Include(b => b.Student)
                 .Include(b => b.Facility)
@@ -418,6 +644,7 @@ namespace UniVerse.Api.Services.SportsCity
                 PointsUsed = b.PointsUsed,
                 Status = b.Status,
                 RejectionReason = b.RejectionReason,
+                InviteExpiresAt = b.InviteExpiresAt,
                 CreatedAt = b.CreatedAt,
                 ConnectedPlayers = b.ConnectedPlayers.Select(cp => new ConnectedPlayerDto
                 {
@@ -425,9 +652,157 @@ namespace UniVerse.Api.Services.SportsCity
                     Name = $"{cp.Player.FirstName} {cp.Player.LastName}",
                     Email = cp.Player.Email,
                     StudentId = cp.Player.StudentId ?? "",
-                    AvailablePoints = 0
+                    AvailablePoints = 0,
+                    InviteStatus = cp.InviteStatus,
+                    InviteExpiresAt = cp.InviteExpiresAt,
+                    RespondedAt = cp.RespondedAt
                 }).ToList()
             }).ToList();
+        }
+
+        private async Task ExpirePendingInvitesAsync()
+        {
+            var nowUtc = DateTime.UtcNow;
+
+            List<UniVerse.Api.Models.SportsCity.SportsBooking> pendingBookings;
+
+            try
+            {
+                pendingBookings = await _context.SportsBookings
+                    .Include(b => b.ConnectedPlayers)
+                    .Where(b => b.Status == BookingStatusPending &&
+                                b.InviteExpiresAt.HasValue &&
+                                b.InviteExpiresAt.Value <= nowUtc)
+                    .ToListAsync();
+            }
+            catch (Exception ex) when (IsMissingInviteSchemaError(ex))
+            {
+                await EnsureInviteSchemaAsync();
+
+                pendingBookings = await _context.SportsBookings
+                    .Include(b => b.ConnectedPlayers)
+                    .Where(b => b.Status == BookingStatusPending &&
+                                b.InviteExpiresAt.HasValue &&
+                                b.InviteExpiresAt.Value <= nowUtc)
+                    .ToListAsync();
+            }
+
+            if (!pendingBookings.Any())
+            {
+                return;
+            }
+
+            foreach (var booking in pendingBookings)
+            {
+                await RejectBookingAsync(booking, "Invite expired after 5 minutes", InviteStatusExpired, nowUtc);
+
+                await _notificationService.NotifyUserAsync(booking.StudentId, new NotificationMessageDto
+                {
+                    Type = "sports-booking-expired",
+                    Title = "Booking invite expired",
+                    Message = "Your booking invite was not accepted within 5 minutes. Booking was rejected and points refunded.",
+                    Data = new { bookingId = booking.Id }
+                });
+            }
+        }
+
+        private async Task RejectBookingAsync(UniVerse.Api.Models.SportsCity.SportsBooking booking, string reason, string pendingInviteStatus, DateTime nowUtc)
+        {
+            foreach (var player in booking.ConnectedPlayers.Where(cp => cp.InviteStatus == InviteStatusPending))
+            {
+                player.InviteStatus = pendingInviteStatus;
+                player.RespondedAt = nowUtc;
+            }
+
+            booking.Status = BookingStatusRejected;
+            booking.RejectionReason = reason;
+            booking.RejectedAt = nowUtc;
+            booking.UpdatedAt = nowUtc;
+            booking.InviteExpiresAt = null;
+
+            await _context.SaveChangesAsync();
+            await _facilityPointsService.RefundPointsByFacilityAsync(booking.StudentId, booking.FacilityId, booking.PointsUsed);
+        }
+
+        private static bool IsMissingInviteSchemaError(Exception ex)
+        {
+            return ex.Message.Contains("Unknown column", StringComparison.OrdinalIgnoreCase)
+                && (ex.Message.Contains("InviteExpiresAt", StringComparison.OrdinalIgnoreCase)
+                    || ex.Message.Contains("InviteStatus", StringComparison.OrdinalIgnoreCase)
+                    || ex.Message.Contains("InviteSentAt", StringComparison.OrdinalIgnoreCase)
+                    || ex.Message.Contains("RespondedAt", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async Task EnsureInviteSchemaAsync()
+        {
+            if (_inviteSchemaChecked)
+            {
+                return;
+            }
+
+            _inviteSchemaChecked = true;
+
+            if (_context.Database.IsMySql())
+            {
+                await ExecuteSchemaStatementSafeAsync(@"
+                    CREATE TABLE IF NOT EXISTS `bookingconnectedplayers` (
+                        `Id` int NOT NULL AUTO_INCREMENT,
+                        `BookingId` int NOT NULL,
+                        `PlayerId` int NOT NULL,
+                        `CreatedAt` datetime(6) NOT NULL,
+                        PRIMARY KEY (`Id`),
+                        UNIQUE KEY `IX_bookingconnectedplayers_BookingId_PlayerId` (`BookingId`, `PlayerId`),
+                        KEY `IX_bookingconnectedplayers_PlayerId` (`PlayerId`),
+                        CONSTRAINT `FK_bookingconnectedplayers_sportsbookings_BookingId` FOREIGN KEY (`BookingId`) REFERENCES `sportsbookings` (`Id`) ON DELETE CASCADE,
+                        CONSTRAINT `FK_bookingconnectedplayers_users_PlayerId` FOREIGN KEY (`PlayerId`) REFERENCES `users` (`Id`) ON DELETE RESTRICT
+                    );
+                ");
+
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `sportsbookings` ADD `InviteExpiresAt` datetime(6) NULL;");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `InviteStatus` varchar(20) NOT NULL DEFAULT 'Pending';");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `InviteSentAt` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6);");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `InviteExpiresAt` datetime(6) NULL;");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `RespondedAt` datetime(6) NULL;");
+            }
+            else if (_context.Database.IsNpgsql())
+            {
+                await ExecuteSchemaStatementSafeAsync(@"
+                    CREATE TABLE IF NOT EXISTS ""bookingconnectedplayers"" (
+                        ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                        ""BookingId"" integer NOT NULL,
+                        ""PlayerId"" integer NOT NULL,
+                        ""CreatedAt"" timestamp without time zone NOT NULL,
+                        CONSTRAINT ""FK_bookingconnectedplayers_sportsbookings_BookingId"" FOREIGN KEY (""BookingId"") REFERENCES ""sportsbookings"" (""Id"") ON DELETE CASCADE,
+                        CONSTRAINT ""FK_bookingconnectedplayers_users_PlayerId"" FOREIGN KEY (""PlayerId"") REFERENCES ""users"" (""Id"") ON DELETE RESTRICT
+                    );
+                ");
+
+                await ExecuteSchemaStatementSafeAsync(@"ALTER TABLE ""sportsbookings"" ADD COLUMN IF NOT EXISTS ""InviteExpiresAt"" timestamp without time zone NULL;");
+                await ExecuteSchemaStatementSafeAsync(@"ALTER TABLE ""bookingconnectedplayers"" ADD COLUMN IF NOT EXISTS ""InviteStatus"" varchar(20) NOT NULL DEFAULT 'Pending';");
+                await ExecuteSchemaStatementSafeAsync(@"ALTER TABLE ""bookingconnectedplayers"" ADD COLUMN IF NOT EXISTS ""InviteSentAt"" timestamp without time zone NOT NULL DEFAULT NOW();");
+                await ExecuteSchemaStatementSafeAsync(@"ALTER TABLE ""bookingconnectedplayers"" ADD COLUMN IF NOT EXISTS ""InviteExpiresAt"" timestamp without time zone NULL;");
+                await ExecuteSchemaStatementSafeAsync(@"ALTER TABLE ""bookingconnectedplayers"" ADD COLUMN IF NOT EXISTS ""RespondedAt"" timestamp without time zone NULL;");
+            }
+        }
+
+        private async Task ExecuteSchemaStatementSafeAsync(string sql)
+        {
+            try
+            {
+                await _context.Database.ExecuteSqlRawAsync(sql);
+            }
+            catch (Exception ex)
+            {
+                var message = ex.Message;
+                if (message.Contains("Duplicate column name", StringComparison.OrdinalIgnoreCase)
+                    || message.Contains("already exists", StringComparison.OrdinalIgnoreCase)
+                    || message.Contains("Duplicate key name", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                throw;
+            }
         }
     }
 }

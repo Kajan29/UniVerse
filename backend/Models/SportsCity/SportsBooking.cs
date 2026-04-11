@@ -47,6 +47,8 @@ namespace UniVerse.Api.Models.SportsCity
         [StringLength(500)]
         public string? RejectionReason { get; set; }
 
+        public DateTime? InviteExpiresAt { get; set; }
+
         public int? RejectedBy { get; set; }
 
         [ForeignKey("RejectedBy")]

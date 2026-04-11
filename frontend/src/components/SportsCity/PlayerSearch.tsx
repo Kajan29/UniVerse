@@ -21,11 +21,6 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
 
   // Real API search function
   const searchPlayers = async (query: string) => {
-    if (query.length < 2) {
-      setSearchResults([]);
-      return;
-    }
-
     setSearching(true);
     
     try {
@@ -37,7 +32,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
       }));
       setSearchResults(mappedPlayers);
     } catch (error) {
-      console.error('Error searching players:', error);
+      console.error('Error searching students:', error);
       setSearchResults([]);
     } finally {
       setSearching(false);
@@ -63,7 +58,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
         <svg className="w-6 h-6 mr-2 text-orange-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
         </svg>
-        Connect Players (Optional)
+        Connect Students (Optional)
       </h3>
       
       <div className="relative">
@@ -76,7 +71,8 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => handleSearchChange(e.target.value)}
-          placeholder="Search by Student ID or Name..."
+          onFocus={() => searchPlayers(searchQuery)}
+          placeholder="Search students by Student ID or name..."
           className="w-full pl-10 pr-4 py-3 border border-gray-300 bg-white rounded-xl focus:ring-2 focus:ring-orange-300/40 focus:border-orange-500 transition-all duration-200 text-slate-800"
         />
       </div>
@@ -84,7 +80,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
       {searching && (
         <div className="flex items-center justify-center py-4 text-gray-600">
           <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-orange-400 mr-3"></div>
-          <span className="text-sm font-medium">Searching players...</span>
+          <span className="text-sm font-medium">Searching students...</span>
         </div>
       )}
 
@@ -111,7 +107,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
       {selectedPlayers.length > 0 && (
         <div className="bg-white rounded-xl p-4 border border-gray-200">
           <h4 className="text-sm font-bold text-slate-800 mb-3">
-            Selected Players ({selectedPlayers.length})
+            Selected Students ({selectedPlayers.length})
           </h4>
           <div className="space-y-2">
             {selectedPlayers.map((player) => (
@@ -129,7 +125,7 @@ const PlayerSearch: React.FC<PlayerSearchProps> = ({
                   type="button"
                   onClick={() => onRemovePlayer(player.studentId)}
                   className="ml-3 p-2 text-orange-500 hover:bg-orange-100 rounded-lg transition-colors duration-150"
-                  aria-label="Remove player"
+                  aria-label="Remove student"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

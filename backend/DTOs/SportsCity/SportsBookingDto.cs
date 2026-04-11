@@ -19,6 +19,7 @@ namespace UniVerse.Api.DTOs.SportsCity
         public int PointsUsed { get; set; }
         public string Status { get; set; } = null!;
         public string? RejectionReason { get; set; }
+        public DateTime? InviteExpiresAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public List<ConnectedPlayerDto> ConnectedPlayers { get; set; } = new List<ConnectedPlayerDto>();
     }

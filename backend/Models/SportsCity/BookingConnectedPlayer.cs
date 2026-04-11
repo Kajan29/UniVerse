@@ -23,6 +23,16 @@ namespace UniVerse.Api.Models.SportsCity
         [ForeignKey("PlayerId")]
         public User Player { get; set; } = null!;
 
+        [Required]
+        [StringLength(20)]
+        public string InviteStatus { get; set; } = "Pending"; // Pending, Accepted, Rejected, Expired
+
+        public DateTime InviteSentAt { get; set; } = DateTime.UtcNow;
+
+        public DateTime? InviteExpiresAt { get; set; }
+
+        public DateTime? RespondedAt { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }

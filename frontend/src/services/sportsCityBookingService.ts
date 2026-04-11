@@ -21,6 +21,29 @@ export interface ConnectedPlayerDto {
   email: string;
   studentId: string;
   availablePoints: number;
+  inviteStatus: string;
+  inviteExpiresAt?: string;
+  respondedAt?: string;
+}
+
+export interface PendingBookingInviteDto {
+  bookingId: number;
+  facilityId: number;
+  facilityName: string;
+  facilityLocation: string;
+  sportType: string;
+  invitedByStudentId: number;
+  invitedByName: string;
+  bookingDate: string;
+  startTime: string;
+  endTime: string;
+  inviteExpiresAt: string;
+  inviteSentAt: string;
+}
+
+export interface RespondBookingInviteDto {
+  bookingId: number;
+  response: 'Accept' | 'Reject';
 }
 
 export interface CreateBookingDto {
@@ -49,6 +72,7 @@ export interface BookingDto {
   pointsUsed: number;
   status: string;
   rejectionReason?: string;
+  inviteExpiresAt?: string;
   createdAt: string;
   connectedPlayers: ConnectedPlayerDto[];
 }
@@ -71,6 +95,18 @@ export const sportsCityBookingService = {
   // Get all bookings for a student
   async getStudentBookings(studentId: number): Promise<BookingDto[]> {
     const response = await api.get(`/sportsbooking/student/${studentId}`);
+    return response.data;
+  },
+
+  // Get pending invites for a student
+  async getPendingInvites(studentId: number): Promise<PendingBookingInviteDto[]> {
+    const response = await api.get(`/sportsbooking/invites/pending/${studentId}`);
+    return response.data;
+  },
+
+  // Respond to a pending invite
+  async respondToInvite(data: RespondBookingInviteDto): Promise<{ message: string; booking: BookingDto }> {
+    const response = await api.post('/sportsbooking/invites/respond', data);
     return response.data;
   },
 
