@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     public DbSet<MediaGalleryImage> MediaGalleryImages { get; set; }
     public DbSet<AiPosterDesign> AiPosterDesigns { get; set; }
     public DbSet<HeroLayout> HeroLayouts { get; set; }
+    public DbSet<MediaMemberRequest> MediaMemberRequests { get; set; }
 
     // System tables
     public DbSet<ActivityLog> ActivityLogs { get; set; }
@@ -324,6 +325,31 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<EventMemberRequest>(entity =>
         {
             entity.ToTable("eventmemberrequests");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.RequestedPosition).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Reason).HasMaxLength(400);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30);
+            entity.HasIndex(e => new { e.UserId, e.Status });
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.RequestedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.RequestedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<MediaMemberRequest>(entity =>
+        {
+            entity.ToTable("mediamemberrequests");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.RequestedPosition).IsRequired().HasMaxLength(30);
             entity.Property(e => e.Reason).HasMaxLength(400);

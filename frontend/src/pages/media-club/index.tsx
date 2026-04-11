@@ -6,6 +6,7 @@ import MediaLayout from './MediaLayout';
 import MediaDashboard from './MediaDashboard';
 import GalleryManagement from './GalleryManagement';
 import MemberAnalytics from './MemberAnalytics';
+import MediaMemberManagement from './MediaMemberManagement';
 import MediaHeroBuilderPage from './HeroBuilderPage';
 import AIPosterGenerator from './AIPosterGenerator';
 import AIPosterManagement from './AIPosterManagement';
@@ -24,6 +25,7 @@ const MediaModule: React.FC = () => {
       <Route element={<MediaLayout />}>
         <Route index element={<MediaDashboard />} />
         <Route path="gallery" element={<GalleryManagement />} />
+        <Route path="members" element={<MediaMemberManagement />} />
         <Route path="analytics" element={<MemberAnalytics />} />
         <Route path="hero" element={<MediaHeroBuilderPage />} />
         <Route path="ai-poster" element={<AIPosterGenerator />} />

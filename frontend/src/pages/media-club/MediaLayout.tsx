@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Image, BarChart3, MonitorPlay, Sparkles, LogOut, Home, Menu, X, History, Send } from 'lucide-react';
+import { LayoutDashboard, Image, BarChart3, MonitorPlay, Sparkles, LogOut, Home, Menu, X, History, Send, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const NAV_ITEMS = [
   { to: '/media', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/media/gallery', label: 'Gallery', icon: Image },
+  { to: '/media/members', label: 'Members', icon: Users },
   { to: '/media/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/media/hero', label: 'Hero Customizer', icon: MonitorPlay },
   { to: '/media/ai-poster', label: 'AI Poster Studio', icon: Sparkles },

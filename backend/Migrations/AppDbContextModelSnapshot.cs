@@ -1907,7 +1907,7 @@ namespace UniVerse.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("system_settings");
+                    b.ToTable("system_settings", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.TeamManagement.JoinRequest", b =>

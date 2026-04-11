@@ -202,6 +202,7 @@ builder.Services.Configure<CloudinarySettings>(options =>
 });
 builder.Services.AddScoped<ICloudinaryMediaService, CloudinaryMediaService>();
 builder.Services.AddScoped<IMediaGalleryService, MediaGalleryService>();
+builder.Services.AddScoped<IMediaMemberService, MediaMemberService>();
 builder.Services.AddScoped<IAiPosterPromptBuilder, AiPosterPromptBuilder>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();

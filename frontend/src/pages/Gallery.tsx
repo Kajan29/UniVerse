@@ -5,13 +5,25 @@ import HeroSection from '@/components/landing/HeroSection';
 import { SectionLabel, SectionHeading } from '@/components/landing/SectionComponents';
 import { Skeleton } from '@/components/ui/skeleton';
 import { mediaGalleryService } from '@/services/mediaGalleryService';
+import { mediaMemberService } from '@/services/mediaMemberService';
+import { useAuth } from '@/context/AuthContext';
 import type { GalleryImage } from '@/types/media';
+import { Camera, Users, CheckCircle, Clock, Loader2 } from 'lucide-react';
 
 const Gallery = () => {
   const [activeTab, setActiveTab] = useState('All');
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Join request state
+  const { user } = useAuth();
+  const [isMember, setIsMember] = useState(false);
+  const [hasPending, setHasPending] = useState(false);
+  const [joinReason, setJoinReason] = useState('');
+  const [joinSubmitting, setJoinSubmitting] = useState(false);
+  const [joinMessage, setJoinMessage] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -29,6 +41,37 @@ const Gallery = () => {
 
     load();
   }, []);
+
+  // Check membership status
+  useEffect(() => {
+    if (!user) return;
+    const checkStatus = async () => {
+      try {
+        const status = await mediaMemberService.getMembershipStatus();
+        setIsMember(status.isMember);
+        setHasPending(status.hasPendingRequest);
+      } catch {
+        // Not logged in or error — don't show join section
+      }
+    };
+    checkStatus();
+  }, [user]);
+
+  const handleJoinRequest = async () => {
+    setJoinSubmitting(true);
+    setJoinError(null);
+    setJoinMessage(null);
+    try {
+      const result = await mediaMemberService.requestToJoin(joinReason);
+      setJoinMessage(result.message);
+      setHasPending(true);
+      setJoinReason('');
+    } catch (err: any) {
+      setJoinError(err?.response?.data?.message || err?.message || 'Failed to submit request.');
+    } finally {
+      setJoinSubmitting(false);
+    }
+  };
 
   const categories = useMemo(() => {
     const all = new Set<string>(['All']);
@@ -104,12 +147,67 @@ const Gallery = () => {
       </section>
 
       <section className="py-16 bg-surface">
-        <div className="container mx-auto px-4 max-w-xl text-center">
+        <div className="container mx-auto px-4 max-w-2xl text-center">
           <SectionLabel label="Media Club" />
-          <SectionHeading>New uploads are managed by Media Club</SectionHeading>
-          <p className="text-muted-foreground mt-2 text-sm">
-            Admin and Media Club members can upload and manage images from the Media Dashboard.
+          <SectionHeading>Join the Media Club</SectionHeading>
+          <p className="text-muted-foreground mt-2 text-sm mb-8">
+            Be part of the team that captures and shares university moments. Media Club members can upload images, create AI posters, and manage the gallery.
           </p>
+
+          {!user ? (
+            <div className="bg-card border border-border rounded-xl p-6">
+              <Camera className="w-10 h-10 text-primary mx-auto mb-3" />
+              <p className="text-foreground font-medium">Sign in to join</p>
+              <p className="text-muted-foreground text-sm mt-1">Log in to your account to request joining the Media Club.</p>
+            </div>
+          ) : isMember ? (
+            <div className="bg-green-50 border border-green-200 rounded-xl p-6">
+              <CheckCircle className="w-10 h-10 text-green-600 mx-auto mb-3" />
+              <p className="text-green-800 font-medium">You're a Media Club Member!</p>
+              <p className="text-green-600 text-sm mt-1">You have access to the Media Dashboard to upload and manage content.</p>
+            </div>
+          ) : hasPending ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
+              <Clock className="w-10 h-10 text-amber-600 mx-auto mb-3" />
+              <p className="text-amber-800 font-medium">Request Pending</p>
+              <p className="text-amber-600 text-sm mt-1">Your request to join the Media Club is being reviewed by the club leaders. You'll be notified once it's approved.</p>
+            </div>
+          ) : (
+            <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+              <div className="flex items-center justify-center gap-3 mb-2">
+                <Users className="w-8 h-8 text-primary" />
+                <span className="text-foreground font-semibold text-lg">Request to Join</span>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                Tell us why you'd like to join the Media Club. Your request will be reviewed by the club leadership.
+              </p>
+              <textarea
+                value={joinReason}
+                onChange={(e) => setJoinReason(e.target.value)}
+                placeholder="I'm interested in photography and would love to help capture campus events..."
+                rows={3}
+                maxLength={400}
+                className="w-full border border-border rounded-lg px-4 py-3 bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary text-sm resize-none"
+              />
+              {joinError && <p className="text-red-600 text-sm">{joinError}</p>}
+              {joinMessage && <p className="text-green-600 text-sm">{joinMessage}</p>}
+              <button
+                onClick={handleJoinRequest}
+                disabled={joinSubmitting || !joinReason.trim()}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
+              >
+                {joinSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Users className="w-4 h-4" /> Submit Join Request
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

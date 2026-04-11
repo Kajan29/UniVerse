@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, Sparkles, Image, CheckCircle, Camera, Palette, Clock, HardDrive, ArrowRight, Loader2, AlertCircle, RefreshCw, Database } from 'lucide-react';
+import { Upload, Sparkles, Image, CheckCircle, Camera, Palette, Clock, HardDrive, ArrowRight, Loader2, AlertCircle, RefreshCw, Database, Users } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { motion } from 'framer-motion';
 import { useMediaAnalytics } from '@/hooks/useMediaAnalytics';
@@ -294,6 +294,7 @@ const MediaDashboard: React.FC = () => {
               { icon: Upload, label: 'Upload Image', to: '/media/gallery', color: 'text-indigo-600' },
               { icon: Sparkles, label: 'Generate Poster', to: '/media/ai-poster', color: 'text-purple-600' },
               { icon: Image, label: 'Change Hero Image', to: '/media/hero', color: 'text-cyan-600' },
+              { icon: Users, label: 'Manage Members', to: '/media/members', color: 'text-green-600' },
               { icon: CheckCircle, label: `Review Approvals (${stats?.pendingApprovals ?? 0})`, to: '/media/gallery', color: 'text-orange-600' },
             ].map(({ icon: Icon, label, to, color }) => (
               <button

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, ChevronRight, ExternalLink } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Sparkles, ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 /* Template → route mapping based on poster categories */
@@ -30,19 +30,8 @@ const TEMPLATE_ROUTE_MAP: Record<string, '/events' | '/gallery' | '/sports'> = {
   'Traditional Dance': '/events',
 };
 
-const ROUTE_LABEL_MAP: Record<'/events' | '/gallery' | '/sports', string> = {
-  '/events': 'Events',
-  '/gallery': 'Gallery',
-  '/sports': 'Sports',
-};
-
 const getPosterRoute = (template: string): '/events' | '/gallery' | '/sports' => {
   return TEMPLATE_ROUTE_MAP[template] || '/events';
-};
-
-const getRouteLabel = (template: string): string => {
-  const route = getPosterRoute(template);
-  return ROUTE_LABEL_MAP[route];
 };
 
 const getCardMotion = (mode: PublishConfig['animation'], idx: number, blinkDuration: number) => {
@@ -57,7 +46,7 @@ const getCardMotion = (mode: PublishConfig['animation'], idx: number, blinkDurat
         duration: blinkDuration + (idx % 4) * 0.16,
         repeat: Infinity,
         delay: idx * 0.12,
-        ease: [0.22, 0.61, 0.36, 1],
+        ease: [0.22, 0.61, 0.36, 1] as [number, number, number, number],
       },
     };
   }
@@ -68,7 +57,7 @@ const getCardMotion = (mode: PublishConfig['animation'], idx: number, blinkDurat
       transition: {
         duration: 6 + (idx % 3),
         repeat: Infinity,
-        ease: 'easeInOut',
+        ease: 'easeInOut' as const,
       },
     };
   }
@@ -99,6 +88,7 @@ const FeaturedPostersSection: React.FC = () => {
     slotCount: 3
   });
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchData();
@@ -136,12 +126,10 @@ const FeaturedPostersSection: React.FC = () => {
   const scrollDuration = Math.max(12, 48 - (config.speed * 2.8));
   const blinkDuration = Math.max(2.1, 3.6 - (config.speed * 0.18));
 
-  const navigate = useNavigate();
-
   const renderPosterCard = (poster: FeaturedPoster, idx: number) => (
     <motion.div
       key={`${poster.id}-${idx}`}
-      className="relative flex-shrink-0 w-[280px] sm:w-[320px] lg:w-[360px] cursor-pointer"
+      className="relative flex-shrink-0 w-[240px] sm:w-[260px] lg:w-[270px] cursor-pointer"
       onClick={() => navigate((poster.connectPage as '/events' | '/gallery' | '/sports') || getPosterRoute(poster.template))}
       whileHover={{ y: -8, scale: 1.015 }}
       transition={{ type: 'spring', stiffness: 260, damping: 24 }}
@@ -153,23 +141,9 @@ const FeaturedPostersSection: React.FC = () => {
         <img 
           src={poster.imageUrl} 
           alt={poster.template}
-          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" 
+          className="w-full h-full object-contain bg-slate-100/80 p-2 transition-transform duration-500" 
         />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent p-8 md:p-10 pt-20">
-          <div className="flex items-center gap-3 mb-3">
-             <span className="px-3 py-1 bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest rounded-lg shadow-lg">
-               {poster.template}
-             </span>
-             <span className="px-3 py-1 bg-white/20 backdrop-blur text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/30 inline-flex items-center gap-1.5">
-               <ExternalLink className="w-3 h-3" /> {poster.connectPage ? ROUTE_LABEL_MAP[(poster.connectPage as '/events' | '/gallery' | '/sports')] || getRouteLabel(poster.template) : getRouteLabel(poster.template)}
-             </span>
-          </div>
-          <p className="text-white text-lg font-extrabold leading-snug line-clamp-2 italic drop-shadow-md">
-            \"{poster.prompt}\"
-          </p>
-        </div>
       </div>
-      <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 w-4/5 h-12 bg-indigo-500/10 blur-3xl rounded-full -z-10" />
     </motion.div>
   );
 
@@ -214,7 +188,7 @@ const FeaturedPostersSection: React.FC = () => {
              ))}
           </div>
         ) : (
-          <div className="relative overflow-hidden">
+          <div className={`relative ${config.animation === 'scroll' ? 'overflow-hidden' : ''}`}>
             {config.animation === 'scroll' ? (
               /* INFINITE HORIZONTAL SCROLL (CHAIN) */
               <div className="w-full flex relative">
@@ -235,9 +209,13 @@ const FeaturedPostersSection: React.FC = () => {
                 </motion.div>
               </div>
             ) : config.animation === 'blink' ? (
-              /* BLINKING GRID */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-12 justify-items-center">
-                 {posters.map((poster, i) => renderPosterCard(poster, i))}
+              /* PULSE SHOWCASE (same layout feel as chain scroll) */
+              <div className="w-full relative py-4 overflow-x-auto">
+                <div className="pointer-events-none absolute left-0 top-0 z-10 h-full w-16 bg-gradient-to-r from-[#fafafa] to-transparent" />
+                <div className="pointer-events-none absolute right-0 top-0 z-10 h-full w-16 bg-gradient-to-l from-[#fafafa] to-transparent" />
+                <div className="w-max min-w-full mx-auto flex justify-center gap-12 px-4">
+                  {posters.map((poster, i) => renderPosterCard(poster, i))}
+                </div>
               </div>
             ) : (
               /* STATIC GRID */

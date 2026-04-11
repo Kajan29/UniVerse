@@ -137,3 +137,65 @@ export interface CategoryBreakdown {
   name: string;
   value: number;
 }
+
+// Member Management Types
+export interface MediaClubMember {
+  membershipId: number;
+  userId: number;
+  fullName: string;
+  email: string;
+  studentId?: string;
+  department?: string;
+  position: string;
+  positionDisplayName: string;
+  isLeadership: boolean;
+  joinedAt: string;
+  positionUpdatedAt?: string;
+}
+
+export interface MediaMemberRequest {
+  id: number;
+  userId: number;
+  userName: string;
+  userEmail: string;
+  requestedPosition: string;
+  reason: string;
+  status: string;
+  requestedAt: string;
+}
+
+export interface MediaUserSearchItem {
+  userId: number;
+  fullName: string;
+  email: string;
+  studentId?: string;
+  department?: string;
+  alreadyMember: boolean;
+  hasPendingRequest: boolean;
+}
+
+export interface MediaMemberSummary {
+  totalMembers: number;
+  leadershipCount: number;
+  regularMemberCount: number;
+  pendingRequests: number;
+  president?: MediaClubMember;
+  vicePresident?: MediaClubMember;
+  secretary?: MediaClubMember;
+  treasurer?: MediaClubMember;
+  presidentAvailable: boolean;
+  vicePresidentAvailable: boolean;
+  secretaryAvailable: boolean;
+  treasurerAvailable: boolean;
+}
+
+export interface CreateMediaMemberRequestPayload {
+  userId: number;
+  requestedPosition: string;
+  reason: string;
+}
+
+export interface MediaMembershipStatus {
+  isMember: boolean;
+  hasPendingRequest: boolean;
+}
