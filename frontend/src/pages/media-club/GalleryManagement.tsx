@@ -154,7 +154,7 @@ const GalleryManagement: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 overflow-x-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Gallery Management</h1>
@@ -162,7 +162,7 @@ const GalleryManagement: React.FC = () => {
         </div>
         <button
           onClick={() => setShowUpload(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 text-white text-sm font-medium hover:opacity-90 transition-all shadow-md"
+          className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 text-white text-sm font-medium hover:opacity-90 transition-all shadow-md"
         >
           <Upload className="w-4 h-4" /> Upload Images
         </button>
@@ -179,7 +179,7 @@ const GalleryManagement: React.FC = () => {
             className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white border border-gray-200 text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
-        <div className="flex gap-1.5 flex-wrap">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -187,7 +187,7 @@ const GalleryManagement: React.FC = () => {
                 setActiveCategory(cat);
                 pagination.setPage(1);
               }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-all ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex-shrink-0 ${
                 activeCategory === cat
                   ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md'
                   : 'bg-white border border-gray-200 text-gray-600 hover:text-gray-900 hover:border-blue-300'
@@ -205,21 +205,21 @@ const GalleryManagement: React.FC = () => {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="flex items-center gap-3 px-4 py-3 rounded-lg bg-blue-50 border border-blue-200"
+            className="flex flex-wrap items-center gap-2.5 px-4 py-3 rounded-lg bg-blue-50 border border-blue-200"
           >
             <span className="text-sm font-medium text-gray-900">{selectedIds.length} selected</span>
             <button
               onClick={handleBulkDelete}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-red-100 text-red-600 hover:bg-red-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-md text-xs font-medium bg-red-100 text-red-600 hover:bg-red-200 transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" /> Delete
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-yellow-100 text-yellow-700 hover:bg-yellow-200 transition-colors">
+            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-md text-xs font-medium bg-yellow-100 text-yellow-700 hover:bg-yellow-200 transition-colors">
               <Tag className="w-3.5 h-3.5" /> Tag
             </button>
             <button
               onClick={() => setSelectedIds([])}
-              className="ml-auto text-xs text-gray-600 hover:text-gray-900"
+              className="sm:ml-auto text-xs text-gray-600 hover:text-gray-900"
             >
               Clear
             </button>
@@ -242,7 +242,7 @@ const GalleryManagement: React.FC = () => {
           <p className="text-sm text-gray-600 mt-1">Try adjusting your search or filters</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
           {images.map((img, i) => {
             const isSelected = selectedIds.includes(img.id);
             return (
@@ -265,10 +265,10 @@ const GalleryManagement: React.FC = () => {
                     e.stopPropagation();
                     toggleSelect(img.id);
                   }}
-                  className={`absolute top-2.5 left-2.5 w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${
+                  className={`absolute top-2.5 left-2.5 w-7 h-7 rounded-md border-2 flex items-center justify-center transition-all ${
                     isSelected
                       ? 'bg-blue-600 border-blue-600'
-                      : 'border-white/70 bg-black/20 opacity-0 group-hover:opacity-100'
+                      : 'border-white/70 bg-black/20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
                   }`}
                 >
                   {isSelected && <CheckCircle className="w-4 h-4 text-white" />}
@@ -285,7 +285,7 @@ const GalleryManagement: React.FC = () => {
                     e.stopPropagation();
                     openEditModal(img);
                   }}
-                  className={`absolute ${img.isApproved ? 'top-2.5 right-2.5' : 'top-2.5 right-[70px]'} w-7 h-7 rounded-md bg-white/90 shadow-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all hover:bg-blue-50`}
+                  className={`absolute ${img.isApproved ? 'top-2.5 right-2.5' : 'top-2.5 right-[70px]'} w-7 h-7 rounded-md bg-white/90 shadow-sm flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:bg-blue-50`}
                   title="Edit image"
                 >
                   <Pencil className="w-3.5 h-3.5 text-blue-600" />
@@ -305,7 +305,7 @@ const GalleryManagement: React.FC = () => {
       )}
 
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-4">
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
           <button
             onClick={() => pagination.setPage(Math.max(1, pagination.page - 1))}
             disabled={pagination.page <= 1}
@@ -342,7 +342,7 @@ const GalleryManagement: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-gray-900/40"
             onClick={() => setShowUpload(false)}
           >
             <motion.div
@@ -350,7 +350,7 @@ const GalleryManagement: React.FC = () => {
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg bg-white rounded-2xl shadow-lg border border-gray-200 p-6 space-y-5"
+              className="w-full max-w-lg bg-white rounded-t-2xl sm:rounded-2xl shadow-lg border border-gray-200 p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-gray-900">Upload Images</h2>
@@ -359,7 +359,7 @@ const GalleryManagement: React.FC = () => {
                     setShowUpload(false);
                     resetUploadForm();
                   }}
-                  className="text-gray-600 hover:text-gray-900"
+                  className="text-gray-600 hover:text-gray-900 p-1"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -412,20 +412,20 @@ const GalleryManagement: React.FC = () => {
 
               {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
 
-              <div className="flex gap-3 justify-end">
+              <div className="flex flex-col-reverse sm:flex-row gap-3 justify-end">
                 <button
                   onClick={() => {
                     setShowUpload(false);
                     resetUploadForm();
                   }}
-                  className="px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
+                  className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleUpload}
                   disabled={uploading}
-                  className="px-6 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md disabled:opacity-60"
+                  className="w-full sm:w-auto px-6 py-2.5 min-h-[44px] rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md disabled:opacity-60"
                 >
                   {uploading ? 'Uploading...' : 'Upload'}
                 </button>
@@ -442,7 +442,7 @@ const GalleryManagement: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-gray-900/40"
             onClick={resetEditForm}
           >
             <motion.div
@@ -450,13 +450,13 @@ const GalleryManagement: React.FC = () => {
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg bg-white rounded-2xl shadow-lg border border-gray-200 p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+              className="w-full max-w-lg bg-white rounded-t-2xl sm:rounded-2xl shadow-lg border border-gray-200 p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-gray-900">Edit Image</h2>
                 <button
                   onClick={resetEditForm}
-                  className="text-gray-600 hover:text-gray-900"
+                  className="text-gray-600 hover:text-gray-900 p-1"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -535,17 +535,17 @@ const GalleryManagement: React.FC = () => {
 
               {editError && <p className="text-sm text-red-600">{editError}</p>}
 
-              <div className="flex gap-3 justify-end">
+              <div className="flex flex-col-reverse sm:flex-row gap-3 justify-end">
                 <button
                   onClick={resetEditForm}
-                  className="px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
+                  className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleUpdate}
                   disabled={editing}
-                  className="px-6 py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md disabled:opacity-60"
+                  className="w-full sm:w-auto px-6 py-2.5 min-h-[44px] rounded-lg text-sm font-medium bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:opacity-90 transition-all shadow-md disabled:opacity-60"
                 >
                   {editing ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -561,7 +561,7 @@ const GalleryManagement: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-gray-900/50"
             onClick={() => setSelectedImage(null)}
           >
             <motion.div
@@ -569,18 +569,18 @@ const GalleryManagement: React.FC = () => {
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden"
+              className="w-full max-w-2xl bg-white rounded-t-2xl sm:rounded-2xl shadow-lg border border-gray-200 overflow-hidden max-h-[92vh] overflow-y-auto"
             >
               <div className="aspect-video bg-black">
                 <img src={selectedImage.imageURL} alt={selectedImage.title} className="w-full h-full object-contain" />
               </div>
-              <div className="p-6 space-y-4">
+              <div className="p-4 sm:p-6 space-y-4">
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="text-xl font-bold text-gray-900">{selectedImage.title}</h2>
                     <p className="text-sm text-gray-600 mt-1">Uploaded by {selectedImage.uploaderName}</p>
                   </div>
-                  <button onClick={() => setSelectedImage(null)} className="text-gray-600 hover:text-gray-900">
+                  <button onClick={() => setSelectedImage(null)} className="text-gray-600 hover:text-gray-900 p-1">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
@@ -595,7 +595,7 @@ const GalleryManagement: React.FC = () => {
                     <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-yellow-100 text-yellow-600">Pending</span>
                   )}
                 </div>
-                <div className="grid grid-cols-3 gap-4 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                   <div>
                     <p className="text-gray-600">Date</p>
                     <p className="font-medium text-gray-900">{new Date(selectedImage.date).toLocaleDateString()}</p>

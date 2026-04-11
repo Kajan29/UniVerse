@@ -36,4 +36,8 @@ public class AiPosterDesign
 
     public bool IsPublished { get; set; } = false;
     public int? SlotIndex { get; set; }
+
+    /// <summary>Route path the poster links to on the home page (e.g. /events, /sports, /gallery).</summary>
+    [MaxLength(50)]
+    public string? ConnectPage { get; set; }
 }

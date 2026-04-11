@@ -248,9 +248,10 @@ public class AiPosterController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to publish posters." });
         }
 
-        if (request.SlotIndex < 0 || request.SlotIndex > 2)
+        var slotCount = await GetConfiguredSlotCountAsync(cancellationToken);
+        if (request.SlotIndex < 0 || request.SlotIndex >= slotCount)
         {
-            return BadRequest(new { message = "Invalid slot index. Must be 0, 1, or 2." });
+            return BadRequest(new { message = $"Invalid slot index. Must be between 0 and {slotCount - 1}." });
         }
 
         // 1. Unpublish any design currently in this slot
@@ -261,6 +262,7 @@ public class AiPosterController : ControllerBase
         {
             currentInSlot.IsPublished = false;
             currentInSlot.SlotIndex = null;
+            currentInSlot.ConnectPage = null;
         }
 
         // 2. Publish the new design
@@ -274,6 +276,7 @@ public class AiPosterController : ControllerBase
 
         newDesign.IsPublished = true;
         newDesign.SlotIndex = request.SlotIndex;
+        newDesign.ConnectPage = request.ConnectPage;
         newDesign.UpdatedAtUtc = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);
@@ -296,6 +299,7 @@ public class AiPosterController : ControllerBase
         {
             design.IsPublished = false;
             design.SlotIndex = null;
+            design.ConnectPage = null;
             await _context.SaveChangesAsync(cancellationToken);
         }
 
@@ -317,6 +321,7 @@ public class AiPosterController : ControllerBase
                 d.Prompt,
                 d.Template,
                 d.SlotIndex,
+                d.ConnectPage,
                 d.DesignJson // If needed for HTML rendering on home page
             })
             .ToListAsync(cancellationToken);
@@ -328,6 +333,7 @@ public class AiPosterController : ControllerBase
     {
         public int DesignId { get; set; }
         public int SlotIndex { get; set; }
+        public string? ConnectPage { get; set; }
     }
 
     [HttpGet("public/publish-settings")]
@@ -483,6 +489,38 @@ public class AiPosterController : ControllerBase
         {
             _logger.LogWarning(ex, "Failed to delete Cloudinary image for URL {ImageUrl}", imageUrl);
         }
+    }
+
+    private async Task<int> GetConfiguredSlotCountAsync(CancellationToken cancellationToken)
+    {
+        const int defaultSlotCount = 3;
+
+        var setting = await _context.Set<SystemSettings>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.SettingKey == "Media_Poster_Publish_Config", cancellationToken);
+
+        if (setting == null || string.IsNullOrWhiteSpace(setting.SettingValue))
+        {
+            return defaultSlotCount;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(setting.SettingValue);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("slotCount", out var slotCountEl)
+                && slotCountEl.TryGetInt32(out var slotCount)
+                && slotCount >= 1)
+            {
+                return slotCount;
+            }
+        }
+        catch
+        {
+            // Fall back to default when settings JSON is malformed.
+        }
+
+        return defaultSlotCount;
     }
 
     private static string? ExtractCloudinaryPosterPublicId(string? imageUrl)

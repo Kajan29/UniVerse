@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Sparkles, 
@@ -25,7 +25,11 @@ import {
   RefreshCw,
   CloudOff,
   Send,
-  Pencil
+  Pencil,
+  Upload,
+  ImagePlus,
+  ChevronDown,
+  FileImage
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -51,6 +55,26 @@ const AIPosterManagement: React.FC = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  /* Upload form state */
+  const [showUploadForm, setShowUploadForm] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadTemplate, setUploadTemplate] = useState('External Upload');
+  const [dragOver, setDragOver] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+
+  const TEMPLATE_OPTIONS = [
+    'External Upload',
+    'Match Announcement', 'Tournament Registration', 'Team Tryouts', 'Victory Celebration',
+    'Party Invitation', 'Festival Poster', 'Concert Announcement', 'Networking Event',
+    'Study Room Reminders', 'Venue Availability', 'Campus Tour Registration',
+    'Seminar Invitation', 'Workshop Registration', 'Guest Lecture', 'Research Symposium',
+    'Club Recruitment', 'Photography Contest', 'Charity Drive', 'Gaming Tournament',
+    'Cultural Night Invite', 'Food Festival Registration', 'Art Exhibition', 'Traditional Dance',
+  ];
 
   useEffect(() => {
     fetchHistory();
@@ -152,6 +176,74 @@ const AIPosterManagement: React.FC = () => {
     setToastMessage({ text: 'Image URL copied to clipboard!', type: 'success' });
   };
 
+  /* External upload helpers */
+  const handleFileSelect = useCallback((file: File) => {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      setToastMessage({ text: 'Only JPG, PNG, or WEBP images are allowed', type: 'error' });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setToastMessage({ text: 'Image must be under 10 MB', type: 'error' });
+      return;
+    }
+    setUploadFile(file);
+    setUploadTitle(file.name.replace(/\.[^.]+$/, ''));
+    const reader = new FileReader();
+    reader.onload = () => setUploadPreview(reader.result as string);
+    reader.readAsDataURL(file);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files[0];
+    if (file) handleFileSelect(file);
+  }, [handleFileSelect]);
+
+  const clearUpload = () => {
+    setUploadFile(null);
+    setUploadPreview(null);
+    setUploadTitle('');
+    setUploadTemplate('External Upload');
+    if (uploadInputRef.current) uploadInputRef.current.value = '';
+  };
+
+  const handleExternalUpload = async () => {
+    if (!uploadFile || !uploadPreview) return;
+    if (!uploadTitle.trim()) {
+      setToastMessage({ text: 'Please enter a title for the poster', type: 'error' });
+      return;
+    }
+    setUploading(true);
+    try {
+      const token = localStorage.getItem('accessToken');
+      const res = await fetch('/api/design/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          design: { template: 'blank', width: 800, height: 1100, background: { type: 'solid', value: '#ffffff' }, elements: [] },
+          prompt: uploadTitle.trim(),
+          template: uploadTemplate,
+          style: 'Custom',
+          imageBase64: uploadPreview,
+        }),
+      });
+      if (res.ok) {
+        setToastMessage({ text: 'Poster uploaded successfully!', type: 'success' });
+        clearUpload();
+        setShowUploadForm(false);
+        await fetchHistory();
+      } else {
+        setToastMessage({ text: 'Upload failed. Please try again.', type: 'error' });
+      }
+    } catch {
+      setToastMessage({ text: 'Upload failed. Please try again.', type: 'error' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
   // Get unique styles for filter
   const uniqueStyles = Array.from(new Set(posters.map(p => p.style))).filter(Boolean);
 
@@ -173,7 +265,7 @@ const AIPosterManagement: React.FC = () => {
   }).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 overflow-x-hidden">
       {/* Toast Notification */}
       <AnimatePresence>
         {toastMessage && (
@@ -220,16 +312,26 @@ const AIPosterManagement: React.FC = () => {
           </div>
         </div>
         
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap w-full sm:w-auto">
           <button
             onClick={fetchHistory}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 text-gray-600 font-bold rounded-xl shadow-sm hover:shadow-md hover:border-gray-300 transition-all text-sm"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-white border border-gray-200 text-gray-600 font-bold rounded-xl shadow-sm hover:shadow-md hover:border-gray-300 transition-all text-sm"
           >
             <RefreshCw className="w-4 h-4" /> Refresh
           </button>
+          <button
+            onClick={() => { setShowUploadForm(v => !v); if (!showUploadForm) clearUpload(); }}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] font-bold rounded-xl shadow-sm hover:shadow-md transition-all text-sm ${
+              showUploadForm
+                ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                : 'bg-white border border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-600'
+            }`}
+          >
+            <Upload className="w-4 h-4" /> Upload
+          </button>
           <Link 
             to="/media/ai-poster"
-            className="flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/20 hover:opacity-90 transition-all active:scale-95"
+            className="flex items-center justify-center gap-2 px-6 py-2.5 min-h-[44px] bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/20 hover:opacity-90 transition-all active:scale-95"
           >
             <Plus className="w-4 h-4" />
             Create New
@@ -307,13 +409,13 @@ const AIPosterManagement: React.FC = () => {
             </button>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap sm:flex-nowrap">
           {/* Style Filter */}
           <div className="relative">
             <select
               value={filterStyle}
               onChange={(e) => setFilterStyle(e.target.value)}
-              className="px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-600 appearance-none pr-10 focus:outline-none focus:ring-2 focus:ring-purple-400"
+              className="px-4 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-600 appearance-none pr-10 focus:outline-none focus:ring-2 focus:ring-purple-400"
             >
               <option value="all">All Styles</option>
               {uniqueStyles.map(s => (
@@ -339,6 +441,150 @@ const AIPosterManagement: React.FC = () => {
           </div>
         </div>
       </motion.div>
+
+      {/* External Upload Form */}
+      <AnimatePresence>
+        {showUploadForm && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.3, ease: 'easeInOut' }}
+            className="overflow-hidden"
+          >
+            <div className="bg-white rounded-[28px] border-2 border-dashed border-emerald-200 shadow-sm overflow-hidden">
+              <div className="px-5 sm:px-8 py-5 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 border-b border-emerald-100/50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <ImagePlus className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-gray-900 tracking-tight">Upload External Poster</h3>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">JPG, PNG, or WEBP &bull; Max 10 MB</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => { setShowUploadForm(false); clearUpload(); }}
+                  className="p-2 rounded-xl bg-gray-100 text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition-all"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 sm:p-8">
+                <div className="flex flex-col lg:flex-row gap-6">
+                  {/* Drop Zone / Preview */}
+                  <div className="lg:w-1/3">
+                    {uploadPreview ? (
+                      <div className="relative group">
+                        <div className="aspect-[3/4] rounded-2xl overflow-hidden border border-gray-200 shadow-md bg-gray-50">
+                          <img src={uploadPreview} alt="Preview" className="w-full h-full object-cover" />
+                        </div>
+                        <button
+                          onClick={clearUpload}
+                          className="absolute top-2 right-2 p-2 rounded-xl bg-red-500 text-white shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-red-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="mt-3 text-center">
+                          <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest flex items-center justify-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" /> Image Ready
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                        onDragLeave={() => setDragOver(false)}
+                        onDrop={handleDrop}
+                        onClick={() => uploadInputRef.current?.click()}
+                        className={`aspect-[3/4] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-4 cursor-pointer transition-all ${
+                          dragOver
+                            ? 'border-emerald-400 bg-emerald-50 scale-[1.02]'
+                            : 'border-gray-200 bg-gray-50 hover:border-emerald-300 hover:bg-emerald-50/50'
+                        }`}
+                      >
+                        <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all ${
+                          dragOver ? 'bg-emerald-100 shadow-lg' : 'bg-white shadow-md'
+                        }`}>
+                          <FileImage className={`w-7 h-7 ${dragOver ? 'text-emerald-500' : 'text-gray-300'}`} />
+                        </div>
+                        <div className="text-center px-4">
+                          <p className="text-sm font-black text-gray-700">
+                            {dragOver ? 'Drop it here!' : 'Drop image here'}
+                          </p>
+                          <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase tracking-wider">
+                            or click to browse files
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    <input
+                      ref={uploadInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileSelect(f); }}
+                    />
+                  </div>
+
+                  {/* Form Fields */}
+                  <div className="flex-1 flex flex-col gap-5">
+                    {/* Title */}
+                    <div>
+                      <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2">Poster Title / Description</label>
+                      <input
+                        type="text"
+                        placeholder="e.g., Annual Sports Day Banner 2026"
+                        value={uploadTitle}
+                        onChange={(e) => setUploadTitle(e.target.value)}
+                        maxLength={500}
+                        className="w-full px-5 py-3.5 rounded-2xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-900 placeholder:text-gray-300 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-300 transition-all"
+                      />
+                      <p className="text-[9px] font-bold text-gray-300 mt-1.5 text-right">{uploadTitle.length}/500</p>
+                    </div>
+
+                    {/* Template Category */}
+                    <div>
+                      <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2">Template Category</label>
+                      <div className="relative">
+                        <select
+                          value={uploadTemplate}
+                          onChange={(e) => setUploadTemplate(e.target.value)}
+                          className="w-full px-5 py-3.5 rounded-2xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-900 appearance-none pr-12 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-300 transition-all"
+                        >
+                          {TEMPLATE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+                        </select>
+                        <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Upload Button */}
+                    <div className="mt-auto pt-2">
+                      <button
+                        onClick={handleExternalUpload}
+                        disabled={!uploadFile || !uploadTitle.trim() || uploading}
+                        className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 hover:shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-lg flex items-center justify-center gap-2.5"
+                      >
+                        {uploading ? (
+                          <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
+                        ) : (
+                          <><Upload className="w-4 h-4" /> Upload &amp; Save to Vault</>
+                        )}
+                      </button>
+                      {!uploadFile && (
+                        <p className="text-[9px] font-bold text-gray-300 text-center mt-2 uppercase tracking-wider">
+                          Select an image to enable upload
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Results count */}
       {searchTerm && (
@@ -403,7 +649,7 @@ const AIPosterManagement: React.FC = () => {
             key="grid"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+            className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6"
           >
             {filteredPosters.map((poster, idx) => (
               <motion.div
@@ -472,24 +718,24 @@ const AIPosterManagement: React.FC = () => {
                 </div>
 
                 {/* Content Info */}
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex items-center gap-2 mb-3 flex-wrap">
-                    <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-600 text-[10px] font-black uppercase tracking-widest border border-purple-100">
+                <div className="p-3 sm:p-5 flex-1 flex flex-col">
+                  <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 flex-wrap">
+                    <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-purple-50 text-purple-600 text-[8px] sm:text-[10px] font-black uppercase tracking-widest border border-purple-100">
                       {poster.template}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-gray-50 text-gray-500 text-[10px] font-black uppercase tracking-widest border border-gray-100">
+                    <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-gray-50 text-gray-500 text-[8px] sm:text-[10px] font-black uppercase tracking-widest border border-gray-100 hidden sm:inline-block">
                       {poster.style}
                     </span>
                   </div>
                   
-                  <h4 className="text-sm font-bold text-gray-900 line-clamp-2 mb-4 flex-1 leading-snug">
+                  <h4 className="text-xs sm:text-sm font-bold text-gray-900 line-clamp-2 mb-3 sm:mb-4 flex-1 leading-snug">
                     {poster.prompt}
                   </h4>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-gray-50">
+                  <div className="flex items-center justify-between pt-2 sm:pt-3 border-t border-gray-50">
                     <div className="flex items-center gap-1.5 text-gray-400">
                       <Calendar className="w-3 h-3" />
-                      <span className="text-[10px] font-bold">{new Date(poster.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                      <span className="text-[9px] sm:text-[10px] font-bold">{new Date(poster.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <button
@@ -527,52 +773,98 @@ const AIPosterManagement: React.FC = () => {
             animate={{ opacity: 1 }}
             className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
           >
-            <div className="grid grid-cols-[1fr_120px_120px_120px_100px] gap-4 px-6 py-3 border-b border-gray-100 bg-gray-50/50">
-              <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Design</span>
-              <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Template</span>
-              <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Style</span>
-              <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Date</span>
-              <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Actions</span>
-            </div>
-            {filteredPosters.map((poster, idx) => (
-              <motion.div
-                key={poster.id}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: idx * 0.03 }}
-                className="grid grid-cols-[1fr_120px_120px_120px_100px] gap-4 px-6 py-4 border-b border-gray-50 hover:bg-gray-50/50 transition-colors items-center group"
-              >
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-12 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border border-gray-200">
-                    {poster.imageUrl ? (
-                      <img src={poster.imageUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <CloudOff className="w-4 h-4 text-gray-300" />
+            <div className="md:hidden divide-y divide-gray-100">
+              {filteredPosters.map((poster, idx) => (
+                <motion.div
+                  key={poster.id}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: idx * 0.03 }}
+                  className="px-4 py-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-12 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border border-gray-200">
+                      {poster.imageUrl ? (
+                        <img src={poster.imageUrl} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <CloudOff className="w-4 h-4 text-gray-300" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-gray-900 line-clamp-2">{poster.prompt}</p>
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                        <span className="text-[10px] font-bold text-purple-600 bg-purple-50 px-2 py-1 rounded-lg border border-purple-100">
+                          {poster.template}
+                        </span>
+                        <span className="text-[10px] font-bold text-gray-600">{poster.style}</span>
+                        <span className="text-[10px] font-bold text-gray-400">
+                          {new Date(poster.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </span>
                       </div>
-                    )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => handlePreview(poster)} className="p-2 min-h-[36px] min-w-[36px] text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Preview">
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => setDeleteConfirm(poster.id)} className="p-2 min-h-[36px] min-w-[36px] text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all" title="Delete">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold text-gray-900 truncate">{poster.prompt}</p>
-                </div>
-                <span className="text-xs font-bold text-purple-600 bg-purple-50 px-2 py-1 rounded-lg border border-purple-100 text-center truncate">
-                  {poster.template}
-                </span>
-                <span className="text-xs font-bold text-gray-600">
-                  {poster.style}
-                </span>
-                <span className="text-xs font-bold text-gray-400">
-                  {new Date(poster.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                </span>
-                <div className="flex items-center justify-end gap-1">
-                  <button onClick={() => handlePreview(poster)} className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Preview">
-                    <Eye className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => setDeleteConfirm(poster.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all" title="Delete">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              ))}
+            </div>
+
+            <div className="hidden md:block">
+              <div className="grid grid-cols-[1fr_120px_120px_120px_100px] gap-4 px-6 py-3 border-b border-gray-100 bg-gray-50/50">
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Design</span>
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Template</span>
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Style</span>
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Date</span>
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Actions</span>
+              </div>
+              {filteredPosters.map((poster, idx) => (
+                <motion.div
+                  key={poster.id}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: idx * 0.03 }}
+                  className="grid grid-cols-[1fr_120px_120px_120px_100px] gap-4 px-6 py-4 border-b border-gray-50 hover:bg-gray-50/50 transition-colors items-center group"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-12 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border border-gray-200">
+                      {poster.imageUrl ? (
+                        <img src={poster.imageUrl} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <CloudOff className="w-4 h-4 text-gray-300" />
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-sm font-semibold text-gray-900 truncate">{poster.prompt}</p>
+                  </div>
+                  <span className="text-xs font-bold text-purple-600 bg-purple-50 px-2 py-1 rounded-lg border border-purple-100 text-center truncate">
+                    {poster.template}
+                  </span>
+                  <span className="text-xs font-bold text-gray-600">
+                    {poster.style}
+                  </span>
+                  <span className="text-xs font-bold text-gray-400">
+                    {new Date(poster.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </span>
+                  <div className="flex items-center justify-end gap-1">
+                    <button onClick={() => handlePreview(poster)} className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Preview">
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setDeleteConfirm(poster.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all" title="Delete">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -642,7 +934,7 @@ const AIPosterManagement: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-5xl bg-white rounded-[40px] shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
+              className="relative w-full max-w-5xl bg-white rounded-2xl sm:rounded-[40px] shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
             >
               {/* Close button */}
               <button 
@@ -653,7 +945,7 @@ const AIPosterManagement: React.FC = () => {
               </button>
 
               {/* Poster Preview Side */}
-              <div className="flex-1 bg-gradient-to-br from-gray-50 to-gray-100 p-6 md:p-12 flex items-center justify-center overflow-auto min-h-[400px]">
+              <div className="flex-1 bg-gradient-to-br from-gray-50 to-gray-100 p-4 sm:p-6 md:p-12 flex items-center justify-center overflow-auto min-h-[250px] sm:min-h-[400px]">
                 {fetchingFull ? (
                   <div className="flex flex-col items-center">
                     <div className="relative w-16 h-16 mb-4">
@@ -691,7 +983,7 @@ const AIPosterManagement: React.FC = () => {
               </div>
 
               {/* Info Side */}
-              <div className="w-full md:w-[380px] p-8 md:p-10 flex flex-col border-l border-gray-100 bg-white overflow-y-auto">
+              <div className="w-full md:w-[380px] p-5 sm:p-8 md:p-10 flex flex-col border-t md:border-t-0 md:border-l border-gray-100 bg-white overflow-y-auto">
                 <div className="mb-8">
                    <div className="flex items-center gap-3 mb-6">
                      <div className="p-2.5 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 shadow-lg shadow-purple-500/20">

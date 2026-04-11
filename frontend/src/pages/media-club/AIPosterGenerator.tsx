@@ -515,7 +515,7 @@ const AIPosterGenerator: React.FC = () => {
   const activeCategoryConfig = POSTER_CATEGORIES.find((c) => c.value === category);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 overflow-x-hidden">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -533,16 +533,16 @@ const AIPosterGenerator: React.FC = () => {
             <p className="text-gray-500 text-sm">Powered by Gemini AI • Zentaritas University</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full sm:w-auto">
           <button
             onClick={() => navigate('/media/ai-poster-management')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white shadow-sm border border-gray-200 text-sm font-medium text-gray-600 hover:text-purple-600 hover:shadow-md hover:border-purple-200 transition-all"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-white shadow-sm border border-gray-200 text-sm font-medium text-gray-600 hover:text-purple-600 hover:shadow-md hover:border-purple-200 transition-all"
           >
             <History className="w-4 h-4" /> Manage Designs
           </button>
           <button
             onClick={handleReset}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white shadow-sm border border-gray-200 text-sm font-medium text-gray-600 hover:text-gray-900 hover:shadow-md hover:border-gray-300 transition-all"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-white shadow-sm border border-gray-200 text-sm font-medium text-gray-600 hover:text-gray-900 hover:shadow-md hover:border-gray-300 transition-all"
           >
             <RotateCcw className="w-4 h-4" /> New Session
           </button>
@@ -550,7 +550,7 @@ const AIPosterGenerator: React.FC = () => {
       </motion.div>
 
       {/* Main Container */}
-      <div className="w-full" style={{ minHeight: 'calc(100vh - 220px)' }}>
+      <div className="w-full" style={{ minHeight: 'calc(100dvh - 220px)' }}>
         
         <AnimatePresence mode="wait">
           
@@ -730,7 +730,7 @@ const AIPosterGenerator: React.FC = () => {
                         </div>
 
                         {/* Date, Time, Venue — compact row */}
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <div>
                             <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
                               <Calendar className="w-3 h-3 text-purple-500" />Date
@@ -782,7 +782,7 @@ const AIPosterGenerator: React.FC = () => {
                           
                           {selectedGalleryImages.length > 0 ? (
                             <div className="space-y-3">
-                              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                                 {selectedGalleryImages.map((img, idx) => (
                                   <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200 aspect-square group">
                                     <img src={img} alt="Selected" className="w-full h-full object-cover" />
@@ -875,7 +875,7 @@ const AIPosterGenerator: React.FC = () => {
                 )}
 
                 <div className="border-t border-gray-100 p-4 bg-gray-50/50">
-                  <div className="flex items-end gap-3">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                     <textarea
                       ref={inputRef}
                       value={inputValue}
@@ -888,7 +888,7 @@ const AIPosterGenerator: React.FC = () => {
                     <button
                       onClick={() => handleSend()}
                       disabled={!inputValue.trim() || isGenerating}
-                      className="h-[52px] px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-bold flex items-center justify-center gap-2 hover:opacity-90 shadow-lg shadow-indigo-500/20 disabled:opacity-50 disabled:shadow-none transition-all active:scale-95"
+                      className="h-[52px] w-full sm:w-auto px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-bold flex items-center justify-center gap-2 hover:opacity-90 shadow-lg shadow-indigo-500/20 disabled:opacity-50 disabled:shadow-none transition-all active:scale-95"
                     >
                       <Sparkles className="w-4 h-4" />
                       Create
@@ -906,30 +906,65 @@ const AIPosterGenerator: React.FC = () => {
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }} 
-              className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8"
+              className="flex flex-col items-center justify-center min-h-[50vh] sm:min-h-[60vh] text-center px-4 sm:p-8"
             >
-              <div className="relative w-40 h-40 mb-10 flex justify-center items-center">
+              {/* Animated ring + percentage */}
+              <div className="relative w-32 h-32 sm:w-40 sm:h-40 mb-8 sm:mb-10 flex justify-center items-center">
                 <svg className="absolute w-full h-full transform -rotate-90" viewBox="0 0 100 100">
                   <circle cx="50" cy="50" r="45" fill="none" stroke="#f1f5f9" strokeWidth="6" />
                   <motion.circle 
-                    cx="50" cy="50" r="45" fill="none" stroke="#8b5cf6" strokeWidth="6" 
+                    cx="50" cy="50" r="45" fill="none" stroke="url(#gradient)" strokeWidth="6" 
                     strokeDasharray="283" 
                     initial={{ strokeDashoffset: 283 }}
                     animate={{ strokeDashoffset: 283 - (283 * loadingProgress) / 100 }}
-                    transition={{ duration: 0.5 }}
+                    transition={{ duration: 0.4, ease: 'easeOut' }}
                     strokeLinecap="round"
-                    className="drop-shadow-[0_0_8px_rgba(139,92,246,0.5)]"
+                    className="drop-shadow-[0_0_12px_rgba(139,92,246,0.4)]"
                   />
+                  <defs>
+                    <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#8b5cf6" />
+                      <stop offset="100%" stopColor="#6366f1" />
+                    </linearGradient>
+                  </defs>
                 </svg>
+                {/* Pulse glow behind */}
+                <motion.div 
+                  className="absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-violet-500/10"
+                  animate={{ scale: [1, 1.15, 1], opacity: [0.3, 0.6, 0.3] }}
+                  transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                />
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-4xl font-black bg-clip-text text-transparent bg-gradient-to-br from-violet-600 to-indigo-600">{loadingProgress}%</span>
-                  <span className="text-[10px] font-bold text-gray-400 tracking-tighter uppercase mt-1">Rendering</span>
+                  <span className="text-3xl sm:text-4xl font-black bg-clip-text text-transparent bg-gradient-to-br from-violet-600 to-indigo-600">{loadingProgress}%</span>
+                  <span className="text-[9px] sm:text-[10px] font-bold text-gray-400 tracking-wider uppercase mt-1">Rendering</span>
                 </div>
               </div>
-              <h2 className="text-3xl font-black text-gray-900 mb-3 tracking-tight italic">Designing Masterpiece...</h2>
-              <p className="text-gray-500 max-w-sm font-medium leading-relaxed">Our AI is meticulously crafting your professional poster using UniVerse design tokens and high-fidelity layouts.</p>
+
+              <h2 className="text-xl sm:text-3xl font-black text-gray-900 mb-2 sm:mb-3 tracking-tight italic">Designing Masterpiece...</h2>
+              <p className="text-gray-500 max-w-sm font-medium leading-relaxed text-sm">Our AI is crafting your professional poster using UniVerse design tokens and high-fidelity layouts.</p>
               
-              <div className="mt-12 flex gap-3">
+              {/* Progress phases */}
+              <div className="mt-6 sm:mt-8 flex flex-col items-center gap-2 text-xs font-semibold text-gray-400">
+                <div className="flex items-center gap-2">
+                  {loadingProgress < 30 && <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-500" />}
+                  {loadingProgress >= 30 && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                  <span className={loadingProgress >= 30 ? 'text-emerald-600' : 'text-violet-600'}>Analyzing prompt & context</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {loadingProgress < 60 && loadingProgress >= 30 && <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-500" />}
+                  {loadingProgress >= 60 && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                  {loadingProgress < 30 && <div className="w-3.5 h-3.5 rounded-full border-2 border-gray-200" />}
+                  <span className={loadingProgress >= 60 ? 'text-emerald-600' : loadingProgress >= 30 ? 'text-violet-600' : 'text-gray-300'}>Generating layout & graphics</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {loadingProgress >= 60 && loadingProgress < 95 && <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-500" />}
+                  {loadingProgress >= 95 && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                  {loadingProgress < 60 && <div className="w-3.5 h-3.5 rounded-full border-2 border-gray-200" />}
+                  <span className={loadingProgress >= 95 ? 'text-emerald-600' : loadingProgress >= 60 ? 'text-violet-600' : 'text-gray-300'}>Polishing final design</span>
+                </div>
+              </div>
+
+              <div className="mt-8 sm:mt-10 flex gap-3">
                 <div className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '0ms' }} />
                 <div className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: '200ms' }} />
                 <div className="w-2 h-2 rounded-full bg-purple-400 animate-bounce" style={{ animationDelay: '400ms' }} />
@@ -944,15 +979,15 @@ const AIPosterGenerator: React.FC = () => {
               initial={{ opacity: 0, scale: 0.98 }} 
               animate={{ opacity: 1, scale: 1 }} 
               exit={{ opacity: 0, scale: 0.98 }} 
-              className="flex flex-col gap-5 max-w-5xl mx-auto h-[85vh]"
+              className="flex flex-col gap-5 max-w-5xl mx-auto min-h-[60vh] sm:min-h-[70vh] h-auto lg:h-[85vh]"
             >
-              <div className="bg-white rounded-3xl shadow-xl border border-gray-200 flex flex-col h-full overflow-hidden">
+              <div className="bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-gray-200 flex flex-col h-full overflow-hidden">
                 {/* Enhanced Header Actions */}
-                <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white">
-                  <div className="flex items-center gap-4">
+                <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-gray-100 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between bg-white">
+                  <div className="flex items-center gap-3 sm:gap-4">
                     <button 
                       onClick={() => setCurrentStep('editor')} 
-                      className="p-2.5 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-900 transition-all border border-transparent hover:border-gray-200"
+                      className="p-2.5 min-h-[44px] min-w-[44px] rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-900 transition-all border border-transparent hover:border-gray-200"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -965,9 +1000,9 @@ const AIPosterGenerator: React.FC = () => {
                     </div>
                   </div>
                   
-                  <div className="flex items-center gap-3">
-                    {/* Zoom Controls */}
-                    <div className="flex items-center bg-gray-50 rounded-xl p-1 border border-gray-100 shadow-inner">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    {/* Zoom Controls - hidden on very small screens */}
+                    <div className="hidden sm:flex items-center bg-gray-50 rounded-xl p-1 border border-gray-100 shadow-inner">
                       <button onClick={() => setZoomLevel(Math.max(0.2, zoomLevel - 0.1))} className="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-indigo-600 transition-colors">
                         <Minus className="w-4 h-4" />
                       </button>
@@ -977,18 +1012,18 @@ const AIPosterGenerator: React.FC = () => {
                       </button>
                     </div>
                     
-                    <div className="w-px h-8 bg-gray-200"></div>
+                    <div className="hidden sm:block w-px h-8 bg-gray-200"></div>
 
                     <button 
                       onClick={() => setCurrentStep('editor')} 
-                      className="px-4 py-2.5 rounded-xl text-sm font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm"
+                      className="px-3 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm"
                     >
                       Back to Editor
                     </button>
                     <button 
                       onClick={handleSaveOnly} 
                       disabled={isSaving}
-                      className="px-4 py-2.5 rounded-xl text-sm font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"
+                      className="px-3 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"
                     >
                       <CloudUpload className="w-4 h-4" />
                       Save to Vault
@@ -996,7 +1031,7 @@ const AIPosterGenerator: React.FC = () => {
                     <button 
                       onClick={handleSaveAndPublish} 
                       disabled={isSaving}
-                      className="px-5 py-2.5 rounded-xl text-sm font-black text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-90 flex items-center gap-2 shadow-lg shadow-indigo-500/25 disabled:opacity-60 transition-all active:scale-95"
+                      className="px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-90 flex items-center gap-2 shadow-lg shadow-indigo-500/25 disabled:opacity-60 transition-all active:scale-95"
                     >
                       <Send className="w-4 h-4" />
                       Save & Publish
@@ -1005,7 +1040,7 @@ const AIPosterGenerator: React.FC = () => {
                 </div>
 
                 {/* Canvas Area with better contrast */}
-                <div className="flex-1 p-10 bg-[#f8fafc] flex items-center justify-center overflow-auto custom-scrollbar" ref={posterRef}>
+                <div className="flex-1 p-2 sm:p-6 lg:p-10 bg-[#f8fafc] flex items-center justify-center overflow-auto custom-scrollbar" ref={posterRef}>
                   <div 
                     style={{ 
                       width: (posterSize === 'square' ? 800 : posterSize === 'landscape' ? 1200 : 800) * zoomLevel, 
@@ -1209,16 +1244,16 @@ const AIPosterGenerator: React.FC = () => {
               {/* Modal Footer Actions */}
               <div className="px-8 pb-8">
                 {saveComplete ? (
-                  <div className="flex gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row gap-3">
                     <button
                       onClick={closeSaveModal}
-                      className="flex-1 py-3.5 rounded-2xl bg-gray-100 text-gray-700 font-bold hover:bg-gray-200 transition-all text-sm"
+                      className="flex-1 min-h-[44px] py-3.5 rounded-2xl bg-gray-100 text-gray-700 font-bold hover:bg-gray-200 transition-all text-sm"
                     >
                       Stay on Preview
                     </button>
                     <button
                       onClick={handleNavigateAfterSave}
-                      className={`flex-1 py-3.5 rounded-2xl font-black text-white text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 ${
+                      className={`flex-1 min-h-[44px] py-3.5 rounded-2xl font-black text-white text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 ${
                         saveMode === 'publish' 
                           ? 'bg-gradient-to-r from-violet-600 to-indigo-600 shadow-indigo-500/25 hover:opacity-90' 
                           : 'bg-gradient-to-r from-emerald-500 to-teal-600 shadow-emerald-500/25 hover:opacity-90'
@@ -1237,10 +1272,10 @@ const AIPosterGenerator: React.FC = () => {
                     </button>
                   </div>
                 ) : saveError ? (
-                  <div className="flex gap-3">
+                  <div className="flex flex-col-reverse sm:flex-row gap-3">
                     <button
                       onClick={closeSaveModal}
-                      className="flex-1 py-3.5 rounded-2xl bg-gray-100 text-gray-700 font-bold hover:bg-gray-200 transition-all text-sm"
+                      className="flex-1 min-h-[44px] py-3.5 rounded-2xl bg-gray-100 text-gray-700 font-bold hover:bg-gray-200 transition-all text-sm"
                     >
                       Close
                     </button>
@@ -1249,7 +1284,7 @@ const AIPosterGenerator: React.FC = () => {
                         closeSaveModal();
                         setTimeout(() => handleSavePoster(saveMode || 'save'), 300);
                       }}
-                      className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-sm shadow-lg shadow-indigo-500/25 hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
+                      className="flex-1 min-h-[44px] py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-sm shadow-lg shadow-indigo-500/25 hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
                     >
                       <RotateCcw className="w-4 h-4" /> Retry
                     </button>
@@ -1292,7 +1327,7 @@ const AIPosterGenerator: React.FC = () => {
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden max-h-[80vh] flex flex-col"
             >
-              <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <div className="px-4 sm:px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-bold text-gray-900">Select Gallery Image</h2>
                   <p className="text-sm text-gray-500">Pick an image to include in your poster</p>
@@ -1313,7 +1348,7 @@ const AIPosterGenerator: React.FC = () => {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                       {galleryImages.map((img) => (
                         <button
                           key={img.id}

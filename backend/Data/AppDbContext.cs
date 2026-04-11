@@ -507,6 +507,7 @@ public class AppDbContext : DbContext
 
             entity.Property(e => e.IsPublished).HasDefaultValue(false);
             entity.Property(e => e.SlotIndex);
+            entity.Property(e => e.ConnectPage).HasMaxLength(50);
             entity.HasIndex(e => e.IsPublished);
             entity.HasIndex(e => e.SlotIndex);
         });

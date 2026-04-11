@@ -78,6 +78,7 @@ public class DatabaseSeederService : IDatabaseSeederService
                         `CreatedByAdminId` int NULL,
                         `IsPublished` tinyint(1) NOT NULL DEFAULT FALSE,
                         `SlotIndex` int NULL,
+                        `ConnectPage` varchar(50) NULL,
                         PRIMARY KEY (`Id`),
                         INDEX `IX_AiPosterDesigns_CreatedAtUtc` (`CreatedAtUtc`),
                         INDEX `IX_AiPosterDesigns_IsPublished` (`IsPublished`),
@@ -100,7 +101,8 @@ public class DatabaseSeederService : IDatabaseSeederService
                         ""CreatedByUserId"" integer NULL,
                         ""CreatedByAdminId"" integer NULL,
                         ""IsPublished"" boolean NOT NULL DEFAULT FALSE,
-                        ""SlotIndex"" integer NULL
+                        ""SlotIndex"" integer NULL,
+                        ""ConnectPage"" varchar(50) NULL
                     );
 
                     CREATE INDEX IF NOT EXISTS ""IX_AiPosterDesigns_CreatedAtUtc"" ON ""AiPosterDesigns"" (""CreatedAtUtc"");
@@ -110,6 +112,36 @@ public class DatabaseSeederService : IDatabaseSeederService
             }
 
             _logger.LogInformation("AiPosterDesigns table check completed.");
+
+            // Safe column add for ConnectPage on existing databases
+            try
+            {
+                if (_context.Database.IsMySql())
+                {
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        SET @col_exists := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                            WHERE TABLE_NAME = 'AiPosterDesigns'
+                            AND COLUMN_NAME = 'ConnectPage');
+                        SET @col_sql := IF(@col_exists = 0,
+                            'ALTER TABLE `AiPosterDesigns` ADD `ConnectPage` varchar(50) NULL;',
+                            'SELECT 1;');
+                        PREPARE stmt FROM @col_sql;
+                        EXECUTE stmt;
+                        DEALLOCATE PREPARE stmt;
+                    ");
+                }
+                else if (_context.Database.IsNpgsql())
+                {
+                    await _context.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ""AiPosterDesigns"" ADD COLUMN IF NOT EXISTS ""ConnectPage"" varchar(50) NULL;
+                    ");
+                }
+                _logger.LogInformation("ConnectPage column ensured on AiPosterDesigns.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to add ConnectPage column to AiPosterDesigns.");
+            }
         }
         catch (Exception ex)
         {

@@ -1,7 +1,80 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, ChevronRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Sparkles, ChevronRight, ExternalLink } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+
+/* Template → route mapping based on poster categories */
+const TEMPLATE_ROUTE_MAP: Record<string, '/events' | '/gallery' | '/sports'> = {
+  'Match Announcement': '/sports',
+  'Tournament Registration': '/sports',
+  'Team Tryouts': '/sports',
+  'Victory Celebration': '/sports',
+  'Party Invitation': '/events',
+  'Festival Poster': '/events',
+  'Concert Announcement': '/events',
+  'Networking Event': '/events',
+  'Study Room Reminders': '/gallery',
+  'Venue Availability': '/gallery',
+  'Campus Tour Registration': '/gallery',
+  'Seminar Invitation': '/events',
+  'Workshop Registration': '/events',
+  'Guest Lecture': '/events',
+  'Research Symposium': '/events',
+  'Club Recruitment': '/events',
+  'Photography Contest': '/gallery',
+  'Charity Drive': '/events',
+  'Gaming Tournament': '/events',
+  'Cultural Night Invite': '/events',
+  'Food Festival Registration': '/events',
+  'Art Exhibition': '/gallery',
+  'Traditional Dance': '/events',
+};
+
+const ROUTE_LABEL_MAP: Record<'/events' | '/gallery' | '/sports', string> = {
+  '/events': 'Events',
+  '/gallery': 'Gallery',
+  '/sports': 'Sports',
+};
+
+const getPosterRoute = (template: string): '/events' | '/gallery' | '/sports' => {
+  return TEMPLATE_ROUTE_MAP[template] || '/events';
+};
+
+const getRouteLabel = (template: string): string => {
+  const route = getPosterRoute(template);
+  return ROUTE_LABEL_MAP[route];
+};
+
+const getCardMotion = (mode: PublishConfig['animation'], idx: number, blinkDuration: number) => {
+  if (mode === 'blink') {
+    return {
+      animate: {
+        opacity: [0.82, 1, 0.9, 1],
+        y: [0, -8, -3, 0],
+        scale: [0.985, 1.01, 1.005, 1],
+      },
+      transition: {
+        duration: blinkDuration + (idx % 4) * 0.16,
+        repeat: Infinity,
+        delay: idx * 0.12,
+        ease: [0.22, 0.61, 0.36, 1],
+      },
+    };
+  }
+
+  if (mode === 'scroll') {
+    return {
+      animate: { y: [0, -5, 0] },
+      transition: {
+        duration: 6 + (idx % 3),
+        repeat: Infinity,
+        ease: 'easeInOut',
+      },
+    };
+  }
+
+  return {};
+};
 
 interface FeaturedPoster {
   id: number;
@@ -9,6 +82,7 @@ interface FeaturedPoster {
   prompt: string;
   template: string;
   slotIndex: number;
+  connectPage?: string | null;
 }
 
 interface PublishConfig {
@@ -58,22 +132,23 @@ const FeaturedPostersSection: React.FC = () => {
 
   if (!loading && posters.length === 0) return null;
 
-  // Calculate animation duration based on speed level (1 to 10)
-  // Level 1: 30s, Level 10: 5s
-  const scrollDuration = 35 - (config.speed * 3);
-  const blinkDuration = 2.5 - (config.speed * 0.2);
+  // Smoother speed curve for premium motion
+  const scrollDuration = Math.max(12, 48 - (config.speed * 2.8));
+  const blinkDuration = Math.max(2.1, 3.6 - (config.speed * 0.18));
+
+  const navigate = useNavigate();
 
   const renderPosterCard = (poster: FeaturedPoster, idx: number) => (
     <motion.div
       key={`${poster.id}-${idx}`}
-      className="relative flex-shrink-0 w-[280px] sm:w-[320px] lg:w-[360px]"
-      {...(config.animation === 'blink' ? {
-        animate: { opacity: [1, 0.4, 1], scale: [1, 0.98, 1] },
-        transition: { duration: blinkDuration, repeat: Infinity, delay: idx * 0.2, ease: "easeInOut" }
-      } : {})}
+      className="relative flex-shrink-0 w-[280px] sm:w-[320px] lg:w-[360px] cursor-pointer"
+      onClick={() => navigate((poster.connectPage as '/events' | '/gallery' | '/sports') || getPosterRoute(poster.template))}
+      whileHover={{ y: -8, scale: 1.015 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+      {...getCardMotion(config.animation, idx, blinkDuration)}
     >
       {/* Visual Holder / Frame */}
-      <div className="relative aspect-[3/4.2] rounded-[48px] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-white/20 ring-1 ring-slate-900/5 transition-transform duration-500 group">
+      <div className="relative aspect-[3/4.2] rounded-[48px] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-white/20 ring-1 ring-slate-900/5 transition-transform duration-500 group hover:scale-[1.02]">
         <div className="absolute inset-0 z-10 pointer-events-none border-[12px] border-white/10 rounded-[48px] shadow-inner" />
         <img 
           src={poster.imageUrl} 
@@ -84,6 +159,9 @@ const FeaturedPostersSection: React.FC = () => {
           <div className="flex items-center gap-3 mb-3">
              <span className="px-3 py-1 bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest rounded-lg shadow-lg">
                {poster.template}
+             </span>
+             <span className="px-3 py-1 bg-white/20 backdrop-blur text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/30 inline-flex items-center gap-1.5">
+               <ExternalLink className="w-3 h-3" /> {poster.connectPage ? ROUTE_LABEL_MAP[(poster.connectPage as '/events' | '/gallery' | '/sports')] || getRouteLabel(poster.template) : getRouteLabel(poster.template)}
              </span>
           </div>
           <p className="text-white text-lg font-extrabold leading-snug line-clamp-2 italic drop-shadow-md">
@@ -139,14 +217,16 @@ const FeaturedPostersSection: React.FC = () => {
           <div className="relative overflow-hidden">
             {config.animation === 'scroll' ? (
               /* INFINITE HORIZONTAL SCROLL (CHAIN) */
-              <div className="w-full flex">
+              <div className="w-full flex relative">
+                <div className="pointer-events-none absolute left-0 top-0 z-10 h-full w-24 bg-gradient-to-r from-[#fafafa] to-transparent" />
+                <div className="pointer-events-none absolute right-0 top-0 z-10 h-full w-24 bg-gradient-to-l from-[#fafafa] to-transparent" />
                 <motion.div 
                   className="flex gap-12"
                   animate={{ x: ["0%", "-50%"] }}
                   transition={{ 
                     duration: scrollDuration, 
                     repeat: Infinity, 
-                    ease: "linear" 
+                    ease: [0.4, 0, 0.2, 1]
                   }}
                   style={{ width: "fit-content" }}
                 >

@@ -71,9 +71,9 @@ const MediaDashboard: React.FC = () => {
             <Skeleton className="h-8 w-56" />
             <Skeleton className="h-4 w-64" />
           </div>
-          <div className="flex gap-3">
-            <Skeleton className="h-10 w-28 rounded-lg" />
-            <Skeleton className="h-10 w-32 rounded-lg" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full sm:w-auto">
+            <Skeleton className="h-10 w-full sm:w-28 rounded-lg" />
+            <Skeleton className="h-10 w-full sm:w-32 rounded-lg" />
           </div>
         </div>
         {/* 4 stat cards */}
@@ -141,25 +141,25 @@ const MediaDashboard: React.FC = () => {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 overflow-x-hidden">
       {/* Header */}
-      <motion.div {...fadeIn} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <motion.div {...fadeIn} className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
           <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">
             Media Club Dashboard
           </h1>
           <p className="text-gray-600 mt-1">Welcome back! Here's what's happening.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full md:w-auto">
           <button
             onClick={() => navigate('/media/gallery')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white shadow-sm border border-gray-200 text-sm font-medium text-gray-700 hover:shadow-md hover:border-indigo-300 transition-all"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-white shadow-sm border border-gray-200 text-sm font-medium text-gray-700 hover:shadow-md hover:border-indigo-300 transition-all"
           >
             <Upload className="w-4 h-4" /> Upload
           </button>
           <button
             onClick={() => navigate('/media/ai-poster')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-medium hover:opacity-90 transition-all shadow-lg shadow-indigo-500/20"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-medium hover:opacity-90 transition-all shadow-lg shadow-indigo-500/20"
           >
             <Sparkles className="w-4 h-4" /> New Poster
           </button>
@@ -171,9 +171,9 @@ const MediaDashboard: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-2xl p-6"
+          className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-2xl p-5 sm:p-6"
         >
-          <div className="flex flex-col sm:flex-row items-center gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="p-3 rounded-xl bg-white shadow-sm">
               <Database className="w-8 h-8 text-indigo-600" />
             </div>
@@ -191,7 +191,7 @@ const MediaDashboard: React.FC = () => {
             <button
               onClick={handleSeedData}
               disabled={seeding}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/20"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/20"
             >
               {seeding ? (
                 <>
@@ -256,17 +256,17 @@ const MediaDashboard: React.FC = () => {
           {recentActivity.length > 0 ? (
             <div className="divide-y divide-gray-200">
               {recentActivity.map((item) => (
-                <div key={item.id} className="px-5 py-3.5 flex items-center gap-4 hover:bg-gray-50 transition-colors">
+                <div key={item.id} className="px-5 py-3.5 flex items-start gap-3 sm:items-center sm:gap-4 hover:bg-gray-50 transition-colors">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center ${activityColor(item.type)}`}>
                     {activityIcon(item.type)}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-slate-900">
                       <span className="font-medium">{item.user}</span>{' '}
-                      <span className="text-gray-600">{item.message}</span>
+                      <span className="text-gray-600 break-words">{item.message}</span>
                     </p>
                   </div>
-                  <span className="text-xs text-gray-500 whitespace-nowrap">{item.time}</span>
+                  <span className="text-xs text-gray-500 shrink-0">{item.time}</span>
                 </div>
               ))}
             </div>
@@ -299,11 +299,11 @@ const MediaDashboard: React.FC = () => {
               <button
                 key={label}
                 onClick={() => navigate(to)}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors group"
+                className="w-full flex items-center gap-3 px-4 py-3 min-h-[44px] rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors group"
               >
                 <Icon className={`w-4 h-4 ${color}`} />
                 <span className="flex-1 text-left">{label}</span>
-                <ArrowRight className="w-4 h-4 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ArrowRight className="w-4 h-4 text-gray-400 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" />
               </button>
             ))}
           </div>

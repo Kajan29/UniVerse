@@ -128,17 +128,17 @@ const MemberAnalytics: React.FC = () => {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 overflow-x-hidden">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Media Analytics</h1>
           <p className="text-gray-600 mt-1">Track contributions, uploads, and team performance</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-3 w-full sm:w-auto">
           <button
             onClick={refetch}
-            className="p-2.5 rounded-lg bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+            className="p-2.5 min-h-[44px] rounded-lg bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
             title="Refresh data"
           >
             <RefreshCw className="w-4 h-4" />
@@ -146,7 +146,7 @@ const MemberAnalytics: React.FC = () => {
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as 'week' | 'month' | 'year')}
-            className="px-4 py-2.5 rounded-lg bg-white border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-lg bg-white border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="week">This Week</option>
             <option value="month">This Month</option>
@@ -328,7 +328,7 @@ const MemberAnalytics: React.FC = () => {
               const RankIcon = RANK_ICONS[i] || Trophy;
               const rankColors = ['text-yellow-500', 'text-gray-400', 'text-orange-400'][i] || 'text-gray-400';
               return (
-                <div key={member.id} className="px-5 py-4 flex items-center gap-4">
+                <div key={member.id} className="px-5 py-4 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4">
                   <RankIcon className={`w-5 h-5 ${rankColors}`} />
                   <div className="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-blue-700 flex items-center justify-center text-sm font-bold text-white">
                     {member.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
@@ -337,7 +337,7 @@ const MemberAnalytics: React.FC = () => {
                     <p className="text-sm font-medium text-gray-900">{member.name}</p>
                     <p className="text-xs text-gray-600">{member.role}</p>
                   </div>
-                  <div className="flex gap-6 text-sm">
+                  <div className="w-full sm:w-auto flex gap-4 sm:gap-6 text-sm">
                     <span className="flex items-center gap-1.5 text-gray-600">
                       <Camera className="w-3.5 h-3.5" /> {member.uploadCount}
                     </span>
@@ -365,20 +365,42 @@ const MemberAnalytics: React.FC = () => {
       >
         <div className="px-5 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h3 className="font-semibold text-gray-900">All Members ({members.length})</h3>
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
               placeholder="Search members..."
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
-              className="pl-9 pr-4 py-2 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full sm:w-auto pl-9 pr-4 py-2 min-h-[40px] rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
         </div>
         {filteredMembers.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
+          <>
+            <div className="block md:hidden divide-y divide-gray-200">
+              {filteredMembers.map((member) => (
+                <div key={member.id} className="px-5 py-4 space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-r from-blue-600 to-blue-700 flex items-center justify-center text-xs font-bold text-white">
+                      {member.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
+                    </div>
+                    <span className="text-sm font-medium text-gray-900 truncate">{member.name}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className={`px-2.5 py-1 rounded-md font-medium ${ROLE_COLORS[member.role] || ROLE_COLORS.Member}`}>
+                      {member.role}
+                    </span>
+                    <span className="text-gray-600">Uploads: <span className="font-medium text-gray-900">{member.uploadCount}</span></span>
+                  </div>
+                  <p className="text-xs text-gray-600">Last Active: {member.lastActive}</p>
+                  <p className="text-xs text-gray-600">Joined: {member.joinedAt}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[720px]">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50">
                   <th className="px-5 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Name</th>
@@ -412,8 +434,9 @@ const MemberAnalytics: React.FC = () => {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         ) : (
           <div className="px-5 py-8 text-center text-gray-500">
             {memberSearch ? 'No members match your search' : 'No members in the Media Club yet'}
