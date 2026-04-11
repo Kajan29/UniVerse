@@ -13,5 +13,7 @@ public interface IEmailService
     Task SendAdminCredentialsAsync(string email, string firstName, string password, bool isSuperAdmin);
     Task SendApprovalNotificationAsync(string email, string firstName, bool approved, string? notes = null);
     Task SendPasswordChangedNotificationAsync(string email, string firstName);
+    Task<bool> SendAccountBlockedNotificationAsync(string email, string firstName, string reason);
+    Task SendStudyAreaRestrictionNotificationAsync(string email, string firstName, string reason, int restrictHours, DateTime restrictedUntilUtc, string? adminNotes = null);
     Task SendOTPEmailAsync(string email, string otpCode, string firstName);
 }

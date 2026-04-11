@@ -610,6 +610,12 @@ public class AdminController : ControllerBase
         if (user == null)
             return NotFound(new { message = "User not found" });
 
+        var normalizedReason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim();
+        if (!dto.IsActive && string.IsNullOrWhiteSpace(normalizedReason))
+            return BadRequest(new { message = "Reason is required when blocking a user account." });
+
+        bool? emailNotificationSent = null;
+
         user.IsActive = dto.IsActive;
         user.UpdatedAt = DateTime.UtcNow;
 
@@ -627,10 +633,24 @@ public class AdminController : ControllerBase
 
         await _userRepo.UpdateAsync(user);
 
+        if (!dto.IsActive && normalizedReason != null)
+        {
+            try
+            {
+                emailNotificationSent = await _emailService.SendAccountBlockedNotificationAsync(user.Email, user.FirstName, normalizedReason);
+            }
+            catch (Exception ex)
+            {
+                emailNotificationSent = false;
+                _logger.LogWarning(ex, "Failed to send account blocked notification email to user {UserId}", user.Id);
+            }
+        }
+
         return Ok(new
         {
             message = $"User account {(dto.IsActive ? "activated" : "deactivated")} successfully",
-            user = new { id = user.Id, email = user.Email, isActive = user.IsActive }
+            user = new { id = user.Id, email = user.Email, isActive = user.IsActive },
+            emailNotificationSent
         });
     }
 

@@ -931,7 +931,6 @@ interface UserDetailModalProps {
   onStatusToggle: (userId: number, isActive: boolean) => void;
   onUnlock: (userId: number) => void;
   onDelete: (userId: number) => void;
-  onRolePositionUpdate: () => void;
   getUserStatus: (user: UserData) => string;
   getInitials: (user: UserData) => string;
   formatDate: (dateStr?: string) => string;
@@ -943,148 +942,11 @@ const UserDetailModal = ({
   onStatusToggle,
   onUnlock,
   onDelete,
-  onRolePositionUpdate,
   getUserStatus,
   getInitials,
   formatDate,
 }: UserDetailModalProps) => {
-  const { toast } = useToast();
-  const [memberships, setMemberships] = useState<ClubMembership[]>([]);
-  const [isLoadingMemberships, setIsLoadingMemberships] = useState(true);
-  const [isAddingClub, setIsAddingClub] = useState(false);
-  const [newClubType, setNewClubType] = useState("");
-  const [newPosition, setNewPosition] = useState("Member");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [editingMembershipId, setEditingMembershipId] = useState<number | null>(null);
-  const [editPosition, setEditPosition] = useState("");
-
   const userStatus = getUserStatus(user);
-
-  // Fetch user's club memberships
-  useEffect(() => {
-    const fetchMemberships = async () => {
-      setIsLoadingMemberships(true);
-      try {
-        const response = await fetch(`${API_BASE}/users/${user.id}/memberships`, {
-          headers: {
-            "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
-          },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          // The API returns UserWithMembershipsDto which has clubMemberships property
-          setMemberships(data.clubMemberships || []);
-        }
-      } catch (error) {
-        console.error("Failed to fetch memberships:", error);
-      } finally {
-        setIsLoadingMemberships(false);
-      }
-    };
-    fetchMemberships();
-  }, [user.id]);
-
-  // Get available clubs (not already joined)
-  const availableClubs = CLUB_TYPES.filter(
-    (club) => !memberships.some((m) => m.clubType === club.value && m.isActive)
-  );
-
-  // Check if user has a leadership position
-  const hasLeadershipPosition = memberships.some(
-    (m) => m.isActive && ["President", "VicePresident", "Secretary", "Treasurer"].includes(m.position)
-  );
-
-  // Add club membership
-  const handleAddClub = async () => {
-    if (!newClubType) {
-      toast({ title: "Error", description: "Please select a club", type: "error" });
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const response = await fetch(`${API_BASE}/users/${user.id}/memberships`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-        body: JSON.stringify({ clubType: newClubType, position: newPosition }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setMemberships([...memberships, data]);
-        setIsAddingClub(false);
-        setNewClubType("");
-        setNewPosition("Member");
-        toast({ title: "Success", description: "Club membership added", type: "success" });
-        onRolePositionUpdate();
-      } else {
-        const data = await response.json();
-        toast({ title: "Error", description: data.message || "Failed to add membership", type: "error" });
-      }
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to connect to server", type: "error" });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Update membership position
-  const handleUpdatePosition = async (membershipId: number) => {
-    setIsSubmitting(true);
-    try {
-      const response = await fetch(`${API_BASE}/memberships/${membershipId}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-        body: JSON.stringify({ position: editPosition }),
-      });
-
-      if (response.ok) {
-        setMemberships(memberships.map((m) => 
-          m.id === membershipId ? { ...m, position: editPosition } : m
-        ));
-        setEditingMembershipId(null);
-        toast({ title: "Success", description: "Position updated", type: "success" });
-        onRolePositionUpdate();
-      } else {
-        const data = await response.json();
-        toast({ title: "Error", description: data.message || "Failed to update position", type: "error" });
-      }
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to connect to server", type: "error" });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Remove membership
-  const handleRemoveMembership = async (membershipId: number) => {
-    if (!confirm("Are you sure you want to remove this club membership?")) return;
-
-    try {
-      const response = await fetch(`${API_BASE}/memberships/${membershipId}`, {
-        method: "DELETE",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      });
-
-      if (response.ok) {
-        setMemberships(memberships.filter((m) => m.id !== membershipId));
-        toast({ title: "Success", description: "Membership removed", type: "success" });
-        onRolePositionUpdate();
-      } else {
-        toast({ title: "Error", description: "Failed to remove membership", type: "error" });
-      }
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to connect to server", type: "error" });
-    }
-  };
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -1105,176 +967,6 @@ const UserDetailModal = ({
               <p className="font-bold text-foreground text-lg">{user.firstName} {user.lastName}</p>
               <p className="text-sm text-muted-foreground">{user.email}</p>
             </div>
-          </div>
-
-          {/* Club Memberships Section */}
-          <div className="mb-5 p-4 bg-muted/30 rounded-xl border border-border">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Users size={14} />
-                Club Memberships
-              </h3>
-              {availableClubs.length > 0 && !isAddingClub && (
-                <button
-                  onClick={() => setIsAddingClub(true)}
-                  className="text-xs text-primary hover:underline font-medium flex items-center gap-1"
-                >
-                  <Plus size={12} /> Add Club
-                </button>
-              )}
-            </div>
-
-            {isLoadingMemberships ? (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 size={20} className="animate-spin text-muted-foreground" />
-              </div>
-            ) : (
-              <>
-                {/* Existing memberships */}
-                {memberships.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-2">No club memberships</p>
-                ) : (
-                  <div className="space-y-2">
-                    {memberships.filter((m) => m.isActive).map((membership) => {
-                      const clubCfg = clubTypeConfig[membership.clubType];
-                      const posCfg = positionConfig[membership.position] || positionConfig.Member;
-                      const isEditing = editingMembershipId === membership.id;
-
-                      return (
-                        <div key={membership.id} className="flex items-center justify-between p-2.5 bg-card rounded-lg border border-border">
-                          <div className="flex items-center gap-2">
-                            <span className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg", clubCfg?.className || "")}>
-                              {clubCfg && React.createElement(clubCfg.icon, { size: 11 })}
-                              {clubCfg?.label || membership.clubType}
-                            </span>
-                            {isEditing ? (
-                              <select
-                                value={editPosition}
-                                onChange={(e) => setEditPosition(e.target.value)}
-                                className="text-xs px-2 py-1 rounded-lg border border-border bg-card outline-none focus:border-primary"
-                              >
-                                {CLUB_POSITIONS.filter((p) => p.value !== "None").map((pos) => (
-                                  <option 
-                                    key={pos.value} 
-                                    value={pos.value}
-                                    disabled={
-                                      pos.value !== "Member" && 
-                                      hasLeadershipPosition && 
-                                      !["President", "VicePresident", "Secretary", "Treasurer"].includes(membership.position)
-                                    }
-                                  >
-                                    {pos.label}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className={cn("inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg", posCfg.className)}>
-                                {React.createElement(posCfg.icon, { size: 10 })}
-                                {posCfg.label}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            {isEditing ? (
-                              <>
-                                <button
-                                  onClick={() => handleUpdatePosition(membership.id)}
-                                  disabled={isSubmitting}
-                                  className="w-6 h-6 rounded-lg bg-green-500/10 text-green-500 flex items-center justify-center hover:bg-green-500 hover:text-white transition-colors"
-                                >
-                                  {isSubmitting ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-                                </button>
-                                <button
-                                  onClick={() => setEditingMembershipId(null)}
-                                  className="w-6 h-6 rounded-lg bg-muted text-muted-foreground flex items-center justify-center hover:text-foreground transition-colors"
-                                >
-                                  <X size={12} />
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  onClick={() => {
-                                    setEditingMembershipId(membership.id);
-                                    setEditPosition(membership.position);
-                                  }}
-                                  className="text-xs text-primary hover:underline px-1"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  onClick={() => handleRemoveMembership(membership.id)}
-                                  className="w-6 h-6 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors"
-                                >
-                                  <Trash2 size={12} />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Add new club form */}
-                {isAddingClub && (
-                  <div className="mt-3 p-3 border border-dashed border-primary/50 rounded-lg bg-primary/5">
-                    <div className="space-y-2">
-                      <select
-                        value={newClubType}
-                        onChange={(e) => setNewClubType(e.target.value)}
-                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-card outline-none focus:border-primary"
-                      >
-                        <option value="">Select Club...</option>
-                        {availableClubs.map((club) => (
-                          <option key={club.value} value={club.value}>{club.label}</option>
-                        ))}
-                      </select>
-                      <select
-                        value={newPosition}
-                        onChange={(e) => setNewPosition(e.target.value)}
-                        className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-card outline-none focus:border-primary"
-                      >
-                        {CLUB_POSITIONS.filter((p) => p.value !== "None").map((pos) => (
-                          <option 
-                            key={pos.value} 
-                            value={pos.value}
-                            disabled={pos.value !== "Member" && hasLeadershipPosition}
-                          >
-                            {pos.label} {pos.value !== "Member" && hasLeadershipPosition ? "(Already has leadership role)" : ""}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={handleAddClub}
-                          disabled={isSubmitting || !newClubType}
-                          className="flex-1 px-3 py-2 rounded-lg gradient-primary text-white text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-1"
-                        >
-                          {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                          Add
-                        </button>
-                        <button
-                          onClick={() => { setIsAddingClub(false); setNewClubType(""); setNewPosition("Member"); }}
-                          className="px-3 py-2 rounded-lg bg-muted text-muted-foreground text-sm font-medium hover:text-foreground"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Hint about leadership restriction */}
-                {hasLeadershipPosition && (
-                  <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                    <AlertCircle size={12} />
-                    Leadership position in one club; can only be Member in others.
-                  </p>
-                )}
-              </>
-            )}
           </div>
 
           {/* Other User Details */}
@@ -1347,6 +1039,11 @@ export const UserManagementPage = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [blockReasonModal, setBlockReasonModal] = useState<{ userId: number | null; userName: string; reason: string }>({
+    userId: null,
+    userName: "",
+    reason: "",
+  });
 
   // Stats state
   const [stats, setStats] = useState({
@@ -1414,8 +1111,25 @@ export const UserManagementPage = () => {
     fetchUsers();
   }, [fetchUsers]);
 
+  const closeBlockReasonModal = () => {
+    setBlockReasonModal({ userId: null, userName: "", reason: "" });
+  };
+
+  const openBlockReasonModal = (userId: number, userName: string) => {
+    setBlockReasonModal({ userId, userName, reason: "" });
+  };
+
+  const isBlockReasonModalOpen = blockReasonModal.userId !== null;
+
   // Handle user status toggle
   const handleToggleStatus = async (userId: number, currentlyActive: boolean) => {
+    if (currentlyActive) {
+      const selected = users.find((user) => user.id === userId);
+      const userName = selected ? `${selected.firstName} ${selected.lastName}` : "this user";
+      openBlockReasonModal(userId, userName);
+      return;
+    }
+
     setActionLoading(userId);
     try {
       const response = await fetch(`${API_BASE}/users/${userId}/status`, {
@@ -1428,14 +1142,77 @@ export const UserManagementPage = () => {
       });
 
       if (response.ok) {
+        const data = await response.json();
         toast({
           title: "Success",
-          description: `User ${currentlyActive ? "deactivated" : "activated"} successfully`,
+          description: data.message || `User ${currentlyActive ? "deactivated" : "activated"} successfully`,
           type: "success"
         });
         fetchUsers();
       } else {
         const data = await response.json();
+        toast({
+          title: "Error",
+          description: data.message || "Failed to update user status",
+          type: "error"
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to connect to server",
+        type: "error"
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleConfirmBlockUser = async () => {
+    if (blockReasonModal.userId === null) {
+      return;
+    }
+
+    const trimmedReason = blockReasonModal.reason.trim();
+    if (!trimmedReason) {
+      toast({
+        title: "Reason Required",
+        description: "Please provide a reason before blocking the user.",
+        type: "error"
+      });
+      return;
+    }
+
+    setActionLoading(blockReasonModal.userId);
+    try {
+      const response = await fetch(`${API_BASE}/users/${blockReasonModal.userId}/status`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+        body: JSON.stringify({ isActive: false, reason: trimmedReason }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        const emailNotificationSent = data.emailNotificationSent;
+        const successDescription = emailNotificationSent === true
+          ? "User blocked and notification email sent successfully."
+          : emailNotificationSent === false
+            ? "User blocked successfully, but email notification could not be sent."
+            : (data.message || "User blocked successfully.");
+
+        toast({
+          title: "Success",
+          description: successDescription,
+          type: "success"
+        });
+        closeBlockReasonModal();
+        setSelectedUser(null);
+        fetchUsers();
+      } else {
         toast({
           title: "Error",
           description: data.message || "Failed to update user status",
@@ -1564,6 +1341,57 @@ export const UserManagementPage = () => {
   return (
     <div className="space-y-5">
       {showAddModal && <AddUserModal onClose={() => setShowAddModal(false)} onUserCreated={fetchUsers} />}
+
+      {isBlockReasonModalOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl">
+            <div className="border-b border-border p-5">
+              <h3 className="text-lg font-semibold text-foreground">Block User Account</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Provide a reason for blocking {blockReasonModal.userName}. This reason will be emailed to the user.
+              </p>
+            </div>
+            <div className="p-5">
+              <label className="mb-2 block text-sm font-medium text-foreground">Block Reason</label>
+              <textarea
+                value={blockReasonModal.reason}
+                onChange={(event) =>
+                  setBlockReasonModal((previous) => ({
+                    ...previous,
+                    reason: event.target.value,
+                  }))
+                }
+                maxLength={500}
+                rows={4}
+                placeholder="Example: Multiple policy violations in recent activity."
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-primary"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                {blockReasonModal.reason.length}/500 characters
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-border p-4">
+              <button
+                type="button"
+                onClick={closeBlockReasonModal}
+                disabled={actionLoading === blockReasonModal.userId}
+                className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmBlockUser}
+                disabled={actionLoading === blockReasonModal.userId}
+                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+              >
+                {actionLoading === blockReasonModal.userId ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />}
+                Block & Send Email
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Page header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -1873,7 +1701,9 @@ export const UserManagementPage = () => {
           onClose={() => setSelectedUser(null)}
           onStatusToggle={(userId, isActive) => {
             handleToggleStatus(userId, isActive);
-            setSelectedUser(null);
+            if (isActive) {
+              setSelectedUser(null);
+            }
           }}
           onUnlock={(userId) => {
             handleUnlockUser(userId);
@@ -1881,10 +1711,6 @@ export const UserManagementPage = () => {
           }}
           onDelete={(userId) => {
             handleDeleteUser(userId);
-          }}
-          onRolePositionUpdate={() => {
-            fetchUsers();
-            setSelectedUser(null);
           }}
           getUserStatus={getUserStatus}
           getInitials={getInitials}

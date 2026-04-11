@@ -64,22 +64,27 @@ const categoryLabels: Record<string, string> = {
 export default function ProfileTickets() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
-  useEffect(() => {
-    const fetchTickets = async () => {
-      try {
-        const data = await supportTicketService.getMyTickets();
-        setTickets(data);
-      } catch (error) {
-        console.error('Failed to fetch tickets:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const fetchTickets = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const data = await supportTicketService.getMyTickets();
+      setTickets(data);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load your tickets.';
+      setError(message);
+      setTickets([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchTickets();
+  useEffect(() => {
+    void fetchTickets();
   }, []);
 
   const filteredTickets = tickets.filter((ticket) => {
@@ -157,13 +162,26 @@ export default function ProfileTickets() {
             View and track your support requests
           </p>
         </div>
-        <Button asChild>
-          <Link to="/contact" className="gap-2">
-            <Ticket className="h-4 w-4" />
-            New Ticket
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => void fetchTickets()} disabled={loading}>
+            Retry Load
+          </Button>
+          <Button asChild>
+            <Link to="/contact" className="gap-2">
+              <Ticket className="h-4 w-4" />
+              New Ticket
+            </Link>
+          </Button>
+        </div>
       </div>
+
+      {error && (
+        <Card className="border-red-200 bg-red-50">
+          <CardContent className="p-4 text-sm text-red-700">
+            {error}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4">

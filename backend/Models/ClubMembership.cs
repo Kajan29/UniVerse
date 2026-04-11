@@ -28,19 +28,35 @@ public static class Clubs
 public static class ClubPositions
 {
     public const string None = "None"; // For legacy support / no position
-    public const string Member = "Member";
-    public const string Treasurer = "Treasurer";
-    public const string Secretary = "Secretary";
-    public const string VicePresident = "VicePresident";
     public const string President = "President";
+    public const string VicePresident = "VicePresident";
+    public const string Secretary = "Secretary";
+    public const string Treasurer = "Treasurer";
+    public const string Member = "Member";
     
-    public static readonly string[] AllPositions = { None, Member, Treasurer, Secretary, VicePresident, President };
-    public static readonly string[] ClubOnlyPositions = { Member, Treasurer, Secretary, VicePresident, President };
-    public static readonly string[] LeadershipPositions = { Treasurer, Secretary, VicePresident, President };
+    // Canonical hierarchy: President > Vice President > Secretary > Treasurer > Member
+    public static readonly string[] AllPositions = { None, President, VicePresident, Secretary, Treasurer, Member };
+    public static readonly string[] ClubOnlyPositions = { President, VicePresident, Secretary, Treasurer, Member };
+    public static readonly string[] LeadershipPositions = { President, VicePresident, Secretary, Treasurer };
     
     public static bool IsValidPosition(string position) => AllPositions.Contains(position);
     public static bool IsValidClubPosition(string position) => ClubOnlyPositions.Contains(position);
     public static bool IsLeadershipPosition(string position) => LeadershipPositions.Contains(position);
+
+    /// <summary>
+    /// Returns hierarchy rank where lower number means higher authority.
+    /// Unknown values default to lowest priority.
+    /// </summary>
+    public static int GetHierarchyRank(string position) => position switch
+    {
+        President => 0,
+        VicePresident => 1,
+        Secretary => 2,
+        Treasurer => 3,
+        Member => 4,
+        None => 5,
+        _ => 6
+    };
     
     public static string GetDisplayName(string position) => position switch
     {

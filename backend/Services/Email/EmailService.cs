@@ -96,7 +96,7 @@ public class EmailService : IEmailService
 </html>";
     }
 
-    private async Task SendEmailAsync(string to, string subject, string htmlBody)
+    private async Task<bool> SendEmailAsync(string to, string subject, string htmlBody)
     {
         var smtpHost = Environment.GetEnvironmentVariable("SMTP_HOST") ?? _config["Smtp:Host"] ?? "smtp.gmail.com";
         var smtpPort = int.Parse(Environment.GetEnvironmentVariable("SMTP_PORT") ?? _config["Smtp:Port"] ?? "587");
@@ -107,8 +107,8 @@ public class EmailService : IEmailService
 
         if (string.IsNullOrEmpty(smtpHost) || string.IsNullOrEmpty(smtpUser) || string.IsNullOrEmpty(smtpPass))
         {
-            _logger.LogInformation("[DEV MODE] Email to {Email}: {Subject}\n{Body}", to, subject, htmlBody);
-            return;
+            _logger.LogWarning("Email not sent to {Email}: SMTP settings are missing (host/user/password).", to);
+            return false;
         }
 
         using var client = new SmtpClient(smtpHost, smtpPort)
@@ -130,10 +130,12 @@ public class EmailService : IEmailService
         {
             await client.SendMailAsync(message);
             _logger.LogInformation("Email sent to {Email}: {Subject}", to, subject);
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send email to {Email}", to);
+            return false;
         }
     }
 
@@ -704,6 +706,108 @@ public class EmailService : IEmailService
             content
         );
         await SendEmailAsync(email, "UniVerse – Password Changed Successfully", body);
+    }
+
+    public async Task<bool> SendAccountBlockedNotificationAsync(string email, string firstName, string reason)
+    {
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
+
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#b91c1c;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                Your UniVerse account has been temporarily blocked by an administrator.
+            </p>
+            <div style='background:linear-gradient(135deg,#fef2f2 0%,#fee2e2 100%);border-radius:16px;padding:22px;margin-bottom:24px;border:1px solid #fecaca;'>
+                <p style='color:#7f1d1d;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 8px;font-weight:600;'>Reason</p>
+                <p style='color:#b91c1c;font-size:15px;font-weight:600;margin:0;line-height:1.5;'>{reason}</p>
+            </div>
+            <div style='background:#eff6ff;border-radius:12px;padding:18px 20px;margin-bottom:24px;border-left:4px solid #3b82f6;'>
+                <p style='color:#1d4ed8;font-size:14px;margin:0;line-height:1.6;'>
+                    If you think this was a mistake or need help, please contact us by creating a support ticket from the Contact page.
+                </p>
+            </div>
+            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/contact' style='display:inline-block;background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:16px 42px;border-radius:12px;box-shadow:0 4px 14px rgba(37,99,235,0.35);'>
+                            Contact Support
+                        </a>
+                    </td>
+                </tr>
+            </table>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#dc2626 0%,#ef4444 50%,#f97316 100%)",
+            "🔒",
+            "Account Blocked",
+            "Administrative account status update",
+            content
+        );
+
+        return await SendEmailAsync(email, "UniVerse – Your Account Has Been Blocked", body);
+    }
+
+    public async Task SendStudyAreaRestrictionNotificationAsync(string email, string firstName, string reason, int restrictHours, DateTime restrictedUntilUtc, string? adminNotes = null)
+    {
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
+        var durationLabel = restrictHours == 1 ? "1 hour" : $"{restrictHours} hours";
+
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#b91c1c;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                An administrator has applied a temporary restriction to your study-area booking access after reviewing a report associated with your account.
+            </p>
+            <div style='background:linear-gradient(135deg,#fef2f2 0%,#fee2e2 100%);border-radius:16px;padding:24px;margin-bottom:24px;border:1px solid #fecaca;'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                    <tr>
+                        <td style='padding:10px 0;border-bottom:1px solid #fecaca;'>
+                            <p style='color:#7f1d1d;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Restriction Period</p>
+                            <p style='color:#991b1b;font-size:18px;font-weight:700;margin:0;'>{durationLabel}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:10px 0;border-bottom:1px solid #fecaca;'>
+                            <p style='color:#7f1d1d;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Restricted Until</p>
+                            <p style='color:#991b1b;font-size:16px;font-weight:600;margin:0;'>{restrictedUntilUtc:MMMM dd, yyyy 'at' HH:mm} UTC</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style='padding:10px 0;'>
+                            <p style='color:#7f1d1d;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Reason</p>
+                            <p style='color:#b91c1c;font-size:15px;font-weight:600;margin:0;'>{reason}</p>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            {(string.IsNullOrWhiteSpace(adminNotes) ? string.Empty : $@"
+            <div style='background:#fff7ed;border-radius:12px;padding:18px 20px;margin-bottom:24px;border-left:4px solid #fb923c;'>
+                <p style='color:#9a3412;font-size:14px;font-weight:600;margin:0 0 8px;'>Admin Note</p>
+                <p style='color:#c2410c;font-size:14px;margin:0;line-height:1.5;'>{adminNotes}</p>
+            </div>")}
+            <div style='background:#eff6ff;border-radius:12px;padding:18px 20px;margin-bottom:24px;border-left:4px solid #3b82f6;'>
+                <p style='color:#1d4ed8;font-size:14px;margin:0;line-height:1.5;'>
+                    You can continue using the rest of UniVerse normally. If you believe this decision was made in error, please contact the admin team for clarification.
+                </p>
+            </div>
+            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/study-area' style='display:inline-block;background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:16px 42px;border-radius:12px;box-shadow:0 4px 14px rgba(37,99,235,0.35);'>
+                            View Study Area
+                        </a>
+                    </td>
+                </tr>
+            </table>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#dc2626 0%,#ef4444 50%,#f97316 100%)",
+            "⛔",
+            "Study Area Access Restricted",
+            "Temporary booking restriction applied",
+            content
+        );
+
+        await SendEmailAsync(email, "UniVerse – Study Area Access Restricted", body);
     }
 
     public async Task SendPasswordChangeOTPAsync(string email, string otpCode, string firstName)

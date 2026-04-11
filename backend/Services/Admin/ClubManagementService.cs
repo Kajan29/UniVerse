@@ -411,6 +411,18 @@ public class ClubManagementService : IClubManagementService
         if (existingMembership != null)
         {
             result.UserAlreadyInClub = true;
+            var existingRank = ClubPositions.GetHierarchyRank(existingMembership.Position);
+            var requestedRank = ClubPositions.GetHierarchyRank(position);
+
+            if (existingRank < requestedRank)
+            {
+                result.IsValid = false;
+                result.Errors.Add(
+                    $"This user already holds a higher position ({ClubPositions.GetDisplayName(existingMembership.Position)}) in {Clubs.GetDisplayName(clubType)}. Please choose a member or a lower/equal position.");
+                result.Message = result.Errors.First();
+                return ServiceResult<PositionValidationResult>.Ok(result);
+            }
+
             if (existingMembership.Position == position)
             {
                 result.Warnings.Add($"User is already assigned as {ClubPositions.GetDisplayName(position)} in {Clubs.GetDisplayName(clubType)}.");
@@ -697,7 +709,11 @@ public class ClubManagementService : IClubManagementService
 
         foreach (var userGroup in usersWithHighPositions)
         {
-            var memberships = userGroup.OrderBy(m => m.JoinedAt).ToList();
+            // Keep the highest hierarchy position first, then oldest if same rank.
+            var memberships = userGroup
+                .OrderBy(m => ClubPositions.GetHierarchyRank(m.Position))
+                .ThenBy(m => m.JoinedAt)
+                .ToList();
             var toKeep = memberships.First();
             var toDemote = memberships.Skip(1).ToList();
 

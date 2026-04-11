@@ -5,6 +5,7 @@ using System.Security.Claims;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.StudyArea;
 using UniVerse.Api.Models;
+using UniVerse.Api.Services.Email;
 
 namespace UniVerse.Api.Controllers.Admin;
 
@@ -14,10 +15,17 @@ namespace UniVerse.Api.Controllers.Admin;
 public class StudyAreaBookingsController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<StudyAreaBookingsController> _logger;
 
-    public StudyAreaBookingsController(AppDbContext context)
+    public StudyAreaBookingsController(
+        AppDbContext context,
+        IEmailService emailService,
+        ILogger<StudyAreaBookingsController> logger)
     {
         _context = context;
+        _emailService = emailService;
+        _logger = logger;
     }
 
     [HttpGet("summary")]
@@ -206,6 +214,30 @@ public class StudyAreaBookingsController : ControllerBase
         }
 
         await _context.SaveChangesAsync();
+
+        if (action == StudySeatBookingReportAdminAction.UserRestricted)
+        {
+            var reportedUser = report.Booking.BookedByUser;
+            if (!string.IsNullOrWhiteSpace(reportedUser?.Email)
+                && reportedUser.StudyAreaBookingRestrictedUntilUtc.HasValue)
+            {
+                try
+                {
+                    var durationHours = dto.RestrictHours ?? 24;
+                    await _emailService.SendStudyAreaRestrictionNotificationAsync(
+                        reportedUser.Email,
+                        reportedUser.FirstName,
+                        report.Reason,
+                        durationHours,
+                        reportedUser.StudyAreaBookingRestrictedUntilUtc.Value,
+                        report.AdminNotes);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to send study area restriction email to user {UserId}", reportedUser.Id);
+                }
+            }
+        }
 
         return Ok(MapReport(report));
     }

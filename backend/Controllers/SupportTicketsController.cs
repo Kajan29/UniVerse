@@ -75,10 +75,9 @@ public class SupportTicketsController : ControllerBase
 
         var currentUserId = GetUserIdOrDefault();
         var currentUserType = GetUserType();
-        var needsUserLookup = string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.Email);
-        var linkedUser = needsUserLookup
-            && currentUserId > 0
-            && string.Equals(currentUserType, "User", StringComparison.OrdinalIgnoreCase)
+        var isStudentUser = currentUserId > 0
+            && string.Equals(currentUserType, "User", StringComparison.OrdinalIgnoreCase);
+        var linkedUser = isStudentUser
             ? await _context.Users.AsNoTracking().FirstOrDefaultAsync(item => item.Id == currentUserId)
             : null;
 
@@ -212,16 +211,31 @@ public class SupportTicketsController : ControllerBase
         }
 
         var userId = GetUserIdOrDefault();
-        if (userId <= 0)
+        var userEmail = userId > 0
+            ? await _context.Users
+                .AsNoTracking()
+                .Where(item => item.Id == userId)
+                .Select(item => item.Email)
+                .FirstOrDefaultAsync()
+            : null;
+
+        userEmail ??= GetUserEmailOrDefault();
+
+        if (userId <= 0 && string.IsNullOrWhiteSpace(userEmail))
         {
             return Unauthorized(new { message = "Invalid user token." });
         }
+
+        var normalizedUserEmail = userEmail.Trim().ToLowerInvariant();
 
         var tickets = await _context.SupportTickets
             .AsNoTracking()
             .Include(item => item.AssignedAdmin)
             .Include(item => item.UpdatedByAdmin)
-            .Where(item => item.UserId == userId)
+            .Where(item => (userId > 0 && item.UserId == userId)
+                || ((item.UserId == null || item.UserId == 0)
+                    && item.RequesterEmail != null
+                    && item.RequesterEmail.Trim().ToLower() == normalizedUserEmail))
             .OrderByDescending(item => item.CreatedAtUtc)
             .Take(100)
             .ToListAsync();
@@ -309,6 +323,13 @@ public class SupportTicketsController : ControllerBase
     private string GetUserType()
     {
         return User.FindFirst("userType")?.Value ?? string.Empty;
+    }
+
+    private string GetUserEmailOrDefault()
+    {
+        return User.FindFirst(ClaimTypes.Email)?.Value
+            ?? User.FindFirst("email")?.Value
+            ?? string.Empty;
     }
 
     private static string BuildUserName(string? firstName, string? lastName)

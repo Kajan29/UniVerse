@@ -35,6 +35,19 @@ const POSITION_CONFIG: Record<string, { icon: React.ElementType; color: string; 
 
 const HIGH_POSITIONS = ["President", "VicePresident", "Secretary", "Treasurer"];
 
+const POSITION_RANK: Record<string, number> = {
+  President: 0,
+  VicePresident: 1,
+  Secretary: 2,
+  Treasurer: 3,
+  Member: 4,
+};
+
+const getPositionRank = (position?: string) => {
+  if (!position) return POSITION_RANK.Member;
+  return POSITION_RANK[position] ?? POSITION_RANK.Member;
+};
+
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -1582,6 +1595,7 @@ const ChangePositionHolderModal = ({ position, currentHolder, clubType, clubMemb
   const posConfig = POSITION_CONFIG[position] || POSITION_CONFIG.Member;
   const PosIcon = posConfig.icon;
   const debouncedSearch = useDebounce(searchQuery, 300);
+  const targetPositionRank = getPositionRank(position);
 
   // Use highPositionHolders to check if a user has a high position in another club
   const getUserHighPositionInfo = (userId: number) => {
@@ -1592,6 +1606,9 @@ const ChangePositionHolderModal = ({ position, currentHolder, clubType, clubMemb
   const eligibleMembers = clubMembers.filter((member) => {
     // Exclude current holder
     if (currentHolder && member.userId === currentHolder.userId) return false;
+
+    // Do not show members whose current club position is higher than the position being assigned.
+    if (getPositionRank(member.position) < targetPositionRank) return false;
     
     // Check if user has high position in another club using highPositionHolders
     const highPosInOtherClub = getUserHighPositionInfo(member.userId);

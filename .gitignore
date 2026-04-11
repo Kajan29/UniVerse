@@ -105,4 +105,5 @@ secrets/
 *.swp
 *.swo
 *~
-main
+build-validate
+
