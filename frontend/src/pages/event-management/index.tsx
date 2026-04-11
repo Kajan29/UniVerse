@@ -207,7 +207,7 @@ function EventManagementDashboard() {
   const renderPage = () => {
     switch (activeItem) {
       case 'dashboard':
-        return <DashboardOverview stats={stats} functions={functions} loading={loading} />;
+        return <DashboardOverview stats={stats} functions={functions} loading={loading} onViewActivities={handleViewActivities} />;
       case 'members':
         return (
           <MemberManagement

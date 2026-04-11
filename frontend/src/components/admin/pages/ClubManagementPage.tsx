@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Users, Search, Crown, Shield, Award, FileText, UserPlus,
-  X, AlertCircle, CheckCircle2, Loader2, RefreshCw, UserPlus,
+  X, AlertCircle, CheckCircle2, Loader2, RefreshCw,
   Building2, Edit2, UserMinus, AlertTriangle
 } from "lucide-react";
 import { cn } from "../../../utils/cn";

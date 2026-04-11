@@ -223,6 +223,19 @@ export const eventManagementService = {
     return response.data;
   },
 
+  addVolunteerOpportunity: async (
+    activityId: number,
+    payload: { roleName: string; notes: string; neededCount: number }
+  ): Promise<any> => {
+    const response = await api.post(`${BASE_URL}/activities/${activityId}/volunteer-opportunities`, payload);
+    return response.data;
+  },
+
+  deleteVolunteerOpportunity: async (opportunityId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/volunteer-opportunities/${opportunityId}`);
+    return response.data;
+  },
+
   applyForVolunteer: async (opportunityId: number, notes?: string): Promise<any> => {
     const response = await api.post(`${BASE_URL}/volunteer-opportunities/${opportunityId}/apply`, { notes });
     return response.data;
