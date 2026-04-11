@@ -5,6 +5,7 @@ import {
   Calendar, 
   MapPin, 
   Dumbbell, 
+  ArrowLeft,
   History,
   LayoutDashboard,
   Zap,
@@ -22,11 +23,11 @@ import { PendingBookingInviteDto, sportsCityBookingService } from '../../../serv
 import { useAuth } from '../../../context/AuthContext';
 
 // Components
-import { SportsCityLayout } from '../../../components/SportsCity/SportsCityLayout';
 import PointsSummaryCard from '../../../components/SportsCity/PointsSummaryCard';
 import BookingModal from '../../../components/SportsCity/BookingModal';
 import StudentBookingCard from '../../../components/SportsCity/StudentBookingCard';
 import TodayBookingCard from '../../../components/SportsCity/TodayBookingCard';
+import Navbar from '../../../components/landing/Navbar';
 
 // Types
 import { Facility, StudentPoints, TodayBooking } from '../../../types';
@@ -302,266 +303,282 @@ const NewFacilityBookingPage: React.FC = () => {
 
   if (!facility) return <div className="p-20 text-center font-semibold text-slate-400">Facility data unavailable.</div>;
 
-  return (
-    <SportsCityLayout>
-      <div className="min-h-screen bg-slate-50/50 text-slate-950 font-sans selection:bg-orange-100">
+  const pageContent = (
+    <div className="min-h-screen bg-slate-50/50 text-slate-950 font-sans selection:bg-orange-100">
+      
+      {/* HEADER AREA */}
+      <header className="bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-4 text-sm font-medium text-slate-500">
+            <button
+              type="button"
+              onClick={() => navigate('/sports-manage/facilities')}
+              className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900"
+            >
+              <ArrowLeft size={14} />
+              Back
+            </button>
+            <span className="text-slate-300">|</span>
+            <span className="hover:text-slate-900 cursor-pointer" onClick={() => navigate('/sports-manage/facilities')}>Facilities</span>
+            <ChevronRight size={14} />
+            <span className="text-slate-900">Facility Detail</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <ShieldCheck size={18} className="text-emerald-600" />
+            <span className="text-xs font-bold uppercase tracking-widest text-emerald-600">Verified System</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto p-6 space-y-8">
         
-        {/* HEADER AREA */}
-        <header className="bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-              <span className="hover:text-slate-900 cursor-pointer" onClick={() => navigate('/dashboard')}>System</span>
-              <ChevronRight size={14} />
-              <span className="text-slate-900">Facility Detail</span>
+        {/* PROFESSIONAL HERO SECTION */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-8 lg:p-12">
+          <div className="flex flex-col lg:flex-row gap-10 items-start">
+            <div className="flex-1 space-y-6">
+              <div className="flex items-center gap-3">
+                 <div className="h-12 w-12 rounded-xl bg-orange-50 flex items-center justify-center text-orange-600 border border-orange-100">
+                    <Dumbbell size={24} />
+                 </div>
+                 <div>
+                    <h1 className="text-3xl font-bold tracking-tight text-slate-900">{facility.name}</h1>
+                    <div className="flex items-center gap-4 text-sm text-slate-500 mt-1">
+                      <span className="flex items-center gap-1.5"><MapPin size={14} /> {facility.location}</span>
+                      <span className="flex items-center gap-1.5"><Zap size={14} /> {facility.sportType}</span>
+                    </div>
+                 </div>
+              </div>
+              <p className="text-slate-600 leading-relaxed max-w-2xl">
+                {facility.description || "Premium athletic facility managed under the core organizational standards."}
+              </p>
             </div>
-            <div className="flex items-center gap-4">
-              <ShieldCheck size={18} className="text-emerald-600" />
-              <span className="text-xs font-bold uppercase tracking-widest text-emerald-600">Verified System</span>
+
+            <div className="w-full lg:w-auto flex flex-col gap-3 min-w-[280px]">
+              <button 
+                onClick={() => setShowModal(true)}
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl transition-all active:scale-[0.98] shadow-sm shadow-orange-200"
+              >
+                <Plus size={18} />
+                {selectedSlot ? `Confirm ${selectedSlot}` : 'Create Reservation'}
+              </button>
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+                <Info size={16} className="text-slate-400" />
+                <span className="text-xs font-medium text-slate-500">Subject to point availability and a 1-hour minimum lead time.</span>
+              </div>
             </div>
           </div>
-        </header>
+        </section>
 
-        <main className="max-w-7xl mx-auto p-6 space-y-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
-          {/* PROFESSIONAL HERO SECTION */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-8 lg:p-12">
-            <div className="flex flex-col lg:flex-row gap-10 items-start">
-              <div className="flex-1 space-y-6">
-                <div className="flex items-center gap-3">
-                   <div className="h-12 w-12 rounded-xl bg-orange-50 flex items-center justify-center text-orange-600 border border-orange-100">
-                      <Dumbbell size={24} />
-                   </div>
-                   <div>
-                      <h1 className="text-3xl font-bold tracking-tight text-slate-900">{facility.name}</h1>
-                      <div className="flex items-center gap-4 text-sm text-slate-500 mt-1">
-                        <span className="flex items-center gap-1.5"><MapPin size={14} /> {facility.location}</span>
-                        <span className="flex items-center gap-1.5"><Zap size={14} /> {facility.sportType}</span>
-                      </div>
-                   </div>
-                </div>
-                <p className="text-slate-600 leading-relaxed max-w-2xl">
-                  {facility.description || "Premium athletic facility managed under the core organizational standards."}
-                </p>
-              </div>
-
-              <div className="w-full lg:w-auto flex flex-col gap-3 min-w-[280px]">
-                <button 
-                  onClick={() => setShowModal(true)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl transition-all active:scale-[0.98] shadow-sm shadow-orange-200"
-                >
-                  <Plus size={18} />
-                  {selectedSlot ? `Confirm ${selectedSlot}` : 'Create Reservation'}
-                </button>
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-                  <Info size={16} className="text-slate-400" />
-                  <span className="text-xs font-medium text-slate-500">Subject to point availability and a 1-hour minimum lead time.</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* LEFT TRACK */}
+          <div className="lg:col-span-8 space-y-8">
             
-            {/* LEFT TRACK */}
-            <div className="lg:col-span-8 space-y-8">
-              
-              {/* ANALYTICS HUD */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <CompactStat label="My Bookings" value={studentBookings.filter((b) => b.facilityId === parseInt(facilityId || '0', 10)).length} icon={<History />} />
-                <CompactStat label="Facility Traffic" value={facilityBookings.length} icon={<TrendingUp />} />
-                <CompactStat label="Status" value="Active" icon={<ShieldCheck />} />
-                <CompactStat label="Booking Flow" value="Direct" icon={<Zap />} />
-              </div>
+            {/* ANALYTICS HUD */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <CompactStat label="My Bookings" value={studentBookings.filter((b) => b.facilityId === parseInt(facilityId || '0', 10)).length} icon={<History />} />
+              <CompactStat label="Facility Traffic" value={facilityBookings.length} icon={<TrendingUp />} />
+              <CompactStat label="Status" value="Active" icon={<ShieldCheck />} />
+              <CompactStat label="Booking Flow" value="Direct" icon={<Zap />} />
+            </div>
 
-              {/* MODERN SLOT GRID */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-                  <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
-                    <Clock size={16} className="text-orange-500" />
-                    Available Windows
-                  </h3>
-                </div>
-                <div className="p-6">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
-                    {slotOptions.map((slot) => {
-                      const availability = getSlotAvailability(slot);
-                      const booked = availability.isBlocked;
-                      const selected = selectedSlot === slot;
-                      return (
-                        <button
-                          key={slot}
-                          disabled={booked}
-                          title={booked ? availability.reason : 'Available'}
-                          onClick={() => {
-                            const nextSlot = selectedSlot === slot ? '' : slot;
-                            setSelectedSlot(nextSlot);
-                            if (nextSlot) {
-                              setShowModal(true);
-                            }
-                          }}
-                          className={`
-                            py-3 px-3 rounded-lg text-xs font-bold transition-all border
-                            ${booked ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed' : 
-                              selected ? 'bg-orange-600 text-white border-orange-600 ring-4 ring-orange-50 shadow-sm' : 
-                              'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:bg-slate-50'}
-                          `}
-                        >
-                          {slot.replace(':00', '')}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 text-xs text-slate-500 space-y-1">
-                    <p>Unavailable slots are blocked by active bookings in the selected facility.</p>
-                    <p>If teammates are invited, booking stays pending until they accept.</p>
-                    <p>New bookings must be created at least 1 hour before the selected start time.</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* ACTIVITY LOGS */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-6 flex items-center gap-2">
-                  <LayoutDashboard size={16} className="text-orange-500" />
-                  Reservation History (Upcoming - Same Sport)
+            {/* MODERN SLOT GRID */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
+                  <Clock size={16} className="text-orange-500" />
+                  Available Windows
                 </h3>
-                {facilityBookings.length > 0 ? (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {facilityBookings.slice(0, 6).map((booking) => (
-                      <StudentBookingCard key={booking.id} booking={booking} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-12 text-center border-2 border-dashed border-slate-100 rounded-xl">
-                    <p className="text-slate-400 text-sm font-medium">No activity recorded for this period.</p>
-                  </div>
-                )}
+              </div>
+              <div className="p-6">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+                  {slotOptions.map((slot) => {
+                    const availability = getSlotAvailability(slot);
+                    const booked = availability.isBlocked;
+                    const selected = selectedSlot === slot;
+                    return (
+                      <button
+                        key={slot}
+                        disabled={booked}
+                        title={booked ? availability.reason : 'Available'}
+                        onClick={() => {
+                          const nextSlot = selectedSlot === slot ? '' : slot;
+                          setSelectedSlot(nextSlot);
+                          if (nextSlot) {
+                            setShowModal(true);
+                          }
+                        }}
+                        className={`
+                          py-3 px-3 rounded-lg text-xs font-bold transition-all border
+                          ${booked ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed' : 
+                            selected ? 'bg-orange-600 text-white border-orange-600 ring-4 ring-orange-50 shadow-sm' : 
+                            'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:bg-slate-50'}
+                        `}
+                      >
+                        {slot.replace(':00', '')}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 text-xs text-slate-500 space-y-1">
+                  <p>Unavailable slots are blocked by active bookings in the selected facility.</p>
+                  <p>If teammates are invited, booking stays pending until they accept.</p>
+                  <p>New bookings must be created at least 1 hour before the selected start time.</p>
+                </div>
               </div>
             </div>
 
-            {/* RIGHT SIDEBAR */}
-            <aside className="lg:col-span-4 space-y-6">
-
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Pending Invites</h3>
-                  <span className="text-[10px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 rounded-full">{pendingInvites.length} active</span>
+            {/* ACTIVITY LOGS */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-6 flex items-center gap-2">
+                <LayoutDashboard size={16} className="text-orange-500" />
+                Reservation History (Upcoming - Same Sport)
+              </h3>
+              {facilityBookings.length > 0 ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {facilityBookings.slice(0, 6).map((booking) => (
+                    <StudentBookingCard key={booking.id} booking={booking} />
+                  ))}
                 </div>
-
-                {pendingInvites.length > 0 ? (
-                  <div className="space-y-3">
-                    {pendingInvites.map((invite) => (
-                      <div key={invite.bookingId} className="border border-orange-100 rounded-xl p-3 bg-orange-50/40">
-                        <p className="text-sm font-bold text-slate-900">{invite.facilityName}</p>
-                        <p className="text-xs text-slate-500">{invite.bookingDate.slice(0, 10)} | {invite.startTime} - {invite.endTime}</p>
-                        <p className="text-xs text-slate-600 mt-1">Invited by {invite.invitedByName}</p>
-                        <p className="text-[11px] font-bold text-rose-600 mt-2">{getTimeLeftLabel(invite.inviteExpiresAt)}</p>
-
-                        <div className="mt-3 flex gap-2">
-                          <button
-                            onClick={() => handleRespondInvite(invite.bookingId, 'Accept')}
-                            disabled={respondingInviteId === invite.bookingId}
-                            className="flex-1 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60"
-                          >
-                            Accept
-                          </button>
-                          <button
-                            onClick={() => handleRespondInvite(invite.bookingId, 'Reject')}
-                            disabled={respondingInviteId === invite.bookingId}
-                            className="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 disabled:opacity-60"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-slate-400 text-xs italic">No pending invites right now.</p>
-                )}
-              </div>
-              
-              {/* POINT SUMMARY - CLEAN PROFESSIONAL CARD */}
-              {studentPoints && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm border-l-4 border-l-orange-500">
-                  <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Available Points</h3>
-                    <TrendingUp size={16} className="text-orange-500" />
-                  </div>
-                  <PointsSummaryCard points={studentPoints} />
+              ) : (
+                <div className="py-12 text-center border-2 border-dashed border-slate-100 rounded-xl">
+                  <p className="text-slate-400 text-sm font-medium">No activity recorded for this period.</p>
                 </div>
               )}
-
-              {/* LIVE SCHEDULE */}
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Live Schedule</h3>
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold text-orange-600 px-2 py-0.5 bg-orange-50 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
-                    LIVE
-                  </span>
-                </div>
-                <div className="space-y-3">
-                  {todayBookings.length > 0 ? (
-                    todayBookings.map((booking) => <TodayBookingCard key={booking.id} booking={booking} />)
-                  ) : (
-                    <p className="text-slate-400 text-xs italic">You have no bookings for today.</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">My Past 1 Month ({facility?.sportType})</h3>
-                  <span className="text-[10px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 rounded-full">{myPastMonthSportBookings.length} items</span>
-                </div>
-                <div className="space-y-3">
-                  {myPastMonthSportBookings.length > 0 ? (
-                    myPastMonthSportBookings.slice(0, 5).map((booking) => (
-                      <StudentBookingCard key={`past-${booking.id}`} booking={booking} />
-                    ))
-                  ) : (
-                    <p className="text-slate-400 text-xs italic">No past month bookings for this sport.</p>
-                  )}
-                </div>
-              </div>
-
-              {/* SUPPORT ACTION */}
-              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-white shadow-lg shadow-slate-200">
-                <h4 className="font-bold text-sm mb-1">Administrative Support</h4>
-                <p className="text-slate-400 text-xs mb-6">Encountering technical issues or need to cancel? Reach out to the manager.</p>
-                <button className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold text-xs transition-all active:scale-[0.98] shadow-md shadow-orange-900/20">
-                  Contact Support
-                </button>
-              </div>
-
-            </aside>
+            </div>
           </div>
-        </main>
 
-        <BookingModal
-          isOpen={showModal}
-          onClose={() => setShowModal(false)}
-          facilityId={facility.id}
-          facilityName={facility.name}
-          oneHourSlots={slotOptions}
-          blockedSlotsByDate={Object.fromEntries(
-            Object.entries(blockedSlotsByDate).map(([date, slots]) => [
-              date,
-              slots.map((b) => `${b.startTime.slice(0, 5)}-${b.endTime.slice(0, 5)}`),
-            ])
-          )}
-          blockedReasonsByDate={Object.fromEntries(
-            Object.entries(blockedSlotsByDate).map(([date, slots]) => [
-              date,
-              Object.fromEntries(slots.map((b) => [`${b.startTime.slice(0, 5)}-${b.endTime.slice(0, 5)}`, b.blockReason || 'Not available'])),
-            ])
-          )}
-          initialSlot={selectedSlot}
-          onSubmit={handleBookingSubmit}
-        />
+          {/* RIGHT SIDEBAR */}
+          <aside className="lg:col-span-4 space-y-6">
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Pending Invites</h3>
+                <span className="text-[10px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 rounded-full">{pendingInvites.length} active</span>
+              </div>
+
+              {pendingInvites.length > 0 ? (
+                <div className="space-y-3">
+                  {pendingInvites.map((invite) => (
+                    <div key={invite.bookingId} className="border border-orange-100 rounded-xl p-3 bg-orange-50/40">
+                      <p className="text-sm font-bold text-slate-900">{invite.facilityName}</p>
+                      <p className="text-xs text-slate-500">{invite.bookingDate.slice(0, 10)} | {invite.startTime} - {invite.endTime}</p>
+                      <p className="text-xs text-slate-600 mt-1">Invited by {invite.invitedByName}</p>
+                      <p className="text-[11px] font-bold text-rose-600 mt-2">{getTimeLeftLabel(invite.inviteExpiresAt)}</p>
+
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          onClick={() => handleRespondInvite(invite.bookingId, 'Accept')}
+                          disabled={respondingInviteId === invite.bookingId}
+                          className="flex-1 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          onClick={() => handleRespondInvite(invite.bookingId, 'Reject')}
+                          disabled={respondingInviteId === invite.bookingId}
+                          className="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 disabled:opacity-60"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-slate-400 text-xs italic">No pending invites right now.</p>
+              )}
+            </div>
+            
+            {/* POINT SUMMARY - CLEAN PROFESSIONAL CARD */}
+            {studentPoints && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm border-l-4 border-l-orange-500">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Available Points</h3>
+                  <TrendingUp size={16} className="text-orange-500" />
+                </div>
+                <PointsSummaryCard points={studentPoints} />
+              </div>
+            )}
+
+            {/* LIVE SCHEDULE */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Live Schedule</h3>
+                <span className="flex items-center gap-1.5 text-[10px] font-bold text-orange-600 px-2 py-0.5 bg-orange-50 rounded-full">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+                  LIVE
+                </span>
+              </div>
+              <div className="space-y-3">
+                {todayBookings.length > 0 ? (
+                  todayBookings.map((booking) => <TodayBookingCard key={booking.id} booking={booking} />)
+                ) : (
+                  <p className="text-slate-400 text-xs italic">You have no bookings for today.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">My Past 1 Month ({facility?.sportType})</h3>
+                <span className="text-[10px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 rounded-full">{myPastMonthSportBookings.length} items</span>
+              </div>
+              <div className="space-y-3">
+                {myPastMonthSportBookings.length > 0 ? (
+                  myPastMonthSportBookings.slice(0, 5).map((booking) => (
+                    <StudentBookingCard key={`past-${booking.id}`} booking={booking} />
+                  ))
+                ) : (
+                  <p className="text-slate-400 text-xs italic">No past month bookings for this sport.</p>
+                )}
+              </div>
+            </div>
+
+            {/* SUPPORT ACTION */}
+            <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-white shadow-lg shadow-slate-200">
+              <h4 className="font-bold text-sm mb-1">Administrative Support</h4>
+              <p className="text-slate-400 text-xs mb-6">Encountering technical issues or need to cancel? Reach out to the manager.</p>
+              <button className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold text-xs transition-all active:scale-[0.98] shadow-md shadow-orange-900/20">
+                Contact Support
+              </button>
+            </div>
+
+          </aside>
+        </div>
+      </main>
+
+      <BookingModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        facilityId={facility.id}
+        facilityName={facility.name}
+        oneHourSlots={slotOptions}
+        blockedSlotsByDate={Object.fromEntries(
+          Object.entries(blockedSlotsByDate).map(([date, slots]) => [
+            date,
+            slots.map((b) => `${b.startTime.slice(0, 5)}-${b.endTime.slice(0, 5)}`),
+          ])
+        )}
+        blockedReasonsByDate={Object.fromEntries(
+          Object.entries(blockedSlotsByDate).map(([date, slots]) => [
+            date,
+            Object.fromEntries(slots.map((b) => [`${b.startTime.slice(0, 5)}-${b.endTime.slice(0, 5)}`, b.blockReason || 'Not available'])),
+          ])
+        )}
+        initialSlot={selectedSlot}
+        onSubmit={handleBookingSubmit}
+      />
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <Navbar />
+      <div className="pt-20">
+        {pageContent}
       </div>
-    </SportsCityLayout>
+    </div>
   );
 };
 

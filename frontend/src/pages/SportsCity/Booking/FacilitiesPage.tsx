@@ -3,10 +3,17 @@ import SearchBar from '../../../components/SportsCity/SearchBar';
 import FacilityCard from '../../../components/SportsCity/FacilityCard';
 import { Facility } from '../../../types';
 import api from '../../../services/api';
-import { SportsCityLayout } from '../../../components/SportsCity/SportsCityLayout';
 import { Skeleton } from '../../../components/ui/skeleton';
+import Navbar from '../../../components/landing/Navbar';
 
 const SPORT_FILTERS = ['All', 'Cricket', 'Football', 'Badminton', 'Basketball', 'Tennis', 'Swimming'];
+
+const FacilitiesPageShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="min-h-screen bg-gray-50">
+    <Navbar />
+    <div className="pt-20">{children}</div>
+  </div>
+);
 
 const FacilitiesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -45,8 +52,8 @@ const FacilitiesPage: React.FC = () => {
   /* ── Loading ── */
   if (loading) {
     return (
-      <SportsCityLayout>
-        <div className="min-h-screen bg-gray-50">
+      <FacilitiesPageShell>
+        <div>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -84,15 +91,15 @@ const FacilitiesPage: React.FC = () => {
             </div>
           </div>
         </div>
-      </SportsCityLayout>
+      </FacilitiesPageShell>
     );
   }
 
   /* ── Error ── */
   if (error) {
     return (
-      <SportsCityLayout>
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
+      <FacilitiesPageShell>
+        <div className="flex items-center justify-center bg-gray-50 p-6 min-h-[calc(100vh-5rem)]">
           <div className="bg-white rounded-2xl border border-gray-200 p-8 max-w-sm w-full text-center shadow-sm">
             <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center">
               <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -114,14 +121,14 @@ const FacilitiesPage: React.FC = () => {
             </button>
           </div>
         </div>
-      </SportsCityLayout>
+      </FacilitiesPageShell>
     );
   }
 
   /* ── Main Page ── */
   return (
-    <SportsCityLayout>
-      <div className="min-h-screen bg-gray-50">
+    <FacilitiesPageShell>
+      <div className="bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
 
           {/* ── Page header ── */}
@@ -221,7 +228,7 @@ const FacilitiesPage: React.FC = () => {
           )}
         </div>
       </div>
-    </SportsCityLayout>
+    </FacilitiesPageShell>
   );
 };
 
