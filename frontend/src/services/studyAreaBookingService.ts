@@ -130,6 +130,16 @@ export interface StudyAreaAdminBookingSummary {
 export type StudySeatBookingReportStatus = 'pending' | 'reviewed';
 export type StudySeatBookingReviewAction = 'dismissed' | 'user-restricted';
 
+export interface RestrictedStudyAreaUser {
+  userId: number;
+  fullName: string;
+  email: string;
+  studentId?: string;
+  restrictionReason?: string;
+  restrictedUntilUtc?: string;
+  restrictionUpdatedAtUtc?: string;
+}
+
 export interface ReviewStudySeatBookingReportPayload {
   action: StudySeatBookingReviewAction;
   adminNotes?: string;
@@ -261,6 +271,23 @@ export const studyAreaBookingService = {
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error, 'Failed to review report.'));
+    }
+  },
+
+  async getRestrictedUsers(): Promise<RestrictedStudyAreaUser[]> {
+    try {
+      const response = await api.get<RestrictedStudyAreaUser[]>('/admin/study-area-bookings/restricted-users');
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, 'Failed to load restricted users.'));
+    }
+  },
+
+  async unrestrictUser(userId: number, adminNotes?: string): Promise<void> {
+    try {
+      await api.patch(`/admin/study-area-bookings/restricted-users/${userId}/unrestrict`, { adminNotes });
+    } catch (error) {
+      throw new Error(getErrorMessage(error, 'Failed to unrestrict user.'));
     }
   },
 };

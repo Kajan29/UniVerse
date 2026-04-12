@@ -39,7 +39,7 @@ public class StudyRoomsController : ControllerBase
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private const decimal MaxFurnitureAreaRatio = 0.85m;
+    private const decimal MaxFurnitureAreaRatio = 0.50m;
     private const int MinAreaPerFurniture = 4000;
 
     private readonly AppDbContext _context;
@@ -480,12 +480,59 @@ public class StudyRoomsController : ControllerBase
             return "Furniture takes too much space for this room. Reduce furniture size or count.";
         }
 
-        if (normalizedFurniture.Any(item => item.X < 0 || item.Y < 0 || item.X + item.Length > dto.Width || item.Y + item.Width > dto.Height))
+        if (normalizedFurniture.Any(item =>
+        {
+            var (vx, vy, vw, vh) = GetVisualBounds(item);
+            return vx < 0 || vy < 0 || vx + vw > dto.Width || vy + vh > dto.Height;
+        }))
         {
             return "Some furniture is outside room boundaries. Adjust sizes or positions.";
         }
 
+        // Check furniture-to-furniture overlap
+        var overlapCount = CountFurnitureOverlaps(normalizedFurniture);
+        if (overlapCount > 0)
+        {
+            return $"Found {overlapCount} overlapping furniture pair{(overlapCount > 1 ? "s" : "")}. Drag items apart so they don't overlap.";
+        }
+
         return null;
+    }
+
+    private static int CountFurnitureOverlaps(List<StudyRoomFurnitureItemDto> furniture)
+    {
+        var count = 0;
+
+        for (var i = 0; i < furniture.Count; i++)
+        {
+            var a = GetVisualBounds(furniture[i]);
+            for (var j = i + 1; j < furniture.Count; j++)
+            {
+                var b = GetVisualBounds(furniture[j]);
+                // Only reject actual overlaps (rectangles intersecting), not tight spacing
+                if (a.vx < b.vx + b.vw
+                    && a.vx + a.vw > b.vx
+                    && a.vy < b.vy + b.vh
+                    && a.vy + a.vh > b.vy)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    private static (int vx, int vy, int vw, int vh) GetVisualBounds(StudyRoomFurnitureItemDto item)
+    {
+        var rot = ((item.Rotation % 360) + 360) % 360;
+        if (rot is 90 or 270)
+        {
+            var cx = item.X + item.Length / 2;
+            var cy = item.Y + item.Width / 2;
+            return (cx - item.Width / 2, cy - item.Length / 2, item.Width, item.Length);
+        }
+        return (item.X, item.Y, item.Length, item.Width);
     }
 
     private static int NormalizeDimension(int value, string type, bool isLength)

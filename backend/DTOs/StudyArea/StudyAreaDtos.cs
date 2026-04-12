@@ -158,3 +158,20 @@ public class ReviewStudySeatBookingReportDto
     [Range(1, 720)]
     public int? RestrictHours { get; set; }
 }
+
+public class RestrictedStudyAreaUserDto
+{
+    public int UserId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
+    public string? RestrictionReason { get; set; }
+    public DateTime? RestrictedUntilUtc { get; set; }
+    public DateTime? RestrictionUpdatedAtUtc { get; set; }
+}
+
+public class UnrestrictStudyAreaUserDto
+{
+    [StringLength(500)]
+    public string? AdminNotes { get; set; }
+}

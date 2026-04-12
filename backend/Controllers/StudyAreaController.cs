@@ -604,31 +604,43 @@ public class StudyAreaController : ControllerBase
         {
             var tableNumber = item.TableNumber > 0 ? item.TableNumber : 1;
             var normalizedType = item.Type.Trim().ToLowerInvariant();
-            var tableLength = item.Length > 0 ? item.Length : 90;
-            var tableWidth = item.Width > 0 ? item.Width : 60;
 
+            // Default dimensions must match the admin FurnitureRenderer template sizes
+            var (defaultLength, defaultWidth) = normalizedType switch
+            {
+                "double-side-2chair" => (90, 80),
+                "double-side-3chair" => (120, 80),
+                _ => (90, 60), // one-side-2chair
+            };
+            var tableLength = item.Length > 0 ? item.Length : defaultLength;
+            var tableWidth = item.Width > 0 ? item.Width : defaultWidth;
+
+            // Anchors are (relX, relY, rotation) where relX/relY place the chair CENTER
+            // relative to the furniture bounding box.  Chairs are nudged 2 units
+            // closer to the table surface vs raw template positions so the gap
+            // between chair edge and table is ~1 unit instead of ~3.
             var seatAnchors = normalizedType switch
             {
                 "double-side-2chair" => new[]
                 {
-                    (0.25d, -0.15d, 0),
-                    (0.75d, -0.15d, 0),
-                    (0.25d, 1.15d, 180),
-                    (0.75d, 1.15d, 180),
+                    (26.0d / 90, 15.5d / 80, 0),    // top-left
+                    (64.0d / 90, 15.5d / 80, 0),    // top-right
+                    (26.0d / 90, 60.5d / 80, 180),  // bottom-left
+                    (64.0d / 90, 60.5d / 80, 180),  // bottom-right
                 },
                 "double-side-3chair" => new[]
                 {
-                    (0.16d, -0.15d, 0),
-                    (0.50d, -0.15d, 0),
-                    (0.84d, -0.15d, 0),
-                    (0.16d, 1.15d, 180),
-                    (0.50d, 1.15d, 180),
-                    (0.84d, 1.15d, 180),
+                    (24.0d / 120, 15.5d / 80, 0),   // top-left
+                    (60.0d / 120, 15.5d / 80, 0),   // top-center
+                    (96.0d / 120, 15.5d / 80, 0),   // top-right
+                    (24.0d / 120, 60.5d / 80, 180), // bottom-left
+                    (60.0d / 120, 60.5d / 80, 180), // bottom-center
+                    (96.0d / 120, 60.5d / 80, 180), // bottom-right
                 },
                 _ => new[]
                 {
-                    (0.33d, -0.15d, 0),
-                    (0.67d, -0.15d, 0),
+                    (26.0d / 90, 14.5d / 60, 0),    // top-left
+                    (64.0d / 90, 14.5d / 60, 0),    // top-right
                 },
             };
 

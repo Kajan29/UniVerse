@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { RotateCw, Trash2, ZoomIn, ZoomOut, Move } from 'lucide-react';
+import { RotateCw, Trash2, ZoomIn, ZoomOut, Move, AlertTriangle } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
-import { EntranceSide, RoomConfig, FurnitureItem, RoomShape, getRoomMetrics } from './types';
+import { EntranceSide, RoomConfig, FurnitureItem, RoomShape, getRoomMetrics, checkFurnitureCapacity, getMaxFurnitureCount, getFurnitureAreaRatio, MAX_FURNITURE_AREA_RATIO, wouldOverlapExisting } from './types';
 import { FurnitureRenderer, getFurnitureSize } from './FurnitureRenderer';
 
 interface RoomCanvasProps {
@@ -146,6 +146,11 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const metrics = getRoomMetrics(room.furniture);
+  const [capacityError, setCapacityError] = useState<string | null>(null);
+
+  const maxFurniture = getMaxFurnitureCount(room.width, room.height);
+  const areaRatio = getFurnitureAreaRatio(room.furniture, room.width, room.height);
+  const capacityPercent = maxFurniture > 0 ? Math.round((room.furniture.length / maxFurniture) * 100) : 0;
 
   useEffect(() => {
     if (room.furniture.length === 0) {
@@ -209,10 +214,29 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
   // Handle drop from furniture panel
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
+    setCapacityError(null);
     try {
       const data = JSON.parse(e.dataTransfer.getData('application/json'));
-      const coords = getCanvasCoords(e.clientX, e.clientY);
       const size = getFurnitureSize(data.type, data.length, data.width);
+
+      // Validate capacity before adding
+      const check = checkFurnitureCapacity(room.furniture, room.width, room.height, size.w, size.h);
+      if (!check.allowed) {
+        setCapacityError(check.reason);
+        return;
+      }
+
+      const coords = getCanvasCoords(e.clientX, e.clientY);
+      const dropX = clamp(snap(coords.x - size.w / 2), 0, room.width - size.w);
+      const dropY = clamp(snap(coords.y - size.h / 2), 0, room.height - size.h);
+
+      // Check overlap with existing furniture
+      const overlapping = wouldOverlapExisting(dropX, dropY, size.w, size.h, 0, room.furniture);
+      if (overlapping) {
+        setCapacityError(`Cannot place here — overlaps with ${overlapping.label || 'Table ' + overlapping.tableNumber}. Drag to an empty area.`);
+        return;
+      }
+
       const nextNum = room.furniture.reduce((maxNumber, item) => Math.max(maxNumber, item.tableNumber), 0) + 1;
 
       const newItem: FurnitureItem = {
@@ -220,8 +244,8 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
         type: data.type,
         length: size.w,
         width: size.h,
-        x: clamp(snap(coords.x - size.w / 2), 0, room.width - size.w),
-        y: clamp(snap(coords.y - size.h / 2), 0, room.height - size.h),
+        x: dropX,
+        y: dropY,
         rotation: 0,
         tableNumber: nextNum,
         hasPlug: data.hasPlug ?? false,
@@ -459,6 +483,51 @@ export const RoomCanvas = ({ room, onUpdateFurniture }: RoomCanvasProps) => {
           <Move size={10} className="inline mr-1" />Drag to move · Click to select · Arrows nudge · Shift+Arrow bigger step · R rotate
         </span>
       </div>
+
+      {/* Capacity indicator */}
+      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border bg-muted/30">
+        <span className="text-[10px] font-semibold text-muted-foreground whitespace-nowrap">Capacity</span>
+        <div className="flex-1 h-2 rounded-full bg-border overflow-hidden max-w-[180px]">
+          <div
+            className={cn(
+              'h-full rounded-full transition-all duration-300',
+              areaRatio > MAX_FURNITURE_AREA_RATIO
+                ? 'bg-red-500'
+                : areaRatio > 0.35
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-500'
+            )}
+            style={{ width: `${Math.min(100, Math.round(areaRatio * 100 / MAX_FURNITURE_AREA_RATIO))}%` }}
+          />
+        </div>
+        <span className={cn(
+          'text-[10px] font-medium whitespace-nowrap',
+          areaRatio > MAX_FURNITURE_AREA_RATIO ? 'text-red-500' : areaRatio > 0.35 ? 'text-amber-500' : 'text-muted-foreground'
+        )}>
+          {Math.round(areaRatio * 100)}% area
+        </span>
+        <div className="w-px h-3.5 bg-border" />
+        <span className={cn(
+          'text-[10px] font-medium whitespace-nowrap',
+          room.furniture.length >= maxFurniture ? 'text-red-500' : capacityPercent > 75 ? 'text-amber-500' : 'text-muted-foreground'
+        )}>
+          {room.furniture.length}/{maxFurniture} tables
+        </span>
+      </div>
+
+      {/* Capacity error banner */}
+      {capacityError && (
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
+          <AlertTriangle size={14} className="flex-shrink-0" />
+          <span className="text-xs font-medium">{capacityError}</span>
+          <button
+            onClick={() => setCapacityError(null)}
+            className="ml-auto text-[10px] font-semibold hover:text-red-500 transition-colors"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* ── Alignment toolbar (visible when a furniture item is selected) ── */}
       {selectedId && (

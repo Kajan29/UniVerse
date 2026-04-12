@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using UniVerse.Api.Data;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.DTOs.StudyArea;
 using UniVerse.Api.Models;
 using UniVerse.Api.Services.Email;
+using UniVerse.Api.Services.Notifications;
 
 namespace UniVerse.Api.Controllers.Admin;
 
@@ -16,15 +18,18 @@ public class StudyAreaBookingsController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IEmailService _emailService;
+    private readonly INotificationService _notificationService;
     private readonly ILogger<StudyAreaBookingsController> _logger;
 
     public StudyAreaBookingsController(
         AppDbContext context,
         IEmailService emailService,
+        INotificationService notificationService,
         ILogger<StudyAreaBookingsController> logger)
     {
         _context = context;
         _emailService = emailService;
+        _notificationService = notificationService;
         _logger = logger;
     }
 
@@ -218,12 +223,14 @@ public class StudyAreaBookingsController : ControllerBase
         if (action == StudySeatBookingReportAdminAction.UserRestricted)
         {
             var reportedUser = report.Booking.BookedByUser;
+            var durationHours = dto.RestrictHours ?? 24;
+
+            // Send email notification
             if (!string.IsNullOrWhiteSpace(reportedUser?.Email)
                 && reportedUser.StudyAreaBookingRestrictedUntilUtc.HasValue)
             {
                 try
                 {
-                    var durationHours = dto.RestrictHours ?? 24;
                     await _emailService.SendStudyAreaRestrictionNotificationAsync(
                         reportedUser.Email,
                         reportedUser.FirstName,
@@ -237,9 +244,128 @@ public class StudyAreaBookingsController : ControllerBase
                     _logger.LogWarning(ex, "Failed to send study area restriction email to user {UserId}", reportedUser.Id);
                 }
             }
+
+            // Send real-time notification via SignalR
+            if (reportedUser != null)
+            {
+                try
+                {
+                    var reasonText = report.Reason switch
+                    {
+                        StudySeatBookingReportReason.UserNotPresent => "Not present at booked seat",
+                        StudySeatBookingReportReason.UserDisruptive => "Disruptive behaviour",
+                        _ => "Booking policy violation",
+                    };
+                    var adminNotes = string.IsNullOrWhiteSpace(report.AdminNotes) ? "" : $" Admin notes: {report.AdminNotes}";
+                    var untilText = reportedUser.StudyAreaBookingRestrictedUntilUtc.HasValue
+                        ? reportedUser.StudyAreaBookingRestrictedUntilUtc.Value.ToString("MMM dd, yyyy h:mm tt")
+                        : $"{durationHours} hours";
+
+                    await _notificationService.NotifyUserAsync(reportedUser.Id, new NotificationMessageDto
+                    {
+                        Type = "study-area-blocked",
+                        Title = "Study Area Booking Restricted",
+                        Message = $"Your study area booking access has been restricted until {untilText}. Reason: {reasonText}.{adminNotes} If you believe this is a mistake, please visit the Contact Us page and raise a support ticket for further assistance.",
+                        Data = new
+                        {
+                            restrictedUntilUtc = reportedUser.StudyAreaBookingRestrictedUntilUtc,
+                            reason = report.Reason,
+                            durationHours,
+                        },
+                    });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to send study area restriction notification to user {UserId}", reportedUser.Id);
+                }
+            }
         }
 
         return Ok(MapReport(report));
+    }
+
+    // ── Restricted Users Management ───────────────────────────────────────
+
+    [HttpGet("restricted-users")]
+    public async Task<ActionResult<IEnumerable<RestrictedStudyAreaUserDto>>> GetRestrictedUsers()
+    {
+        var now = DateTime.UtcNow;
+
+        var users = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.StudyAreaBookingRestrictedUntilUtc != null && u.StudyAreaBookingRestrictedUntilUtc > now)
+            .OrderByDescending(u => u.StudyAreaRestrictionUpdatedAtUtc)
+            .Select(u => new RestrictedStudyAreaUserDto
+            {
+                UserId = u.Id,
+                FullName = string.IsNullOrWhiteSpace(u.FirstName + " " + u.LastName)
+                    ? "Student"
+                    : ((u.FirstName ?? "") + " " + (u.LastName ?? "")).Trim(),
+                Email = u.Email,
+                StudentId = u.StudentId,
+                RestrictionReason = u.StudyAreaBookingRestrictionReason,
+                RestrictedUntilUtc = u.StudyAreaBookingRestrictedUntilUtc,
+                RestrictionUpdatedAtUtc = u.StudyAreaRestrictionUpdatedAtUtc,
+            })
+            .ToListAsync();
+
+        return Ok(users);
+    }
+
+    [HttpPatch("restricted-users/{userId:int}/unrestrict")]
+    public async Task<IActionResult> UnrestrictUser(int userId, [FromBody] UnrestrictStudyAreaUserDto dto)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null)
+        {
+            return NotFound(new { message = "User not found." });
+        }
+
+        if (user.StudyAreaBookingRestrictedUntilUtc == null
+            || user.StudyAreaBookingRestrictedUntilUtc <= DateTime.UtcNow)
+        {
+            return BadRequest(new { message = "This user is not currently restricted." });
+        }
+
+        user.StudyAreaBookingRestrictedUntilUtc = null;
+        user.StudyAreaBookingRestrictionReason = null;
+        user.StudyAreaRestrictionUpdatedAtUtc = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        // Send email notification
+        if (!string.IsNullOrWhiteSpace(user.Email))
+        {
+            try
+            {
+                await _emailService.SendStudyAreaUnrestrictNotificationAsync(
+                    user.Email,
+                    user.FirstName ?? "Student",
+                    dto.AdminNotes);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to send study area unrestriction email to user {UserId}", user.Id);
+            }
+        }
+
+        // Send real-time notification via SignalR
+        try
+        {
+            var adminNotes = string.IsNullOrWhiteSpace(dto.AdminNotes) ? "" : $" Note: {dto.AdminNotes}";
+            await _notificationService.NotifyUserAsync(user.Id, new NotificationMessageDto
+            {
+                Type = "study-area-unblocked",
+                Title = "Study Area Access Restored",
+                Message = $"Your study area booking restriction has been lifted. You can now book study seats again.{adminNotes}",
+                Data = new { userId = user.Id },
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send study area unrestriction notification to user {UserId}", user.Id);
+        }
+
+        return Ok(new { message = "User has been unrestricted successfully." });
     }
 
     private static string BuildUserName(string? firstName, string? lastName)

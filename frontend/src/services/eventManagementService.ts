@@ -17,6 +17,7 @@ import type {
   CreateEventActivityPayload,
   UpdateEventActivityPayload,
   ActivityParticipant,
+  MyJoinRequestStatus,
 } from '../types/eventManagement';
 
 const BASE_URL = '/event-management';
@@ -243,6 +244,17 @@ export const eventManagementService = {
 
   reviewVolunteerApplication: async (applicationId: number, approve: boolean): Promise<{ message: string }> => {
     const response = await api.post(`${BASE_URL}/volunteer-applications/${applicationId}/review`, { approve });
+    return response.data;
+  },
+
+  // Self Join Request (Student-facing)
+  selfJoinRequest: async (reason: string): Promise<EventMemberRequest> => {
+    const response = await api.post(`${BASE_URL}/self-join-request`, { reason });
+    return response.data;
+  },
+
+  getMyJoinRequestStatus: async (): Promise<MyJoinRequestStatus> => {
+    const response = await api.get(`${BASE_URL}/my-join-request`);
     return response.data;
   },
 };

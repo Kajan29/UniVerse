@@ -26,18 +26,50 @@ export interface RoomBookingCanvasProps {
 
 // ─── Colour palettes ─────────────────────────────────────────────────────────
 
-const CHAIR_PALETTE: Record<ChairStatus, { back: string; stroke: string; seat: string }> = {
-  available: { back: "#16a34a", stroke: "#15803d", seat: "#dcfce7" },
-  booked:    { back: "#dc2626", stroke: "#b91c1c", seat: "#fee2e2" },
-  "in-use":  { back: "#991b1b", stroke: "#7f1d1d", seat: "#fecaca" },
+// Booked / in-use override (same for all tables)
+const CHAIR_OVERRIDE: Partial<Record<ChairStatus, { back: string; stroke: string; seat: string }>> = {
+  booked:   { back: "#dc2626", stroke: "#b91c1c", seat: "#fee2e2" },
+  "in-use": { back: "#991b1b", stroke: "#7f1d1d", seat: "#fecaca" },
+};
+
+// Available colours match admin THEME per table-type so chairs are visually
+// grouped with their parent table (blue / purple / green).
+const AVAIL_PALETTE: Record<string, { back: string; stroke: string; seat: string }> = {
+  "one-side-2chair":    { back: "#0369a1", stroke: "#0284c7", seat: "#e0f2fe" },
+  "double-side-2chair": { back: "#6d28d9", stroke: "#7c3aed", seat: "#ede9fe" },
+  "double-side-3chair": { back: "#047857", stroke: "#059669", seat: "#d1fae5" },
+  default:              { back: "#16a34a", stroke: "#15803d", seat: "#dcfce7" },
 };
 
 const TABLE_PALETTE: Record<string, { fill0: string; fill1: string; border: string; label: string }> = {
-  "double-side-3chair": { fill0: "#f0fdf4", fill1: "#d1fae5", border: "#059669", label: "#065f46" },
-  "double-side-2chair": { fill0: "#faf5ff", fill1: "#ede9fe", border: "#7c3aed", label: "#4c1d95" },
-  "one-side-2chair":    { fill0: "#f0f9ff", fill1: "#e0f2fe", border: "#0284c7", label: "#0c4a6e" },
+  "double-side-3chair": { fill0: "#f0fdf4", fill1: "#bbf7d0", border: "#059669", label: "#047857" },
+  "double-side-2chair": { fill0: "#faf5ff", fill1: "#ddd6fe", border: "#7c3aed", label: "#6d28d9" },
+  "one-side-2chair":    { fill0: "#f0f9ff", fill1: "#bae6fd", border: "#0284c7", label: "#0369a1" },
   default:              { fill0: "#f1f5f9", fill1: "#e2e8f0", border: "#94a3b8", label: "#334155" },
 };
+
+// ─── Table inner surface ratios (matching admin FurnitureRenderer CONFIGS) ────
+// Each type's bounding box includes space for chairs; only the inner table
+// surface should be drawn as a filled rectangle. Ratios are relative to
+// the furniture item's (length, width) bounding box.
+const TABLE_SURFACE: Record<string, { rx: number; ry: number; rw: number; rh: number }> = {
+  "one-side-2chair":    { rx: 8 / 90,  ry: 24 / 60, rw: 74 / 90,   rh: 22 / 60 },
+  "double-side-2chair": { rx: 8 / 90,  ry: 26 / 80, rw: 74 / 90,   rh: 24 / 80 },
+  "double-side-3chair": { rx: 8 / 120, ry: 26 / 80, rw: 104 / 120, rh: 24 / 80 },
+};
+
+// ─── Admin template defaults (for computing per-table chair scale) ────────────
+const TABLE_DEFAULTS: Record<string, { w: number; h: number }> = {
+  "one-side-2chair":    { w: 90,  h: 60 },
+  "double-side-2chair": { w: 90,  h: 80 },
+  "double-side-3chair": { w: 120, h: 80 },
+};
+const CHAIR_SCALE = 1.3;                 // scale chairs up for better visibility
+const ADMIN_CW = 22 * CHAIR_SCALE;      // template chair width (px)
+const ADMIN_BACK_H = 5 * CHAIR_SCALE;
+const ADMIN_POST_H = 4 * CHAIR_SCALE;
+const ADMIN_SEAT_H = 10 * CHAIR_SCALE;
+const ADMIN_CH = ADMIN_BACK_H + ADMIN_POST_H + ADMIN_SEAT_H;
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -70,13 +102,33 @@ export const RoomBookingCanvas = ({
   const aspectRatio = viewH / viewW;
   const svgHeight   = Math.min(Math.round(pxW * aspectRatio), 600);
 
-  // ── Chair sizing (in room-unit coordinates) ──────────────────────────────────
-  // Approximate: a chair is about 2.5% of room width wide.
-  const CW      = Math.max(18, Math.min(room.width * 0.028, 34));
-  const BACK_H  = CW * 0.30;
-  const POST_H  = CW * 0.20;
-  const SEAT_H  = CW * 0.72;
-  const CH      = BACK_H + POST_H + SEAT_H;
+  // ── tableNumber → furniture type lookup ────────────────────────────────────
+  const tableTypeMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const f of room.furniture) {
+      map.set(f.tableNumber, f.type.trim().toLowerCase());
+    }
+    return map;
+  }, [room.furniture]);
+
+  // ── Per-table chair dimensions (admin uses scale(lS, wS) per table) ─────────
+  const chairDimsMap = useMemo(() => {
+    const map = new Map<number, { cw: number; ch: number; backH: number; postH: number; seatH: number }>();
+    for (const f of room.furniture) {
+      const key  = f.type.trim().toLowerCase();
+      const defs = TABLE_DEFAULTS[key] ?? { w: 90, h: 60 };
+      const lS   = (f.length > 0 ? f.length : defs.w) / defs.w;
+      const wS   = (f.width  > 0 ? f.width  : defs.h) / defs.h;
+      map.set(f.tableNumber, {
+        cw:    ADMIN_CW     * lS,
+        backH: ADMIN_BACK_H * wS,
+        postH: ADMIN_POST_H * wS,
+        seatH: ADMIN_SEAT_H * wS,
+        ch:    ADMIN_CH     * wS,
+      });
+    }
+    return map;
+  }, [room.furniture]);
 
   // ── Entrance indicator (in room units, offset by PAD) ────────────────────────
   const entranceSide = (room.entranceSide ?? "bottom").toLowerCase();
@@ -140,36 +192,49 @@ export const RoomBookingCanvas = ({
           fill="url(#rcb-grid)"
         />
 
-        {/* ── Tables (plain rect + label; NO chairs here) ──────────────────── */}
+        {/* ── Tables (inner surface only, matching admin FurnitureRenderer) ── */}
         {room.furniture.map((item) => {
           const key      = item.type.trim().toLowerCase();
           const pal      = TABLE_PALETTE[key] ?? TABLE_PALETTE.default;
           const gradId   = `rcb-tg-${item.id}`;
-          const tX       = item.x + PAD;
-          const tY       = item.y + PAD;
-          const tL       = Math.max(item.length, 40);
-          const tH       = Math.max(item.width,  20);
+          const surf     = TABLE_SURFACE[key];
+
+          // Bounding box in SVG coords (used for rotation pivot)
+          const bboxX    = item.x + PAD;
+          const bboxY    = item.y + PAD;
+          const bboxCX   = bboxX + item.length / 2;
+          const bboxCY   = bboxY + item.width / 2;
+
+          // Inner table surface (smaller rect, chairs sit outside)
+          const tX       = surf ? bboxX + item.length * surf.rx : bboxX;
+          const tY       = surf ? bboxY + item.width  * surf.ry : bboxY;
+          const tL       = surf ? Math.max(item.length * surf.rw, 40) : Math.max(item.length, 40);
+          const tH       = surf ? Math.max(item.width  * surf.rh, 14) : Math.max(item.width,  20);
           const cx       = tX + tL / 2;
           const cy       = tY + tH / 2;
           const fontSize = Math.min(tH * 0.38, tL * 0.14, 13) ;
           const tLabel   = item.tableNumber > 0 ? `T${item.tableNumber}` : (item.label || "T");
 
           return (
-            <g key={item.id} transform={`rotate(${item.rotation ?? 0}, ${cx}, ${cy})`}>
+            <g key={item.id} transform={`rotate(${item.rotation ?? 0}, ${bboxCX}, ${bboxCY})`}>
               <defs>
                 <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%"   stopColor={pal.fill0} />
                   <stop offset="100%" stopColor={pal.fill1} />
                 </linearGradient>
+                <filter id={`rcb-ts-${item.id}`} x="-10%" y="-10%" width="120%" height="130%">
+                  <feDropShadow dx="0" dy="1" stdDeviation="2" floodColor={pal.border} floodOpacity="0.25" />
+                </filter>
               </defs>
 
               {/* Table surface */}
               <rect
                 x={tX} y={tY} width={tL} height={tH}
-                rx={6}
+                rx={7}
                 fill={`url(#${gradId})`}
                 stroke={pal.border}
-                strokeWidth={1.6}
+                strokeWidth={2}
+                filter={`url(#rcb-ts-${item.id})`}
               />
 
               {/* Inner highlight ring */}
@@ -255,12 +320,23 @@ export const RoomBookingCanvas = ({
         {/* ── Chairs (single render, no duplicates) ───────────────────────── */}
         {chairs.map((chair) => {
           const status      = (chair.status ?? "available") as ChairStatus;
-          const pal         = CHAIR_PALETTE[status] ?? CHAIR_PALETTE.available;
           const isSelected  = selectedChairId === chair.chairId;
           const isHovered   = hoveredId        === chair.chairId;
           const isClickable = status === "available" || status === "booked" || status === "in-use";
           const cx          = chair.x + PAD;
           const cy          = chair.y + PAD;
+
+          // Per-table chair dimensions (matches admin scale(lS, wS))
+          const dims     = chairDimsMap.get(chair.tableNumber) ?? { cw: ADMIN_CW, ch: ADMIN_CH, backH: ADMIN_BACK_H, postH: ADMIN_POST_H, seatH: ADMIN_SEAT_H };
+          const CW       = dims.cw;
+          const CH       = dims.ch;
+          const BACK_H   = dims.backH;
+          const POST_H   = dims.postH;
+          const SEAT_H   = dims.seatH;
+
+          // Colour: booked/in-use override; available uses table-type colour
+          const tableType = tableTypeMap.get(chair.tableNumber) ?? "default";
+          const pal = CHAIR_OVERRIDE[status] ?? AVAIL_PALETTE[tableType] ?? AVAIL_PALETTE.default;
 
           return (
             <g
@@ -378,12 +454,14 @@ export const RoomBookingCanvas = ({
         {hoveredChair && (() => {
           const tipCx    = hoveredChair.x + PAD;
           const tipCy    = hoveredChair.y + PAD;
+          const hDims    = chairDimsMap.get(hoveredChair.tableNumber);
+          const hCH      = hDims?.ch ?? ADMIN_CH;
           const text     = `${hoveredChair.label}  ${hoveredChair.statusText ? "— " + hoveredChair.statusText : ""}`;
           const textW    = Math.min(text.length * 5.6 + 18, viewW - 8);
           let tipX       = tipCx - textW / 2;
-          let tipY       = tipCy - CH - 14;
+          let tipY       = tipCy - hCH - 14;
           tipX           = Math.max(4, Math.min(tipX, viewW - textW - 4));
-          if (tipY < 4) tipY = tipCy + CH + 4;
+          if (tipY < 4) tipY = tipCy + hCH + 4;
 
           return (
             <g key="tooltip" style={{ pointerEvents: "none" }}>
@@ -408,23 +486,32 @@ export const RoomBookingCanvas = ({
 
       {/* ── Stats legend strip ─────────────────────────────────────────────── */}
       <div className="mt-2 flex flex-wrap items-center justify-center gap-4 text-xs">
+        <span className="flex items-center gap-1.5 font-medium text-blue-700">
+          <span className="h-3 w-3 rounded-sm inline-block" style={{ background: "#0369a1" }} />
+          2-seat (blue)
+        </span>
+        <span className="flex items-center gap-1.5 font-medium text-purple-700">
+          <span className="h-3 w-3 rounded-sm inline-block" style={{ background: "#6d28d9" }} />
+          4-seat (purple)
+        </span>
         <span className="flex items-center gap-1.5 font-medium text-green-700">
-          <span className="h-3 w-3 rounded-sm bg-green-500 inline-block" />
-          {stats.available} Available
+          <span className="h-3 w-3 rounded-sm inline-block" style={{ background: "#047857" }} />
+          6-seat (green)
         </span>
-        <span className="flex items-center gap-1.5 font-medium text-orange-700">
-          <span className="h-3 w-3 rounded-sm bg-orange-500 inline-block" />
-          {stats.booked} Booked
-        </span>
+        <span className="mx-1 text-muted-foreground">|</span>
         <span className="flex items-center gap-1.5 font-medium text-red-600">
           <span className="h-3 w-3 rounded-sm bg-red-500 inline-block" />
+          {stats.booked} Booked
+        </span>
+        <span className="flex items-center gap-1.5 font-medium text-red-800">
+          <span className="h-3 w-3 rounded-sm bg-red-800 inline-block" />
           {stats.inUse} In Use
         </span>
         <span className="flex items-center gap-1.5 font-medium text-amber-700">
           <span className="h-3 w-3 rounded-sm bg-amber-500 inline-flex items-center justify-center text-[8px] text-white">⚡</span>
           {plugTableCount} Power Tables
         </span>
-        <span className="text-muted-foreground">· Click green to book, red to report</span>
+        <span className="text-muted-foreground">· Click to book</span>
       </div>
     </div>
   );

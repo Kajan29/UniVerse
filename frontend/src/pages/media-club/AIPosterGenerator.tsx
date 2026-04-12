@@ -27,7 +27,6 @@ import {
   Plus,
   Minus,
   History,
-  Layout,
   CheckCircle2,
   CloudUpload,
   Database,
@@ -36,7 +35,8 @@ import {
   Shield,
   Eye,
   Copy,
-  Share2
+  Share2,
+  AlertCircle
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { geminiPosterService } from '@/services/geminiPosterService';
@@ -127,6 +127,13 @@ const AIPosterGenerator: React.FC = () => {
   const [colorTheme, setColorTheme] = useState('default');
   const [targetAudience, setTargetAudience] = useState('');
 
+  // Validation state
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [showValidation, setShowValidation] = useState(false);
+
+  // Today's date for min attribute (YYYY-MM-DD)
+  const todayStr = new Date().toISOString().split('T')[0];
+
   // UI state
   const [showDetails, setShowDetails] = useState(true);
   const [showGalleryPicker, setShowGalleryPicker] = useState(false);
@@ -215,10 +222,47 @@ const AIPosterGenerator: React.FC = () => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Validate form fields
+  const validateForm = useCallback((): Record<string, string> => {
+    const errors: Record<string, string> = {};
+
+    if (!category) errors.category = 'Please select a category';
+    if (!posterType) errors.posterType = 'Please select a poster type';
+    if (!eventName.trim()) errors.eventName = 'Event title is required';
+    if (!eventDate) {
+      errors.eventDate = 'Event date is required';
+    } else {
+      const selected = new Date(eventDate + 'T00:00:00');
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (selected < today) errors.eventDate = 'Date cannot be in the past';
+    }
+    if (!eventTime) {
+      errors.eventTime = 'Event time is required';
+    } else {
+      const [h] = eventTime.split(':').map(Number);
+      if (h < 6 || h >= 21) errors.eventTime = 'Time must be between 6:00 AM and 9:00 PM';
+    }
+    if (!venue.trim()) errors.venue = 'Venue is required';
+
+    return errors;
+  }, [category, posterType, eventName, eventDate, eventTime, venue]);
+
   // Generate poster
   const handleSend = useCallback(async (overrideMessage?: string) => {
     const msg = overrideMessage || inputValue.trim();
     if (!msg || isGenerating) return;
+
+    // Run validation
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors);
+      setShowValidation(true);
+      setShowDetails(true);
+      return;
+    }
+    setValidationErrors({});
+    setShowValidation(false);
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -324,7 +368,7 @@ const AIPosterGenerator: React.FC = () => {
     } finally {
       setIsGenerating(false);
     }
-  }, [inputValue, isGenerating, messages, category, posterType, eventName, eventDate, eventTime, venue, selectedGalleryImages, posterSize, graphicStyle, purpose, colorTheme, targetAudience]);
+  }, [inputValue, isGenerating, messages, category, posterType, eventName, eventDate, eventTime, venue, selectedGalleryImages, posterSize, graphicStyle, purpose, colorTheme, targetAudience, validateForm]);
 
   // Key handler
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -510,6 +554,8 @@ const AIPosterGenerator: React.FC = () => {
     setSelectedGalleryImages([]);
     setCurrentStep('editor');
     setEditingDesignId(null);
+    setValidationErrors({});
+    setShowValidation(false);
   };
 
   const activeCategoryConfig = POSTER_CATEGORIES.find((c) => c.value === category);
@@ -574,11 +620,15 @@ const AIPosterGenerator: React.FC = () => {
                       <Info className="w-3.5 h-3.5 text-white" />
                     </div>
                     <span className="font-semibold text-gray-900 text-sm">Event Details & Configuration</span>
-                    {(category || posterType || eventName) && (
+                    {showValidation && Object.keys(validationErrors).length > 0 ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-100 text-red-600 flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" /> {Object.keys(validationErrors).length} field{Object.keys(validationErrors).length > 1 ? 's' : ''} required
+                      </span>
+                    ) : (category || posterType || eventName) ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-100 text-purple-600">
                         Configured
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${showDetails ? 'rotate-180' : ''}`} />
                 </button>
@@ -594,7 +644,10 @@ const AIPosterGenerator: React.FC = () => {
                       <div className="px-5 pb-5 space-y-4">
                         {/* Category Selection */}
                         <div>
-                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Category</label>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Category <span className="text-red-400">*</span></label>
+                          {showValidation && validationErrors.category && (
+                            <p className="text-[11px] text-red-500 font-medium mb-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{validationErrors.category}</p>
+                          )}
                           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                             {POSTER_CATEGORIES.map((cat) => {
                               const Icon = cat.icon;
@@ -602,11 +655,13 @@ const AIPosterGenerator: React.FC = () => {
                               return (
                                 <button
                                   key={cat.value}
-                                  onClick={() => setCategory(isActive ? '' : cat.value)}
+                                  onClick={() => { setCategory(isActive ? '' : cat.value); setValidationErrors(prev => { const n = {...prev}; delete n.category; return n; }); }}
                                   className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl text-[10px] font-bold transition-all border ${
                                     isActive
                                       ? `${cat.bg} ${cat.text} ${cat.border} ring-2 ring-current/20 shadow-sm`
-                                      : 'bg-gray-50 border-gray-100 text-gray-500 hover:border-gray-300 hover:bg-white'
+                                      : showValidation && validationErrors.category
+                                        ? 'bg-red-50/30 border-red-200 text-gray-500 hover:border-red-300'
+                                        : 'bg-gray-50 border-gray-100 text-gray-500 hover:border-gray-300 hover:bg-white'
                                   }`}
                                 >
                                   <Icon className="w-5 h-5" />
@@ -620,12 +675,15 @@ const AIPosterGenerator: React.FC = () => {
                         {/* Poster Type & Purpose Row */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Poster Type</label>
+                            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Poster Type <span className="text-red-400">*</span></label>
+                            {showValidation && validationErrors.posterType && (
+                              <p className="text-[11px] text-red-500 font-medium mb-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{validationErrors.posterType}</p>
+                            )}
                             <div className="relative">
                               <select
                                 value={posterType}
-                                onChange={(e) => setPosterType(e.target.value)}
-                                className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-400 appearance-none font-medium"
+                                onChange={(e) => { setPosterType(e.target.value); setValidationErrors(prev => { const n = {...prev}; delete n.posterType; return n; }); }}
+                                className={`w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-400 appearance-none font-medium ${showValidation && validationErrors.posterType ? 'border-red-300 bg-red-50/30' : 'border-gray-200'}`}
                               >
                                 <option value="">Select type...</option>
                                 {(category && POSTER_TYPES_BY_CATEGORY[category] ? POSTER_TYPES_BY_CATEGORY[category] : ['Please select category first']).map((t) => (
@@ -719,13 +777,16 @@ const AIPosterGenerator: React.FC = () => {
 
                         {/* Event Name */}
                         <div>
-                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Event Title</label>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Event Title <span className="text-red-400">*</span></label>
+                          {showValidation && validationErrors.eventName && (
+                            <p className="text-[11px] text-red-500 font-medium mb-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3" />{validationErrors.eventName}</p>
+                          )}
                           <input
                             type="text"
                             value={eventName}
-                            onChange={(e) => setEventName(e.target.value)}
+                            onChange={(e) => { setEventName(e.target.value); setValidationErrors(prev => { const n = {...prev}; delete n.eventName; return n; }); }}
                             placeholder="e.g., Annual Sports Day 2026"
-                            className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                            className={`w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-400 ${showValidation && validationErrors.eventName ? 'border-red-300 bg-red-50/30' : 'border-gray-200'}`}
                           />
                         </div>
 
@@ -733,36 +794,62 @@ const AIPosterGenerator: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <div>
                             <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                              <Calendar className="w-3 h-3 text-purple-500" />Date
+                              <Calendar className="w-3 h-3 text-purple-500" />Date <span className="text-red-400">*</span>
                             </label>
+                            {showValidation && validationErrors.eventDate && (
+                              <p className="text-[10px] text-red-500 font-medium mb-1 flex items-center gap-0.5"><AlertCircle className="w-2.5 h-2.5" />{validationErrors.eventDate}</p>
+                            )}
                             <input
                               type="date"
                               value={eventDate}
-                              onChange={(e) => setEventDate(e.target.value)}
-                              className="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                              min={todayStr}
+                              onChange={(e) => { setEventDate(e.target.value); setValidationErrors(prev => { const n = {...prev}; delete n.eventDate; return n; }); }}
+                              className={`w-full px-3 py-2 rounded-lg bg-gray-50 border text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-400 ${showValidation && validationErrors.eventDate ? 'border-red-300 bg-red-50/30' : 'border-gray-200'}`}
                             />
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                              <Clock className="w-3 h-3 text-purple-500" />Time
+                              <Clock className="w-3 h-3 text-purple-500" />Time <span className="text-red-400">*</span>
                             </label>
+                            {validationErrors.eventTime && (
+                              <p className="text-[10px] text-red-500 font-medium mb-1 flex items-center gap-0.5"><AlertCircle className="w-2.5 h-2.5" />{validationErrors.eventTime}</p>
+                            )}
                             <input
                               type="time"
                               value={eventTime}
-                              onChange={(e) => setEventTime(e.target.value)}
-                              className="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                              min="06:00"
+                              max="21:00"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setEventTime(val);
+                                if (val) {
+                                  const [hr] = val.split(':').map(Number);
+                                  if (hr < 6 || hr >= 21) {
+                                    setValidationErrors(prev => ({ ...prev, eventTime: 'Night hours (9 PM – 6 AM) are not allowed' }));
+                                  } else {
+                                    setValidationErrors(prev => { const n = {...prev}; delete n.eventTime; return n; });
+                                  }
+                                } else {
+                                  setValidationErrors(prev => { const n = {...prev}; delete n.eventTime; return n; });
+                                }
+                              }}
+                              className={`w-full px-3 py-2 rounded-lg bg-gray-50 border text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-400 ${validationErrors.eventTime ? 'border-red-300 bg-red-50/30' : 'border-gray-200'}`}
                             />
+                            <p className="text-[9px] text-gray-400 mt-0.5">Allowed: 6:00 AM – 9:00 PM</p>
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-purple-500" />Venue
+                              <MapPin className="w-3 h-3 text-purple-500" />Venue <span className="text-red-400">*</span>
                             </label>
+                            {showValidation && validationErrors.venue && (
+                              <p className="text-[10px] text-red-500 font-medium mb-1 flex items-center gap-0.5"><AlertCircle className="w-2.5 h-2.5" />{validationErrors.venue}</p>
+                            )}
                             <input
                               type="text"
                               value={venue}
-                              onChange={(e) => setVenue(e.target.value)}
+                              onChange={(e) => { setVenue(e.target.value); setValidationErrors(prev => { const n = {...prev}; delete n.venue; return n; }); }}
                               placeholder="Location"
-                              className="w-full px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                              className={`w-full px-3 py-2 rounded-lg bg-gray-50 border text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-400 ${showValidation && validationErrors.venue ? 'border-red-300 bg-red-50/30' : 'border-gray-200'}`}
                             />
                           </div>
                         </div>

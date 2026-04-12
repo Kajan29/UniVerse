@@ -124,7 +124,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         string apiKey,
         CancellationToken cancellationToken)
     {
-        var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={apiKey}";
+        var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={apiKey}";
 
         var prompt = BuildPrompt(room, currentFurniture, templateCount);
         var requestPayload = new
@@ -141,9 +141,9 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
             },
             generationConfig = new
             {
-                temperature = 0.4,
-                topP = 0.9,
-                maxOutputTokens = 2500
+                temperature = 0.35,
+                topP = 0.85,
+                maxOutputTokens = 8192
             }
         };
 
@@ -195,63 +195,110 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
 
     private static string BuildPrompt(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> currentFurniture, int templateCount)
     {
-        var furnitureJson = JsonSerializer.Serialize(currentFurniture.Select(f => new
-        {
-            type = f.Type,
-            length = f.Length,
-            width = f.Width,
-            hasPlug = f.HasPlug
-        }));
+        var inventoryCounts = currentFurniture
+            .GroupBy(f => f.Type)
+            .Select(g => new { type = g.Key, count = g.Count(), length = g.First().Length, width = g.First().Width })
+            .ToList();
+        var furnitureJson = JsonSerializer.Serialize(inventoryCounts);
+        var totalTables = currentFurniture.Count;
 
-                var sb = new StringBuilder();
-                sb.AppendLine("You are a layout planning assistant.");
-                sb.AppendLine($"Create {templateCount} different room layout templates as STRICT JSON only.");
-                sb.AppendLine();
-                sb.AppendLine("Room:");
-                sb.AppendLine($"- width: {room.Width}");
-                sb.AppendLine($"- height: {room.Height}");
-                sb.AppendLine($"- shape: {room.Shape}");
-                sb.AppendLine($"- entranceSide: {room.EntranceSide}");
-                sb.AppendLine();
-                sb.AppendLine("Furniture inventory (use same count and same types, keep dimensions):");
-                sb.AppendLine(furnitureJson);
-                sb.AppendLine();
-                sb.AppendLine("Rules:");
-                sb.AppendLine("- Keep all furniture inside room boundaries.");
-                sb.AppendLine("- Keep readable spacing between items.");
-                sb.AppendLine("- Keep the entrance lane clear so people can walk in from the entrance to room center.");
-                sb.AppendLine("- Use ALL furniture from inventory and keep exact counts per table type.");
-                sb.AppendLine("- Ensure layouts use room footprint efficiently by spreading tables across the whole usable space.");
-                sb.AppendLine("- Use all three table categories when available: 2-chair, 4-chair, and 6-chair tables.");
-                sb.AppendLine("- Spread placement across room area (avoid clustering in one corner).");
-                sb.AppendLine("- Prioritize 6-chair near collaborative center zones, 4-chair in mid zones, 2-chair near edges.");
-                sb.AppendLine("- Use x/y as top-left coordinates in same pixel space.");
-                sb.AppendLine("- rotation only 0,90,180,270.");
-                sb.AppendLine("- Keep furniture realistic and not overlapping where possible.");
-                sb.AppendLine($"- Return exactly {templateCount} templates.");
-                sb.AppendLine("- Return valid JSON with this exact schema:");
-                sb.AppendLine("{");
-                sb.AppendLine("  \"templates\": [");
-                sb.AppendLine("    {");
-                sb.AppendLine("      \"name\": \"Template name\",");
-                sb.AppendLine("      \"description\": \"Short description\",");
-                sb.AppendLine("      \"furniture\": [");
-                sb.AppendLine("        {");
-                sb.AppendLine("          \"type\": \"one-side-2chair|double-side-2chair|double-side-3chair\",");
-                sb.AppendLine("          \"length\": 90,");
-                sb.AppendLine("          \"width\": 60,");
-                sb.AppendLine("          \"x\": 100,");
-                sb.AppendLine("          \"y\": 120,");
-                sb.AppendLine("          \"rotation\": 0,");
-                sb.AppendLine("          \"hasPlug\": false,");
-                sb.AppendLine("          \"label\": \"Table 1\"");
-                sb.AppendLine("        }");
-                sb.AppendLine("      ]");
-                sb.AppendLine("    }");
-                sb.AppendLine("  ]");
-                sb.AppendLine("}");
+        const int wallMargin = 30;
+        var usableW = room.Width - wallMargin * 2;
+        var usableH = room.Height - wallMargin * 2;
 
-                return sb.ToString();
+        // Calculate ideal uniform gap based on room size and table count
+        var maxTableLength = currentFurniture.Count > 0 ? currentFurniture.Max(f => Math.Max(f.Length, f.Width)) : 90;
+        var avgTableLength = currentFurniture.Count > 0 ? (int)currentFurniture.Average(f => f.Length) : 90;
+        var avgTableWidth = currentFurniture.Count > 0 ? (int)currentFurniture.Average(f => f.Width) : 70;
+
+        // With 50% max area utilization, compute generous spacing to fill the room
+        var totalFurnitureArea = currentFurniture.Sum(f => f.Length * f.Width);
+        var roomArea = usableW * usableH;
+        var freeArea = Math.Max(1, roomArea - totalFurnitureArea);
+        var gapBudgetPerTable = totalTables > 0 ? (int)Math.Sqrt(freeArea / totalTables) : 80;
+        var uniformGap = Math.Max(50, Math.Min(120, gapBudgetPerTable));
+        var entranceWalkway = Math.Max(70, room.Width / 6);
+
+        // Pre-calculate an ideal grid for the prompt
+        var idealCols = Math.Max(1, usableW / (avgTableLength + uniformGap));
+        var idealRows = Math.Max(1, (int)Math.Ceiling((double)totalTables / idealCols));
+
+        var sb = new StringBuilder();
+        sb.AppendLine("You are a professional interior space planner. Your task: place furniture in a room with PERFECT uniform spacing, clean alignment, and an organized grid-based layout.");
+        sb.AppendLine();
+        sb.AppendLine("=== ROOM ===");
+        sb.AppendLine($"Total size: {room.Width}px wide × {room.Height}px tall");
+        sb.AppendLine($"Shape: {room.Shape}");
+        sb.AppendLine($"Entrance: {room.EntranceSide} side");
+        sb.AppendLine($"Wall margin: {wallMargin}px on all sides");
+        sb.AppendLine($"Usable area: x=[{wallMargin}..{room.Width - wallMargin}], y=[{wallMargin}..{room.Height - wallMargin}] → {usableW}px × {usableH}px");
+        sb.AppendLine();
+        sb.AppendLine("=== FURNITURE INVENTORY (place ALL of them, exact counts) ===");
+        sb.AppendLine(furnitureJson);
+        sb.AppendLine($"Total tables: {totalTables}");
+        sb.AppendLine();
+        sb.AppendLine("=== TABLE DIMENSIONS (when rotation=0) ===");
+        sb.AppendLine("- one-side-2chair: length=90, width=60 (chairs extend ~20px from one side)");
+        sb.AppendLine("- double-side-2chair: length=90, width=80 (chairs extend ~20px from both sides)");
+        sb.AppendLine("- double-side-3chair: length=120, width=80 (chairs extend ~20px from both sides)");
+        sb.AppendLine("When rotation=90: the visual footprint swaps → occupies (width × length) pixels.");
+        sb.AppendLine();
+        sb.AppendLine("=== COORDINATE SYSTEM ===");
+        sb.AppendLine("- (x, y) = TOP-LEFT corner of the table bounding box.");
+        sb.AppendLine("- rotation=0: occupies [x, y] to [x+length, y+width].");
+        sb.AppendLine("- rotation=90: visual footprint is [x, y] to [x+width, y+length] (swapped).");
+        sb.AppendLine("- ONLY use rotation 0 or 90.");
+        sb.AppendLine();
+        sb.AppendLine("=== CRITICAL LAYOUT RULES ===");
+        sb.AppendLine($"1. UNIFORM GAP: Use exactly {uniformGap}px gap between all adjacent tables (edge-to-edge). Every gap must be the same size.");
+        sb.AppendLine($"2. WALL MARGIN: All furniture must be ≥ {wallMargin}px from room edges.");
+        sb.AppendLine("3. GRID ALIGNMENT: Arrange tables in clean rows and columns. Tables in the same row share the same Y coordinate. Tables in the same column share the same X coordinate.");
+        sb.AppendLine($"4. ENTRANCE CLEARANCE: Keep a {entranceWalkway}px wide walkway from the {room.EntranceSide} entrance into the room center. No tables in this corridor.");
+        sb.AppendLine("5. NO OVERLAPPING: Table bounding boxes must NEVER intersect or touch. Minimum {uniformGap}px clear space between every pair of tables.");
+        sb.AppendLine("6. USE FULL ROOM: Spread tables across the ENTIRE usable area evenly. Do not cluster. The layout must fill the room edge-to-edge.");
+        sb.AppendLine("7. CENTER the entire arrangement within the usable area for visual balance.");
+        sb.AppendLine($"8. AREA LIMIT: Furniture must not exceed 50% of room area. Use the remaining 50%+ for generous walkways and spacing between tables.");
+        sb.AppendLine();
+        sb.AppendLine("=== HOW TO CALCULATE POSITIONS (follow this method) ===");
+        sb.AppendLine($"Suggested grid: ~{idealCols} columns × {idealRows} rows");
+        sb.AppendLine("Step 1: Decide number of columns (cols) and rows that fit the inventory.");
+        sb.AppendLine($"Step 2: Calculate column step = usable_width / cols = {usableW / Math.Max(1, idealCols)}px");
+        sb.AppendLine($"Step 3: Calculate row step = usable_height / rows = {usableH / Math.Max(1, idealRows)}px");
+        sb.AppendLine($"Step 4: For table at (row r, col c): x = {wallMargin} + c × step_x + (step_x - table_length) / 2, y = {wallMargin} + r × step_y + (step_y - table_width) / 2");
+        sb.AppendLine("Step 5: This centers each table in its grid cell with equal gaps everywhere.");
+        sb.AppendLine("Step 6: Verify no table's right edge (x+length) exceeds " + (room.Width - wallMargin) + " and bottom edge (y+width) exceeds " + (room.Height - wallMargin) + ".");
+        sb.AppendLine();
+        sb.AppendLine("=== DESIGN QUALITY CHECKLIST ===");
+        sb.AppendLine("✓ All horizontal gaps between adjacent tables are equal");
+        sb.AppendLine("✓ All vertical gaps between adjacent rows are equal");
+        sb.AppendLine("✓ Tables in the same row have identical Y values");
+        sb.AppendLine("✓ Tables in the same column have identical X values");
+        sb.AppendLine("✓ Layout is visually symmetric/balanced");
+        sb.AppendLine("✓ Larger tables (6-chair) placed centrally, smaller ones at edges");
+        sb.AppendLine("✓ Walking paths between rows are clear and uniform width");
+        sb.AppendLine();
+        sb.AppendLine($"=== OUTPUT: Exactly {templateCount} templates as JSON ===");
+        sb.AppendLine("Each template MUST use a distinctly different strategy:");
+        sb.AppendLine("1) Equal Grid — perfectly uniform rows & columns with identical gaps everywhere.");
+        sb.AppendLine("2) Linear Rows — straight parallel rows with a wider aisle every 2 rows.");
+        sb.AppendLine("3) Cross Layout — vertical strip + horizontal strip forming a '+' / cross pattern with open corners.");
+        sb.AppendLine("4) Perimeter — tables placed along the walls facing inward, center left open.");
+        sb.AppendLine("5) Classroom — compact forward-facing rows optimized for a front-of-room view.");
+        sb.AppendLine("All layouts must look organized, balanced, and professional. DO NOT cluster tables randomly.");
+        sb.AppendLine("Return ONLY valid JSON (no markdown, no explanation, no comments):");
+        sb.AppendLine("{");
+        sb.AppendLine("  \"templates\": [");
+        sb.AppendLine("    {");
+        sb.AppendLine("      \"name\": \"Layout Name\",");
+        sb.AppendLine("      \"description\": \"Brief strategy description\",");
+        sb.AppendLine("      \"furniture\": [");
+        sb.AppendLine("        { \"type\": \"one-side-2chair\", \"length\": 90, \"width\": 60, \"x\": 30, \"y\": 30, \"rotation\": 0, \"hasPlug\": false, \"label\": \"Table 1\" }");
+        sb.AppendLine("      ]");
+        sb.AppendLine("    }");
+        sb.AppendLine("  ]");
+        sb.AppendLine("}");
+
+        return sb.ToString();
     }
 
     private static string ExtractGeminiText(string responseBody)
@@ -330,11 +377,15 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
             var length = Clamp(item.TryGetProperty("length", out var lengthEl) ? lengthEl.GetInt32() : GetDefaultSize(type).length, 60, 220);
             var width = Clamp(item.TryGetProperty("width", out var widthEl) ? widthEl.GetInt32() : GetDefaultSize(type).width, 50, 160);
 
-            var x = Clamp(item.TryGetProperty("x", out var xEl) ? xEl.GetInt32() : 0, 0, Math.Max(0, room.Width - length));
-            var y = Clamp(item.TryGetProperty("y", out var yEl) ? yEl.GetInt32() : 0, 0, Math.Max(0, room.Height - width));
-
             var rawRotation = item.TryGetProperty("rotation", out var rEl) ? rEl.GetInt32() : 0;
             var normalizedRotation = NormalizeRotation(rawRotation);
+
+            // Swap dimensions for rotated items when clamping position
+            var effW = normalizedRotation is 90 or 270 ? width : length;
+            var effH = normalizedRotation is 90 or 270 ? length : width;
+
+            var x = Clamp(item.TryGetProperty("x", out var xEl) ? xEl.GetInt32() : 0, 0, Math.Max(0, room.Width - effW));
+            var y = Clamp(item.TryGetProperty("y", out var yEl) ? yEl.GetInt32() : 0, 0, Math.Max(0, room.Height - effH));
 
             var hasPlug = item.TryGetProperty("hasPlug", out var plugEl) && plugEl.ValueKind == JsonValueKind.True;
             var label = item.TryGetProperty("label", out var labelEl) && labelEl.ValueKind == JsonValueKind.String
@@ -365,14 +416,37 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
 
         if (!MatchesInventory(currentFurniture, furniture))
         {
-            return null;
+            // Try to fix minor count mismatches by trimming excess items
+            var expectedCounts = currentFurniture
+                .GroupBy(item => (item.Type ?? "").Trim().ToLowerInvariant())
+                .ToDictionary(g => g.Key, g => g.Count());
+            var byType = furniture.GroupBy(f => (f.Type ?? "").Trim().ToLowerInvariant()).ToDictionary(g => g.Key, g => g.ToList());
+            var fixedFurniture = new List<StudyRoomFurnitureItemDto>();
+            foreach (var kv in expectedCounts)
+            {
+                if (byType.TryGetValue(kv.Key, out var ofType))
+                    fixedFurniture.AddRange(ofType.Take(kv.Value));
+            }
+            if (fixedFurniture.Count == currentFurniture.Count)
+                furniture = fixedFurniture;
+            else
+                return null;
         }
 
+        // Shift any furniture that overlaps the entrance lane instead of discarding the whole template
         var entranceLane = GetEntranceLane(room, 18);
-        if (furniture.Any(item => Intersects(item.X, item.Y, item.Length, item.Width, entranceLane)))
+        foreach (var item in furniture)
         {
-            return null;
+            var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+            if (Intersects(vx, vy, vw, vh, entranceLane))
+            {
+                ShiftOutOfLane(item, entranceLane, room, 30);
+            }
         }
+
+        // Post-process: equalize gaps and resolve overlaps for a clean look
+        EqualizeGaps(furniture, room);
+        ResolveOverlaps(furniture, room, entranceLane, 30);
 
         var usedArea = furniture.Sum(item => item.Length * item.Width);
         var roomArea = Math.Max(1, room.Width * room.Height);
@@ -417,11 +491,11 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         var templates = new List<StudyRoomTemplateDto>();
         var builders = new Func<StudyRoomLayout, List<StudyRoomFurnitureItemDto>, StudyRoomTemplateDto>[]
         {
-            BuildCollaborativeCoreTemplate,
-            BuildBalancedRowsTemplate,
-            BuildPerimeterFlowTemplate,
-            BuildMaxCoverageTemplate,
-            BuildStudyPodsTemplate
+            BuildUniformGridTemplate,
+            BuildLinearRowsTemplate,
+            BuildCrossLayoutTemplate,
+            BuildPerimeterTemplate,
+            BuildClassroomStyleTemplate
         };
 
         for (var i = 0; i < Math.Min(templateCount, builders.Length); i++)
@@ -432,34 +506,34 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return templates;
     }
 
-    private static StudyRoomTemplateDto BuildCollaborativeCoreTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    private static StudyRoomTemplateDto BuildUniformGridTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 32, ySpacing: 30, lanePadding: 24, zigzag: false, perimeterBias: false, maximizeCoverage: false);
-        return BuildTemplate("fallback-core", "Collaborative Core", "6-chair tables move toward center while keeping clear entrance flow.", room, placed);
+        var placed = PlaceUniformGrid(room, inventory, zigzag: false, rotateAll: false);
+        return BuildTemplate("fallback-grid", "Equal Grid", "Perfectly equal spacing in rows and columns — clean, symmetric, balanced.", room, placed);
     }
 
-    private static StudyRoomTemplateDto BuildBalancedRowsTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    private static StudyRoomTemplateDto BuildLinearRowsTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 28, ySpacing: 34, lanePadding: 22, zigzag: true, perimeterBias: false, maximizeCoverage: true);
-        return BuildTemplate("fallback-rows", "Balanced Rows", "Alternating rows improve movement with mixed 2/4/6-chair zones.", room, placed);
+        var placed = PlaceLinearRows(room, inventory);
+        return BuildTemplate("fallback-linear", "Linear Rows", "Straight parallel rows with wide aisles — library-style reading layout.", room, placed);
     }
 
-    private static StudyRoomTemplateDto BuildPerimeterFlowTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    private static StudyRoomTemplateDto BuildCrossLayoutTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 24, ySpacing: 24, lanePadding: 20, zigzag: false, perimeterBias: true, maximizeCoverage: true);
-        return BuildTemplate("fallback-flow", "Perimeter Flow", "Uses room perimeter while keeping entrance-to-center circulation open.", room, placed);
+        var placed = PlaceCrossLayout(room, inventory);
+        return BuildTemplate("fallback-cross", "Cross Layout", "Tables in a cross / plus pattern with open corners for movement.", room, placed);
     }
 
-    private static StudyRoomTemplateDto BuildMaxCoverageTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    private static StudyRoomTemplateDto BuildPerimeterTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 20, ySpacing: 20, lanePadding: 20, zigzag: true, perimeterBias: false, maximizeCoverage: true);
-        return BuildTemplate("fallback-coverage", "Max Coverage Grid", "Spreads inventory across the full room to maximize usable coverage.", room, placed);
+        var placed = PlacePerimeterLayout(room, inventory);
+        return BuildTemplate("fallback-perimeter", "Perimeter Layout", "Tables lining the walls with an open center area.", room, placed);
     }
 
-    private static StudyRoomTemplateDto BuildStudyPodsTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
+    private static StudyRoomTemplateDto BuildClassroomStyleTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
-        var placed = PlaceBySlotGrid(room, inventory, xSpacing: 36, ySpacing: 28, lanePadding: 18, zigzag: true, perimeterBias: false, maximizeCoverage: true);
-        return BuildTemplate("fallback-pods", "Study Pods", "Creates distributed pods while preserving wide movement channels.", room, placed);
+        var placed = PlaceClassroomLayout(room, inventory);
+        return BuildTemplate("fallback-classroom", "Classroom Style", "Compact forward-facing rows with a front stage gap — lecture-hall style.", room, placed);
     }
 
     private static StudyRoomTemplateDto BuildTemplate(string id, string name, string description, StudyRoomLayout room, List<StudyRoomFurnitureItemDto> furniture)
@@ -476,100 +550,995 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         };
     }
 
-    private static List<StudyRoomFurnitureItemDto> PlaceBySlotGrid(
+    /// <summary>
+    /// Places furniture in a clean uniform grid with equal spacing.
+    /// Centers the entire arrangement in the usable area for visual balance.
+    /// </summary>
+    private static List<StudyRoomFurnitureItemDto> PlaceUniformGrid(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> inventory,
-        int xSpacing,
-        int ySpacing,
-        int lanePadding,
         bool zigzag,
-        bool perimeterBias,
-        bool maximizeCoverage)
+        bool rotateAll,
+        bool compactRows = false)
     {
-        const int margin = 20;
-        const int clearance = 8;
+        const int margin = 30;
 
         var result = new List<StudyRoomFurnitureItemDto>();
-        var lane = GetEntranceLane(room, lanePadding);
+        var lane = GetEntranceLane(room, 20);
+        var entranceSide = room.EntranceSide;
+        var count = inventory.Count;
+        if (count == 0) return result;
 
-        var count = Math.Max(1, inventory.Count);
-        var cols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt((double)count * room.Width / Math.Max(1, room.Height))));
-        var rows = Math.Max(1, (int)Math.Ceiling((double)count / cols));
+        // Compute gap that actually fits all items in the room
+        // (minGap computed after maxVisW/maxVisH are known)
 
-        var usableWidth = Math.Max(100, room.Width - margin * 2);
-        var usableHeight = Math.Max(100, room.Height - margin * 2);
-        var stepX = Math.Max(40, usableWidth / cols);
-        var stepY = Math.Max(40, usableHeight / rows);
-
-        var slotCenters = new List<(int x, int y)>();
-        for (var row = 0; row < rows; row++)
+        // Determine effective dimensions for each item
+        var items = inventory.Select((f, i) =>
         {
-            var rowOffset = zigzag && row % 2 == 1 ? stepX / 2 : 0;
-            for (var col = 0; col < cols; col++)
-            {
-                var centerX = margin + col * stepX + stepX / 2 + rowOffset;
-                var centerY = margin + row * stepY + stepY / 2;
-                centerX = Clamp(centerX, margin, room.Width - margin);
-                centerY = Clamp(centerY, margin, room.Height - margin);
-                slotCenters.Add((centerX, centerY));
-            }
-        }
-
-        if (maximizeCoverage)
-        {
-            slotCenters = OrderSlotsByCoverage(slotCenters);
-        }
-        else
-        {
-            slotCenters = perimeterBias
-                ? slotCenters.OrderByDescending(point => DistanceFromCenter(point.x, point.y, room.Width, room.Height)).ToList()
-                : slotCenters.OrderBy(point => DistanceFromCenter(point.x, point.y, room.Width, room.Height)).ToList();
-        }
-
-        foreach (var item in inventory.Select((f, i) => (f, i)))
-        {
-            var source = item.f;
             var clone = new StudyRoomFurnitureItemDto
             {
-                Id = source.Id,
-                Type = source.Type,
-                Length = source.Length,
-                Width = source.Width,
-                Rotation = source.Rotation,
-                TableNumber = item.i + 1,
-                HasPlug = source.HasPlug,
-                Label = string.IsNullOrWhiteSpace(source.Label) ? $"Table {item.i + 1}" : source.Label,
+                Id = f.Id,
+                Type = f.Type,
+                Length = f.Length,
+                Width = f.Width,
+                TableNumber = i + 1,
+                HasPlug = f.HasPlug,
+                Label = string.IsNullOrWhiteSpace(f.Label) ? $"Table {i + 1}" : f.Label,
             };
+            if (rotateAll)
+                clone.Rotation = GetEntranceAwareRotation(entranceSide, clone.Type) == 0 ? 90 : 0;
+            else
+                clone.Rotation = GetEntranceAwareRotation(entranceSide, clone.Type);
+            return clone;
+        }).ToList();
 
-            if (item.i >= slotCenters.Count)
+        // Find the maximum visual dimensions across all items
+        var maxVisW = 0;
+        var maxVisH = 0;
+        foreach (var item in items)
+        {
+            var (vw, vh) = GetEffectiveDimensions(item);
+            maxVisW = Math.Max(maxVisW, vw);
+            maxVisH = Math.Max(maxVisH, vh);
+        }
+
+        var usableW = room.Width - margin * 2;
+        var usableH = room.Height - margin * 2;
+
+        // Compute minGap: find the largest gap that still fits all items in a grid
+        var minGap = ComputeFittingGap(count, maxVisW, maxVisH, usableW, usableH);
+
+        // Calculate the best grid dimensions
+        var cellW = maxVisW + minGap;
+        var cellH = maxVisH + minGap;
+        var cols = Math.Max(1, Math.Min(count, usableW / Math.Max(1, cellW)));
+        var rows = Math.Max(1, (int)Math.Ceiling((double)count / cols));
+
+        // Compact rows: use more columns, fewer rows
+        if (compactRows && cols < count)
+        {
+            cols = Math.Min(count, Math.Max(cols, usableW / Math.Max(1, maxVisW + minGap / 2)));
+            rows = Math.Max(1, (int)Math.Ceiling((double)count / cols));
+        }
+
+        // If rows overflow vertically, add more columns
+        while (rows > 1 && rows * cellH > usableH && cols < count)
+        {
+            cols++;
+            rows = Math.Max(1, (int)Math.Ceiling((double)count / cols));
+        }
+
+        // Calculate uniform spacing to CENTER the grid in the usable area
+        var totalGridW = cols * maxVisW;
+        var totalGridH = rows * maxVisH;
+        var gapX = cols > 1 ? (usableW - totalGridW) / (cols + 1) : (usableW - maxVisW) / 2;
+        var gapY = rows > 1 ? (usableH - totalGridH) / (rows + 1) : (usableH - maxVisH) / 2;
+        gapX = Math.Max(minGap, gapX);
+        gapY = Math.Max(minGap, gapY);
+
+        // Starting offset to center the grid
+        var startX = margin + gapX;
+        var startY = margin + gapY;
+
+        // If uniform gaps make things go out of bounds, recalculate with tighter spacing
+        if (startX + (cols - 1) * (maxVisW + gapX) + maxVisW > room.Width - margin)
+        {
+            gapX = cols > 1 ? Math.Max(minGap, (usableW - cols * maxVisW) / (cols + 1)) : minGap;
+            startX = margin + gapX;
+        }
+        if (startY + (rows - 1) * (maxVisH + gapY) + maxVisH > room.Height - margin)
+        {
+            gapY = rows > 1 ? Math.Max(minGap, (usableH - rows * maxVisH) / (rows + 1)) : minGap;
+            startY = margin + gapY;
+        }
+
+        var stepX = maxVisW + gapX;
+        var stepY = maxVisH + gapY;
+
+        // Generate grid positions
+        var slots = new List<(int x, int y)>();
+        for (var r = 0; r < rows; r++)
+        {
+            var rowOffsetX = (zigzag && r % 2 == 1) ? stepX / 2 : 0;
+            for (var c = 0; c < cols; c++)
             {
-                slotCenters.Add((
-                    Clamp(margin + (item.i % cols) * stepX + stepX / 2, margin, room.Width - margin),
-                    Clamp(margin + (item.i / cols) * stepY + stepY / 2, margin, room.Height - margin)
-                ));
+                if (slots.Count >= count) break;
+                var slotX = (int)(startX + c * stepX + rowOffsetX);
+                var slotY = (int)(startY + r * stepY);
+
+                // Clamp to room bounds
+                slotX = Clamp(slotX, margin, Math.Max(margin, room.Width - maxVisW - margin));
+                slotY = Clamp(slotY, margin, Math.Max(margin, room.Height - maxVisH - margin));
+
+                slots.Add((slotX, slotY));
             }
+        }
 
-            var slot = slotCenters[item.i];
-            var placed = TryPlaceFurniture(clone, slot.x, slot.y, room, lane, result, clearance, xSpacing, ySpacing);
-            if (!placed)
+        // Place each item at its grid slot
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+
+            if (i < slots.Count)
             {
-                // Last resort safe clamp to avoid out-of-bounds.
-                clone.X = Clamp(slot.x - clone.Length / 2, margin, Math.Max(margin, room.Width - clone.Length - margin));
-                clone.Y = Clamp(slot.y - clone.Width / 2, margin, Math.Max(margin, room.Height - clone.Width - margin));
+                var (sx, sy) = slots[i];
+                var (effW, effH) = GetEffectiveDimensions(item);
 
-                if (Intersects(clone.X, clone.Y, clone.Length, clone.Width, lane))
+                // Center the item within the cell (since items may be smaller than maxVisW/maxVisH)
+                var offsetX = (maxVisW - effW) / 2;
+                var offsetY = (maxVisH - effH) / 2;
+
+                // For rotated items, adjust stored x/y to align the visual center
+                if (NormalizeRotation(item.Rotation) is 90 or 270)
                 {
-                    ShiftOutOfLane(clone, lane, room, margin);
+                    var cx = sx + offsetX + effW / 2;
+                    var cy = sy + offsetY + effH / 2;
+                    item.X = cx - item.Length / 2;
+                    item.Y = cy - item.Width / 2;
+                }
+                else
+                {
+                    item.X = sx + offsetX;
+                    item.Y = sy + offsetY;
+                }
+
+                // Ensure within bounds
+                item.X = Clamp(item.X, margin, Math.Max(margin, room.Width - item.Length - margin));
+                item.Y = Clamp(item.Y, margin, Math.Max(margin, room.Height - item.Width - margin));
+
+                // If overlapping entrance lane, shift it
+                var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+                if (Intersects(vx, vy, vw, vh, lane))
+                {
+                    ShiftOutOfLane(item, lane, room, margin);
+                }
+            }
+            else
+            {
+                // Overflow: try to place anywhere
+                var placed = TryPlaceAnywhere(item, room, lane, result, 20, margin);
+                if (!placed)
+                {
+                    item.X = Clamp(margin, margin, room.Width - item.Length - margin);
+                    item.Y = Clamp(margin, margin, room.Height - item.Width - margin);
                 }
             }
 
-            // 6-chair and 4-chair tables should generally face entrance lane direction for readability.
-            clone.Rotation = GetEntranceAwareRotation(room.EntranceSide, clone.Type);
-
-            result.Add(clone);
+            result.Add(item);
         }
 
+        // Post-process: resolve any remaining overlaps
+        ResolveOverlaps(result, room, lane, margin);
+
         return result;
+    }
+
+    /// <summary>
+    /// Places furniture in linear rows paired two-by-two with a wider aisle between each pair.
+    /// All tables rotated 90° for a distinct visual compared to Equal Grid.
+    /// </summary>
+    private static List<StudyRoomFurnitureItemDto> PlaceLinearRows(
+        StudyRoomLayout room,
+        List<StudyRoomFurnitureItemDto> inventory)
+    {
+        const int margin = 30;
+
+        var result = new List<StudyRoomFurnitureItemDto>();
+        var lane = GetEntranceLane(room, 20);
+        var entranceSide = room.EntranceSide;
+        var count = inventory.Count;
+        if (count == 0) return result;
+
+        // All tables get 90° rotation for a rotated-row look
+        var items = inventory.Select((f, i) => new StudyRoomFurnitureItemDto
+        {
+            Id = f.Id, Type = f.Type, Length = f.Length, Width = f.Width,
+            TableNumber = i + 1, HasPlug = f.HasPlug,
+            Label = string.IsNullOrWhiteSpace(f.Label) ? $"Table {i + 1}" : f.Label,
+            Rotation = 90,
+        }).ToList();
+
+        var maxVisW = 0; var maxVisH = 0;
+        foreach (var item in items) { var (vw, vh) = GetEffectiveDimensions(item); maxVisW = Math.Max(maxVisW, vw); maxVisH = Math.Max(maxVisH, vh); }
+
+        var usableW = room.Width - margin * 2;
+        var usableH = room.Height - margin * 2;
+
+        // Compute gaps that actually fit
+        var baseGap = ComputeFittingGap(count, maxVisW, maxVisH, usableW, usableH);
+        var tightGap = Math.Max(5, baseGap / 3);
+        var aisleGap = Math.Max(baseGap, baseGap * 2);
+        var colGap = baseGap;
+
+        var cols = Math.Max(1, Math.Min(count, usableW / Math.Max(1, maxVisW + colGap)));
+        var rows = Math.Max(1, (int)Math.Ceiling((double)count / cols));
+        while (rows > 1 && rows * maxVisH + ((rows - 1) / 2) * aisleGap + (rows / 2) * tightGap > usableH && cols < count)
+        { cols++; rows = Math.Max(1, (int)Math.Ceiling((double)count / cols)); }
+
+        // Calculate pair-based Y positions
+        var rowYs = new List<int>();
+        var numPairs = (rows + 1) / 2;
+        var pairHeight = 2 * maxVisH + tightGap;
+        var totalH = numPairs * pairHeight - tightGap + Math.Max(0, numPairs - 1) * aisleGap - (rows % 2 == 1 ? maxVisH + tightGap : 0);
+        var curY = margin + Math.Max(0, (usableH - totalH) / 2);
+        for (var r = 0; r < rows; r++)
+        {
+            rowYs.Add(curY);
+            curY += maxVisH + (r % 2 == 0 ? tightGap : aisleGap);
+        }
+
+        var gapX = cols > 1 ? Math.Max(colGap, (usableW - cols * maxVisW) / (cols + 1)) : (usableW - maxVisW) / 2;
+        var startX = margin + gapX;
+
+        var placed = 0;
+        for (var r = 0; r < rows && placed < count; r++)
+        {
+            for (var c = 0; c < cols && placed < count; c++)
+            {
+                var item = items[placed];
+                var (effW, effH) = GetEffectiveDimensions(item);
+                var px = (int)(startX + c * (maxVisW + gapX) + (maxVisW - effW) / 2);
+                var py = rowYs[r] + (maxVisH - effH) / 2;
+
+                // Adjust for rotation
+                var cx2 = px + effW / 2; var cy2 = py + effH / 2;
+                item.X = cx2 - item.Length / 2; item.Y = cy2 - item.Width / 2;
+
+                item.X = Clamp(item.X, margin, Math.Max(margin, room.Width - item.Length - margin));
+                item.Y = Clamp(item.Y, margin, Math.Max(margin, room.Height - item.Width - margin));
+
+                var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+                if (Intersects(vx, vy, vw, vh, lane)) ShiftOutOfLane(item, lane, room, margin);
+
+                result.Add(item);
+                placed++;
+            }
+        }
+
+        ResolveOverlaps(result, room, lane, margin);
+        return result;
+    }
+
+    /// <summary>
+    /// Places furniture in a cross / plus pattern.
+    /// A vertical band through the center and a horizontal band through the center;
+    /// the four corners are deliberately left empty.
+    /// </summary>
+    private static List<StudyRoomFurnitureItemDto> PlaceCrossLayout(
+        StudyRoomLayout room,
+        List<StudyRoomFurnitureItemDto> inventory)
+    {
+        const int margin = 30;
+
+        var result = new List<StudyRoomFurnitureItemDto>();
+        var lane = GetEntranceLane(room, 20);
+        var entranceSide = room.EntranceSide;
+        var count = inventory.Count;
+        if (count == 0) return result;
+
+        var items = inventory.Select((f, i) => new StudyRoomFurnitureItemDto
+        {
+            Id = f.Id, Type = f.Type, Length = f.Length, Width = f.Width,
+            TableNumber = i + 1, HasPlug = f.HasPlug,
+            Label = string.IsNullOrWhiteSpace(f.Label) ? $"Table {i + 1}" : f.Label,
+            Rotation = GetEntranceAwareRotation(entranceSide, f.Type),
+        }).ToList();
+
+        var maxVisW = 0; var maxVisH = 0;
+        foreach (var item in items) { var (vw, vh) = GetEffectiveDimensions(item); maxVisW = Math.Max(maxVisW, vw); maxVisH = Math.Max(maxVisH, vh); }
+
+        var usableW = room.Width - margin * 2;
+        var usableH = room.Height - margin * 2;
+        var gap = ComputeFittingGap(count, maxVisW, maxVisH, usableW, usableH);
+        var cellW = maxVisW + gap;
+        var cellH = maxVisH + gap;
+
+        // Compute full grid
+        var totalCols = Math.Max(1, usableW / Math.Max(1, cellW));
+        var totalRows = Math.Max(1, usableH / Math.Max(1, cellH));
+
+        // The cross band is the middle columns and middle rows.
+        // Widen the band until enough slots exist for all items.
+        var bandCols = Math.Max(1, totalCols / 3);       // ~center third columns
+        var bandRows = Math.Max(1, totalRows / 3);       // ~center third rows
+        var colStart = (totalCols - bandCols) / 2;
+        var rowStart = (totalRows - bandRows) / 2;
+
+        // Increase band size if not enough slots
+        while (true)
+        {
+            var slotCount = CountCrossSlots(totalCols, totalRows, colStart, bandCols, rowStart, bandRows);
+            if (slotCount >= count || (bandCols >= totalCols && bandRows >= totalRows)) break;
+            if (bandCols < totalCols) { bandCols += 2; colStart = Math.Max(0, (totalCols - bandCols) / 2); }
+            if (bandRows < totalRows) { bandRows += 2; rowStart = Math.Max(0, (totalRows - bandRows) / 2); }
+        }
+
+        // Generate cross slots: a cell is in the cross if its column is in the vertical band OR its row is in the horizontal band
+        var gapX = totalCols > 1 ? Math.Max(gap, (usableW - totalCols * maxVisW) / (totalCols + 1)) : (usableW - maxVisW) / 2;
+        var gapY = totalRows > 1 ? Math.Max(gap, (usableH - totalRows * maxVisH) / (totalRows + 1)) : (usableH - maxVisH) / 2;
+        var originX = margin + gapX;
+        var originY = margin + gapY;
+
+        var crossSlots = new List<(int x, int y)>();
+        for (var r = 0; r < totalRows; r++)
+        {
+            for (var c = 0; c < totalCols; c++)
+            {
+                var inVertBand = c >= colStart && c < colStart + bandCols;
+                var inHorzBand = r >= rowStart && r < rowStart + bandRows;
+                if (!inVertBand && !inHorzBand) continue; // corner → skip
+
+                var sx = (int)(originX + c * (maxVisW + gapX));
+                var sy = (int)(originY + r * (maxVisH + gapY));
+                crossSlots.Add((sx, sy));
+            }
+        }
+
+        // Sort: center first, then outward — gives a nice fill order
+        var cxRoom = room.Width / 2; var cyRoom = room.Height / 2;
+        crossSlots = crossSlots
+            .OrderBy(s => Distance(s.x + maxVisW / 2, s.y + maxVisH / 2, cxRoom, cyRoom))
+            .Take(count)
+            .ToList();
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (i < crossSlots.Count)
+            {
+                var (sx, sy) = crossSlots[i];
+                var (effW, effH) = GetEffectiveDimensions(item);
+                var ox = (maxVisW - effW) / 2;
+                var oy = (maxVisH - effH) / 2;
+
+                if (NormalizeRotation(item.Rotation) is 90 or 270)
+                { var cx = sx + ox + effW / 2; var cy = sy + oy + effH / 2; item.X = cx - item.Length / 2; item.Y = cy - item.Width / 2; }
+                else { item.X = sx + ox; item.Y = sy + oy; }
+
+                item.X = Clamp(item.X, margin, Math.Max(margin, room.Width - item.Length - margin));
+                item.Y = Clamp(item.Y, margin, Math.Max(margin, room.Height - item.Width - margin));
+
+                var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+                if (Intersects(vx, vy, vw, vh, lane)) ShiftOutOfLane(item, lane, room, margin);
+            }
+            else
+            {
+                TryPlaceAnywhere(item, room, lane, result, 20, margin);
+            }
+            result.Add(item);
+        }
+
+        ResolveOverlaps(result, room, lane, margin);
+        return result;
+    }
+
+    private static int CountCrossSlots(int totalCols, int totalRows, int colStart, int bandCols, int rowStart, int bandRows)
+    {
+        var n = 0;
+        for (var r = 0; r < totalRows; r++)
+            for (var c = 0; c < totalCols; c++)
+                if ((c >= colStart && c < colStart + bandCols) || (r >= rowStart && r < rowStart + bandRows))
+                    n++;
+        return n;
+    }
+
+    /// <summary>
+    /// Places furniture along the room walls in rings, leaving the center open.
+    /// Tables on left/right walls are rotated 90°; top/bottom walls stay at 0°/180°.
+    /// Multiple concentric rings are added if one ring can't hold all tables.
+    /// </summary>
+    private static List<StudyRoomFurnitureItemDto> PlacePerimeterLayout(
+        StudyRoomLayout room,
+        List<StudyRoomFurnitureItemDto> inventory)
+    {
+        const int margin = 30;
+        const int wallPad = 8;
+
+        var result = new List<StudyRoomFurnitureItemDto>();
+        var lane = GetEntranceLane(room, 20);
+        var entranceSide = (room.EntranceSide ?? "bottom").Trim().ToLowerInvariant();
+        var count = inventory.Count;
+        if (count == 0) return result;
+
+        var items = inventory.Select((f, i) => new StudyRoomFurnitureItemDto
+        {
+            Id = f.Id, Type = f.Type, Length = f.Length, Width = f.Width,
+            TableNumber = i + 1, HasPlug = f.HasPlug,
+            Label = string.IsNullOrWhiteSpace(f.Label) ? $"Table {i + 1}" : f.Label,
+            Rotation = 0,
+        }).ToList();
+
+        // Use consistent table size for perimeter spacing
+        var tblW = items.Max(it => it.Length);
+        var tblH = items.Max(it => it.Width);
+
+        // Compute gaps that fit the room
+        var usableW = room.Width - margin * 2;
+        var usableH = room.Height - margin * 2;
+        var baseGap = ComputeFittingGap(count, Math.Max(tblW, tblH), Math.Max(tblW, tblH), usableW, usableH);
+        var tableGap = Math.Max(5, baseGap);
+        var ringSpacing = Math.Max(5, baseGap / 2);
+
+        // Generate slots ring by ring until we have enough
+        var allSlots = new List<(int x, int y, int rot)>();
+        var ringIndex = 0;
+        while (allSlots.Count < count && ringIndex < 5)
+        {
+            var inset = margin + wallPad + ringIndex * (Math.Max(tblW, tblH) + ringSpacing);
+            var innerL = inset;
+            var innerT = inset;
+            var innerR = room.Width - inset;
+            var innerB = room.Height - inset;
+            if (innerR - innerL < tblW || innerB - innerT < tblH) break;
+
+            // Top wall (left→right)
+            if (entranceSide != "top")
+                for (var x = innerL; x + tblW <= innerR; x += tblW + tableGap)
+                    allSlots.Add((x, innerT, 0));
+
+            // Right wall (top→bottom), rotated 90°
+            if (entranceSide != "right")
+                for (var y = innerT + tblW + tableGap; y + tblW <= innerB; y += tblW + tableGap)
+                    allSlots.Add((innerR - tblH, y, 90));
+
+            // Bottom wall (right→left)
+            if (entranceSide != "bottom")
+                for (var x = innerR - tblW; x >= innerL; x -= tblW + tableGap)
+                    allSlots.Add((x, innerB - tblH, 180));
+
+            // Left wall (bottom→top), rotated 90°
+            if (entranceSide != "left")
+                for (var y = innerB - tblW - tableGap; y >= innerT + tblW; y -= tblW + tableGap)
+                    allSlots.Add((innerL, y, 90));
+
+            ringIndex++;
+        }
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (i < allSlots.Count)
+            {
+                var (sx, sy, rot) = allSlots[i];
+                item.Rotation = NormalizeRotation(rot);
+
+                if (item.Rotation is 90 or 270)
+                {
+                    // For 90° rotation: visual footprint is (width × length)
+                    // Center the stored coords so the visual box lands at (sx, sy)
+                    var visCx = sx + item.Width / 2;
+                    var visCy = sy + item.Length / 2;
+                    item.X = visCx - item.Length / 2;
+                    item.Y = visCy - item.Width / 2;
+                }
+                else
+                {
+                    item.X = sx;
+                    item.Y = sy;
+                }
+
+                item.X = Clamp(item.X, margin, Math.Max(margin, room.Width - item.Length - margin));
+                item.Y = Clamp(item.Y, margin, Math.Max(margin, room.Height - item.Width - margin));
+
+                var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+                if (Intersects(vx, vy, vw, vh, lane)) ShiftOutOfLane(item, lane, room, margin);
+            }
+            else
+            {
+                item.Rotation = GetEntranceAwareRotation(entranceSide, item.Type);
+                if (!TryPlaceAnywhere(item, room, lane, result, 20, margin))
+                {
+                    item.X = Clamp(room.Width / 3, margin, room.Width - item.Length - margin);
+                    item.Y = Clamp(room.Height / 3, margin, room.Height - item.Width - margin);
+                }
+            }
+            result.Add(item);
+        }
+
+        ResolveOverlaps(result, room, lane, margin);
+        return result;
+    }
+
+    /// <summary>
+    /// Classroom / lecture-hall style: rows pushed toward the bottom half of the room
+    /// with a large empty "front" area near the entrance side for a presenter.
+    /// Rows are tightly packed with minimal vertical gap.
+    /// </summary>
+    private static List<StudyRoomFurnitureItemDto> PlaceClassroomLayout(
+        StudyRoomLayout room,
+        List<StudyRoomFurnitureItemDto> inventory)
+    {
+        const int margin = 30;
+
+        var result = new List<StudyRoomFurnitureItemDto>();
+        var lane = GetEntranceLane(room, 20);
+        var entranceSide = (room.EntranceSide ?? "bottom").Trim().ToLowerInvariant();
+        var count = inventory.Count;
+        if (count == 0) return result;
+
+        var items = inventory.Select((f, i) => new StudyRoomFurnitureItemDto
+        {
+            Id = f.Id, Type = f.Type, Length = f.Length, Width = f.Width,
+            TableNumber = i + 1, HasPlug = f.HasPlug,
+            Label = string.IsNullOrWhiteSpace(f.Label) ? $"Table {i + 1}" : f.Label,
+            Rotation = GetEntranceAwareRotation(entranceSide, f.Type),
+        }).ToList();
+
+        var maxVisW = 0; var maxVisH = 0;
+        foreach (var item in items) { var (vw, vh) = GetEffectiveDimensions(item); maxVisW = Math.Max(maxVisW, vw); maxVisH = Math.Max(maxVisH, vh); }
+
+        var usableW = room.Width - margin * 2;
+        var usableH = room.Height - margin * 2;
+
+        // Reserve ~30% of the room height as the front "stage" area
+        var frontGap = Math.Max(80, usableH * 3 / 10);
+        var classroomH = usableH - frontGap;
+
+        // Compute gaps that fit the classroom area
+        var baseGap = ComputeFittingGap(count, maxVisW, maxVisH, usableW, classroomH);
+        var colGap = baseGap;
+        var rowGap = Math.Max(5, baseGap * 2 / 3);
+
+        var cols = Math.Max(1, Math.Min(count, usableW / Math.Max(1, maxVisW + colGap)));
+        var rows = Math.Max(1, (int)Math.Ceiling((double)count / cols));
+        while (rows > 1 && rows * (maxVisH + rowGap) > classroomH && cols < count)
+        { cols++; rows = Math.Max(1, (int)Math.Ceiling((double)count / cols)); }
+
+        var gapX = cols > 1 ? Math.Max(colGap, (usableW - cols * maxVisW) / (cols + 1)) : (usableW - maxVisW) / 2;
+        var totalGridH = rows * maxVisH + Math.Max(0, rows - 1) * rowGap;
+
+        // Position: entrance side is the "front". Push rows to the far end.
+        int startX = margin + gapX, startY;
+        switch (entranceSide)
+        {
+            case "top":
+                startY = margin + frontGap + Math.Max(0, (classroomH - totalGridH) / 2);
+                break;
+            case "left":
+            case "right":
+                // front gap on the entrance side horizontally — but for simplicity we push rows down
+                startY = margin + frontGap + Math.Max(0, (classroomH - totalGridH) / 2);
+                break;
+            default: // bottom
+                startY = margin + Math.Max(0, (classroomH - totalGridH) / 2);
+                break;
+        }
+
+        var placed = 0;
+        for (var r = 0; r < rows && placed < count; r++)
+        {
+            var rowY = startY + r * (maxVisH + rowGap);
+            for (var c = 0; c < cols && placed < count; c++)
+            {
+                var item = items[placed];
+                var (effW, effH) = GetEffectiveDimensions(item);
+                var px = (int)(startX + c * (maxVisW + gapX) + (maxVisW - effW) / 2);
+                var py = rowY + (maxVisH - effH) / 2;
+
+                if (NormalizeRotation(item.Rotation) is 90 or 270)
+                { var cx2 = px + effW / 2; var cy2 = py + effH / 2; item.X = cx2 - item.Length / 2; item.Y = cy2 - item.Width / 2; }
+                else { item.X = px; item.Y = py; }
+
+                item.X = Clamp(item.X, margin, Math.Max(margin, room.Width - item.Length - margin));
+                item.Y = Clamp(item.Y, margin, Math.Max(margin, room.Height - item.Width - margin));
+
+                var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+                if (Intersects(vx, vy, vw, vh, lane)) ShiftOutOfLane(item, lane, room, margin);
+
+                result.Add(item);
+                placed++;
+            }
+        }
+
+        ResolveOverlaps(result, room, lane, margin);
+        return result;
+    }
+
+    /// <summary>
+    /// Post-process: resolve overlapping items. First tries push-apart with dynamic clearance,
+    /// then falls back to a guaranteed grid reflow if overlaps persist.
+    /// </summary>
+    private static void ResolveOverlaps(List<StudyRoomFurnitureItemDto> items, StudyRoomLayout room, (int x, int y, int w, int h) lane, int margin)
+    {
+        if (items.Count < 2) return;
+
+        // Compute dynamic clearance based on density
+        var usableW = room.Width - margin * 2;
+        var usableH = room.Height - margin * 2;
+        var usableArea = (double)usableW * usableH;
+
+        var maxVisW = 0; var maxVisH = 0;
+        foreach (var item in items)
+        {
+            var (vw, vh) = GetEffectiveDimensions(item);
+            maxVisW = Math.Max(maxVisW, vw);
+            maxVisH = Math.Max(maxVisH, vh);
+        }
+
+        // Calculate what clearance can actually fit: (maxVisW + 2*c) * cols = usableW
+        var cols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt((double)items.Count * usableW / Math.Max(1, usableH))));
+        var rows = Math.Max(1, (int)Math.Ceiling((double)items.Count / cols));
+        // Adjust cols/rows to minimize wasted space
+        while (cols > 1 && (cols - 1) * rows >= items.Count) cols--;
+        while (rows > 1 && cols * (rows - 1) >= items.Count) rows--;
+
+        var availGapX = cols > 0 ? (usableW - cols * maxVisW) / (double)(cols + 1) : 30;
+        var availGapY = rows > 0 ? (usableH - rows * maxVisH) / (double)(rows + 1) : 30;
+        var clearance = Math.Max(3, Math.Min(30, (int)Math.Min(availGapX * 0.4, availGapY * 0.4)));
+
+        // Phase 1: Push-apart with aggressive full-overlap push
+        const int maxIterations = 120;
+        for (var iteration = 0; iteration < maxIterations; iteration++)
+        {
+            var hadOverlap = false;
+            for (var i = 0; i < items.Count; i++)
+            {
+                for (var j = i + 1; j < items.Count; j++)
+                {
+                    var (ax, ay, aw, ah) = GetVisualBoundsForItem(items[i]);
+                    var (bx, by, bw, bh) = GetVisualBoundsForItem(items[j]);
+
+                    if (!IntersectsWithClearance(ax, ay, aw, ah, bx, by, bw, bh, clearance))
+                        continue;
+
+                    hadOverlap = true;
+
+                    var overlapX = Math.Min(ax + aw + clearance - bx, bx + bw + clearance - ax);
+                    var overlapY = Math.Min(ay + ah + clearance - by, by + bh + clearance - ay);
+
+                    // Push by FULL overlap amount (not half) to separate in one step
+                    int pushX, pushY;
+                    if (overlapX < overlapY)
+                    {
+                        pushX = overlapX / 2 + 2;
+                        pushY = 0;
+                    }
+                    else
+                    {
+                        pushX = 0;
+                        pushY = overlapY / 2 + 2;
+                    }
+
+                    var aCenterX = ax + aw / 2;
+                    var bCenterX = bx + bw / 2;
+                    var dirX = aCenterX <= bCenterX ? -1 : 1;
+                    var aCenterY = ay + ah / 2;
+                    var bCenterY = by + bh / 2;
+                    var dirY = aCenterY <= bCenterY ? -1 : 1;
+
+                    items[i].X = Clamp(items[i].X + dirX * pushX, margin, Math.Max(margin, room.Width - items[i].Length - margin));
+                    items[i].Y = Clamp(items[i].Y + dirY * pushY, margin, Math.Max(margin, room.Height - items[i].Width - margin));
+                    items[j].X = Clamp(items[j].X - dirX * pushX, margin, Math.Max(margin, room.Width - items[j].Length - margin));
+                    items[j].Y = Clamp(items[j].Y - dirY * pushY, margin, Math.Max(margin, room.Height - items[j].Width - margin));
+                }
+            }
+            if (!hadOverlap) break;
+        }
+
+        // Phase 2: Check if overlaps remain — if so, do a full grid reflow
+        var stillOverlapping = false;
+        for (var i = 0; i < items.Count && !stillOverlapping; i++)
+            for (var j = i + 1; j < items.Count && !stillOverlapping; j++)
+            {
+                var (ax, ay, aw, ah) = GetVisualBoundsForItem(items[i]);
+                var (bx, by, bw, bh) = GetVisualBoundsForItem(items[j]);
+                if (IntersectsWithClearance(ax, ay, aw, ah, bx, by, bw, bh, clearance))
+                    stillOverlapping = true;
+            }
+
+        if (stillOverlapping)
+        {
+            GridReflow(items, room, lane, margin, clearance);
+        }
+    }
+
+    /// <summary>
+    /// Guaranteed non-overlapping placement: compute an optimal grid and place every item on it.
+    /// Respects entrance lane by skipping cells that overlap it.
+    /// </summary>
+    private static void GridReflow(List<StudyRoomFurnitureItemDto> items, StudyRoomLayout room,
+        (int x, int y, int w, int h) lane, int margin, int clearance)
+    {
+        if (items.Count == 0) return;
+
+        var maxVisW = 0; var maxVisH = 0;
+        foreach (var item in items)
+        {
+            var (vw, vh) = GetEffectiveDimensions(item);
+            maxVisW = Math.Max(maxVisW, vw);
+            maxVisH = Math.Max(maxVisH, vh);
+        }
+
+        var usableW = room.Width - margin * 2;
+        var usableH = room.Height - margin * 2;
+        var count = items.Count;
+
+        // Binary-search for the smallest gap that fits all items
+        var gapLo = 0;
+        var gapHi = Math.Max(usableW, usableH);
+        var bestGap = 0;
+
+        while (gapLo <= gapHi)
+        {
+            var mid = (gapLo + gapHi) / 2;
+            var cellW = maxVisW + mid;
+            var cellH = maxVisH + mid;
+            var c = Math.Max(1, usableW / Math.Max(1, cellW));
+            var r = (int)Math.Ceiling((double)count / c);
+            if (r * cellH <= usableH)
+            {
+                bestGap = mid;
+                gapLo = mid + 1;
+            }
+            else
+            {
+                gapHi = mid - 1;
+            }
+        }
+
+        // Ensure at least minimal clearance
+        bestGap = Math.Max(clearance, bestGap);
+
+        var finalCellW = maxVisW + bestGap;
+        var finalCellH = maxVisH + bestGap;
+        var finalCols = Math.Max(1, usableW / Math.Max(1, finalCellW));
+        var finalRows = Math.Max(1, (int)Math.Ceiling((double)count / finalCols));
+
+        // Center the grid
+        var totalW = finalCols * finalCellW;
+        var totalH = finalRows * finalCellH;
+        var startX = margin + Math.Max(0, (usableW - totalW) / 2) + bestGap / 2;
+        var startY = margin + Math.Max(0, (usableH - totalH) / 2) + bestGap / 2;
+
+        // Generate all grid slots, skipping entrance lane
+        var slots = new List<(int x, int y)>();
+        for (var r = 0; r < finalRows; r++)
+        {
+            for (var c = 0; c < finalCols; c++)
+            {
+                var sx = startX + c * finalCellW;
+                var sy = startY + r * finalCellH;
+                // Check if this slot overlaps the entrance lane
+                if (Intersects(sx, sy, maxVisW, maxVisH, lane))
+                    continue;
+                slots.Add((sx, sy));
+            }
+        }
+
+        // If skipping lane slots reduced count too much, add extra rows
+        if (slots.Count < count)
+        {
+            for (var r = finalRows; slots.Count < count && r < finalRows + 5; r++)
+            {
+                for (var c = 0; c < finalCols && slots.Count < count; c++)
+                {
+                    var sx = startX + c * finalCellW;
+                    var sy = startY + r * finalCellH;
+                    sx = Clamp(sx, margin, Math.Max(margin, room.Width - maxVisW - margin));
+                    sy = Clamp(sy, margin, Math.Max(margin, room.Height - maxVisH - margin));
+                    if (!Intersects(sx, sy, maxVisW, maxVisH, lane))
+                        slots.Add((sx, sy));
+                }
+            }
+        }
+
+        // Place items on grid slots
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (i >= slots.Count) break;
+            var item = items[i];
+            var (sx, sy) = slots[i];
+            var (effW, effH) = GetEffectiveDimensions(item);
+
+            // Center item in cell
+            var offsetX = (maxVisW - effW) / 2;
+            var offsetY = (maxVisH - effH) / 2;
+
+            if (NormalizeRotation(item.Rotation) is 90 or 270)
+            {
+                var cx = sx + offsetX + effW / 2;
+                var cy = sy + offsetY + effH / 2;
+                item.X = cx - item.Length / 2;
+                item.Y = cy - item.Width / 2;
+            }
+            else
+            {
+                item.X = sx + offsetX;
+                item.Y = sy + offsetY;
+            }
+
+            item.X = Clamp(item.X, margin, Math.Max(margin, room.Width - item.Length - margin));
+            item.Y = Clamp(item.Y, margin, Math.Max(margin, room.Height - item.Width - margin));
+        }
+    }
+
+    /// <summary>
+    /// Snap items to consistent row/column lines so gaps look uniform.
+    /// Groups items by approximate Y (rows) and X (columns), then aligns them.
+    /// </summary>
+    private static void EqualizeGaps(List<StudyRoomFurnitureItemDto> items, StudyRoomLayout room)
+    {
+        if (items.Count < 2) return;
+
+        const int snapThreshold = 35; // items within this Y-distance are in the same row
+        const int margin = 30;
+
+        // Group into rows by visual Y center
+        var withBounds = items.Select(item =>
+        {
+            var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+            return new { item, vx, vy, vw, vh, cy = vy + vh / 2, cx = vx + vw / 2 };
+        }).OrderBy(a => a.cy).ToList();
+
+        // Identify rows: cluster by Y center
+        var rows = new List<List<int>>(); // indices into withBounds
+        var visited = new HashSet<int>();
+        for (var i = 0; i < withBounds.Count; i++)
+        {
+            if (visited.Contains(i)) continue;
+            var row = new List<int> { i };
+            visited.Add(i);
+            for (var j = i + 1; j < withBounds.Count; j++)
+            {
+                if (visited.Contains(j)) continue;
+                if (Math.Abs(withBounds[j].cy - withBounds[i].cy) <= snapThreshold)
+                {
+                    row.Add(j);
+                    visited.Add(j);
+                }
+            }
+            rows.Add(row);
+        }
+
+        // For each row, align all items to the same Y and equalize X spacing
+        foreach (var rowIndices in rows)
+        {
+            if (rowIndices.Count < 1) continue;
+
+            // Snap all items in this row to the median visual Y
+            var medianY = rowIndices
+                .Select(idx => withBounds[idx].vy)
+                .OrderBy(v => v)
+                .ElementAt(rowIndices.Count / 2);
+
+            foreach (var idx in rowIndices)
+            {
+                var item = withBounds[idx].item;
+                var (_, vy, _, _) = GetVisualBoundsForItem(item);
+                var yDelta = medianY - vy;
+                if (NormalizeRotation(item.Rotation) is 90 or 270)
+                {
+                    var visCy = item.Y + item.Width / 2;
+                    item.Y = Clamp(item.Y + yDelta, margin, Math.Max(margin, room.Height - item.Width - margin));
+                }
+                else
+                {
+                    item.Y = Clamp(item.Y + yDelta, margin, Math.Max(margin, room.Height - item.Width - margin));
+                }
+            }
+
+            // Equalize horizontal spacing within the row
+            if (rowIndices.Count < 2) continue;
+
+            var sorted = rowIndices.OrderBy(idx => withBounds[idx].vx).ToList();
+            var totalItemsW = sorted.Sum(idx => withBounds[idx].vw);
+            var rowLeft = sorted.Min(idx => withBounds[idx].vx);
+            var rowRight = sorted.Max(idx => withBounds[idx].vx + withBounds[idx].vw);
+            var totalSpan = rowRight - rowLeft;
+            var totalGaps = totalSpan - totalItemsW;
+            var gapCount = sorted.Count - 1;
+            if (gapCount <= 0) continue;
+            var uniformHGap = Math.Max(5, totalGaps / gapCount);
+
+            // Re-position: start from leftmost item, space evenly
+            var currentX = rowLeft;
+            foreach (var idx in sorted)
+            {
+                var item = withBounds[idx].item;
+                var (vx, vy, vw, vh) = GetVisualBoundsForItem(item);
+                var xDelta = currentX - vx;
+                item.X = Clamp(item.X + xDelta, margin, Math.Max(margin, room.Width - item.Length - margin));
+                currentX += vw + uniformHGap;
+            }
+        }
+
+        // Equalize vertical spacing between rows
+        if (rows.Count >= 2)
+        {
+            var rowMedianYs = rows.Select(rowIndices =>
+            {
+                var minVy = rowIndices.Min(idx => withBounds[idx].vy);
+                var maxVyBottom = rowIndices.Max(idx => withBounds[idx].vy + withBounds[idx].vh);
+                return new { top = minVy, bottom = maxVyBottom, height = maxVyBottom - minVy, indices = rowIndices };
+            }).OrderBy(r => r.top).ToList();
+
+            var totalRowsH = rowMedianYs.Sum(r => r.height);
+            var topOfFirst = rowMedianYs.First().top;
+            var bottomOfLast = rowMedianYs.Last().bottom;
+            var totalVSpan = bottomOfLast - topOfFirst;
+            var totalVGaps = totalVSpan - totalRowsH;
+            var vGapCount = rowMedianYs.Count - 1;
+            if (vGapCount > 0)
+            {
+                var uniformVGap = Math.Max(5, totalVGaps / vGapCount);
+                var currentRowY = topOfFirst;
+                for (var ri = 0; ri < rowMedianYs.Count; ri++)
+                {
+                    var rowTop = rowMedianYs[ri].top;
+                    var yShift = currentRowY - rowTop;
+                    foreach (var idx in rowMedianYs[ri].indices)
+                    {
+                        var item = withBounds[idx].item;
+                        item.Y = Clamp(item.Y + yShift, margin, Math.Max(margin, room.Height - item.Width - margin));
+                    }
+                    currentRowY += rowMedianYs[ri].height + uniformVGap;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Scans the entire room in a grid pattern looking for any non-overlapping position.
+    /// </summary>
+    private static bool TryPlaceAnywhere(
+        StudyRoomFurnitureItemDto item,
+        StudyRoomLayout room,
+        (int x, int y, int w, int h) lane,
+        List<StudyRoomFurnitureItemDto> placed,
+        int clearance,
+        int margin)
+    {
+        var (effW, effH) = GetEffectiveDimensions(item);
+        var scanStep = Math.Max(20, Math.Min(effW, effH) / 2);
+
+        for (var sy = margin; sy + item.Width + margin <= room.Height; sy += scanStep)
+        {
+            for (var sx = margin; sx + item.Length + margin <= room.Width; sx += scanStep)
+            {
+                var (vx, vy, vw, vh) = GetVisualBounds(sx, sy, item.Length, item.Width, item.Rotation);
+                if (vx < margin || vy < margin || vx + vw > room.Width - margin || vy + vh > room.Height - margin)
+                    continue;
+                if (Intersects(vx, vy, vw, vh, lane))
+                    continue;
+
+                var overlaps = false;
+                foreach (var other in placed)
+                {
+                    var (ovx, ovy, ovw, ovh) = GetVisualBoundsForItem(other);
+                    if (IntersectsWithClearance(vx, vy, vw, vh, ovx, ovy, ovw, ovh, clearance))
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if (overlaps) continue;
+
+                item.X = sx;
+                item.Y = sy;
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<(int x, int y)> OrderSlotsByCoverage(List<(int x, int y)> source)
@@ -609,6 +1578,34 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return ordered;
     }
 
+    private static (int effW, int effH) GetEffectiveDimensions(StudyRoomFurnitureItemDto item)
+    {
+        // When rotated 90 or 270, the visual bounding box swaps width/height
+        var rotation = NormalizeRotation(item.Rotation);
+        return rotation is 90 or 270 ? (item.Width, item.Length) : (item.Length, item.Width);
+    }
+
+    /// <summary>
+    /// Returns the VISUAL bounding box (left, top, width, height) after SVG rotation around center.
+    /// Frontend does: translate(x,y) rotate(r, w/2, h/2) — so the center stays at (x+L/2, y+W/2)
+    /// but the visual footprint changes with rotation.
+    /// </summary>
+    private static (int vx, int vy, int vw, int vh) GetVisualBounds(int x, int y, int length, int width, int rotation)
+    {
+        if (NormalizeRotation(rotation) is 90 or 270)
+        {
+            var cx = x + length / 2;
+            var cy = y + width / 2;
+            return (cx - width / 2, cy - length / 2, width, length);
+        }
+        return (x, y, length, width);
+    }
+
+    private static (int vx, int vy, int vw, int vh) GetVisualBoundsForItem(StudyRoomFurnitureItemDto item)
+    {
+        return GetVisualBounds(item.X, item.Y, item.Length, item.Width, item.Rotation);
+    }
+
     private static bool TryPlaceFurniture(
         StudyRoomFurnitureItemDto item,
         int centerX,
@@ -620,36 +1617,60 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         int xSpacing,
         int ySpacing)
     {
+        var (effW, effH) = GetEffectiveDimensions(item);
         var offsets = new List<(int x, int y)> { (0, 0) };
-        var spreadX = Math.Max(24, xSpacing);
-        var spreadY = Math.Max(24, ySpacing);
+        var spreadX = Math.Max(30, xSpacing);
+        var spreadY = Math.Max(30, ySpacing);
 
-        for (var ring = 1; ring <= 4; ring++)
+        // Expand search to 8 rings for more placement options
+        for (var ring = 1; ring <= 8; ring++)
         {
-            offsets.Add((ring * spreadX, 0));
-            offsets.Add((-ring * spreadX, 0));
-            offsets.Add((0, ring * spreadY));
-            offsets.Add((0, -ring * spreadY));
-            offsets.Add((ring * spreadX, ring * spreadY));
-            offsets.Add((ring * spreadX, -ring * spreadY));
-            offsets.Add((-ring * spreadX, ring * spreadY));
-            offsets.Add((-ring * spreadX, -ring * spreadY));
+            for (var dx = -ring; dx <= ring; dx++)
+            {
+                for (var dy = -ring; dy <= ring; dy++)
+                {
+                    if (Math.Abs(dx) == ring || Math.Abs(dy) == ring) // Only outer ring
+                    {
+                        offsets.Add((dx * spreadX, dy * spreadY));
+                    }
+                }
+            }
         }
 
+        const int margin = 25;
         foreach (var offset in offsets)
         {
-            var x = Clamp(centerX - item.Length / 2 + offset.x, 20, Math.Max(20, room.Width - item.Length - 20));
-            var y = Clamp(centerY - item.Width / 2 + offset.y, 20, Math.Max(20, room.Height - item.Width - 20));
+            // Calculate stored (x,y) position — the top-left of the foreignObject
+            var x = Clamp(centerX - item.Length / 2 + offset.x, margin, Math.Max(margin, room.Width - item.Length - margin));
+            var y = Clamp(centerY - item.Width / 2 + offset.y, margin, Math.Max(margin, room.Height - item.Width - margin));
 
-            if (Intersects(x, y, item.Length, item.Width, lane))
+            // Get the visual bounding box (accounting for rotation)
+            var (vx, vy, vw, vh) = GetVisualBounds(x, y, item.Length, item.Width, item.Rotation);
+
+            // Check visual bounds are within room
+            if (vx < margin || vy < margin || vx + vw > room.Width - margin || vy + vh > room.Height - margin)
             {
                 continue;
             }
 
-            if (placed.Any(other => IntersectsWithClearance(x, y, item.Length, item.Width, other.X, other.Y, other.Length, other.Width, clearance)))
+            // Check visual bounds don't overlap entrance lane
+            if (Intersects(vx, vy, vw, vh, lane))
             {
                 continue;
             }
+
+            // Check visual bounds don't overlap any placed item's visual bounds
+            var overlaps = false;
+            foreach (var other in placed)
+            {
+                var (ovx, ovy, ovw, ovh) = GetVisualBoundsForItem(other);
+                if (IntersectsWithClearance(vx, vy, vw, vh, ovx, ovy, ovw, ovh, clearance))
+                {
+                    overlaps = true;
+                    break;
+                }
+            }
+            if (overlaps) continue;
 
             item.X = x;
             item.Y = y;
@@ -718,16 +1739,18 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     private static (int x, int y, int w, int h) GetEntranceLane(StudyRoomLayout room, int padding)
     {
         var side = (room.EntranceSide ?? "bottom").Trim().ToLowerInvariant();
-        var laneWidth = Math.Max(80, room.Width / 4);
-        var laneHeight = Math.Max(80, room.Height / 4);
+        var laneWidth = Math.Max(60, room.Width / 7);
+        var laneHeight = Math.Max(60, room.Height / 7);
+        var laneDepth = Math.Max(80, Math.Min(room.Height / 3, 150));
+        var laneDepthH = Math.Max(80, Math.Min(room.Width / 3, 150));
 
         return side switch
         {
-            "top" => (room.Width / 2 - laneWidth / 2, 0, laneWidth, room.Height / 2 + padding),
-            "bottom" => (room.Width / 2 - laneWidth / 2, room.Height / 2 - padding, laneWidth, room.Height / 2 + padding),
-            "left" => (0, room.Height / 2 - laneHeight / 2, room.Width / 2 + padding, laneHeight),
-            "right" => (room.Width / 2 - padding, room.Height / 2 - laneHeight / 2, room.Width / 2 + padding, laneHeight),
-            _ => (room.Width / 2 - laneWidth / 2, room.Height / 2 - padding, laneWidth, room.Height / 2 + padding)
+            "top" => (room.Width / 2 - laneWidth / 2, 0, laneWidth, laneDepth + padding),
+            "bottom" => (room.Width / 2 - laneWidth / 2, room.Height - laneDepth - padding, laneWidth, laneDepth + padding),
+            "left" => (0, room.Height / 2 - laneHeight / 2, laneDepthH + padding, laneHeight),
+            "right" => (room.Width - laneDepthH - padding, room.Height / 2 - laneHeight / 2, laneDepthH + padding, laneHeight),
+            _ => (room.Width / 2 - laneWidth / 2, room.Height - laneDepth - padding, laneWidth, laneDepth + padding)
         };
     }
 
@@ -738,9 +1761,10 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
 
     private static bool IntersectsWithClearance(int x1, int y1, int w1, int h1, int x2, int y2, int w2, int h2, int clearance)
     {
-        return x1 < x2 + w2 + clearance
+        // Use effective dimensions (rotation handled via caller if needed)
+        return x1 - clearance < x2 + w2
                && x1 + w1 + clearance > x2
-               && y1 < y2 + h2 + clearance
+               && y1 - clearance < y2 + h2
                && y1 + h1 + clearance > y2;
     }
 
@@ -769,6 +1793,51 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
             < 315 => 270,
             _ => 0
         };
+    }
+
+    /// <summary>
+    /// Binary-searches for the largest uniform gap that still fits all items in a grid within the usable area.
+    /// Returns at least 5px gap.
+    /// </summary>
+    private static int ComputeFittingGap(int count, int maxVisW, int maxVisH, int usableW, int usableH)
+    {
+        if (count <= 0) return 30;
+        var lo = 5;
+        var hi = Math.Max(usableW, usableH);
+        var best = lo;
+
+        while (lo <= hi)
+        {
+            var mid = (lo + hi) / 2;
+            var cellW = maxVisW + mid;
+            var cellH = maxVisH + mid;
+            var cols = Math.Max(1, usableW / Math.Max(1, cellW));
+            var rows = (int)Math.Ceiling((double)count / cols);
+            if (cols >= count)
+            {
+                // Single row
+                if (cellW * count <= usableW + mid && cellH <= usableH)
+                {
+                    best = mid;
+                    lo = mid + 1;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
+            }
+            else if (rows * cellH <= usableH)
+            {
+                best = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return Math.Max(5, best);
     }
 
     private static int Clamp(int value, int min, int max)

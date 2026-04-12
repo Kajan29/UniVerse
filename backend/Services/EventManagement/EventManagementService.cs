@@ -497,6 +497,65 @@ public class EventManagementService : IEventManagementService
         });
     }
 
+    public async Task<ServiceResult<EventMemberRequestItemDto>> SelfJoinRequestAsync(int userId, string reason)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null)
+            return ServiceResult<EventMemberRequestItemDto>.Fail("User not found.");
+
+        var alreadyMember = await _context.ClubMemberships.AnyAsync(m => m.UserId == userId && m.ClubType == Clubs.EventManagement && m.IsActive);
+        if (alreadyMember)
+            return ServiceResult<EventMemberRequestItemDto>.Fail("You are already an Event Management member.");
+
+        var existingPending = await _context.EventMemberRequests.AnyAsync(r => r.UserId == userId && r.Status == EventMemberRequestStatus.Pending);
+        if (existingPending)
+            return ServiceResult<EventMemberRequestItemDto>.Fail("You already have a pending request.");
+
+        var request = new EventMemberRequest
+        {
+            UserId = userId,
+            RequestedPosition = ClubPositions.Member,
+            Reason = reason?.Trim() ?? string.Empty,
+            Status = EventMemberRequestStatus.Pending,
+            RequestedByUserId = userId,
+            RequestedAt = DateTime.UtcNow
+        };
+
+        _context.EventMemberRequests.Add(request);
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<EventMemberRequestItemDto>.Ok(new EventMemberRequestItemDto
+        {
+            Id = request.Id,
+            UserId = user.Id,
+            UserName = (user.FirstName + " " + user.LastName).Trim(),
+            UserEmail = user.Email,
+            RequestedPosition = request.RequestedPosition,
+            Reason = request.Reason,
+            Status = request.Status,
+            RequestedAt = request.RequestedAt
+        });
+    }
+
+    public async Task<ServiceResult<MyJoinRequestStatusDto>> GetMyJoinRequestStatusAsync(int userId)
+    {
+        var isAlreadyMember = await _context.ClubMemberships.AnyAsync(m => m.UserId == userId && m.ClubType == Clubs.EventManagement && m.IsActive);
+
+        var latestRequest = await _context.EventMemberRequests
+            .Where(r => r.UserId == userId)
+            .OrderByDescending(r => r.RequestedAt)
+            .FirstOrDefaultAsync();
+
+        return ServiceResult<MyJoinRequestStatusDto>.Ok(new MyJoinRequestStatusDto
+        {
+            HasPendingRequest = latestRequest?.Status == EventMemberRequestStatus.Pending,
+            IsAlreadyMember = isAlreadyMember,
+            RequestStatus = latestRequest?.Status,
+            RequestedAt = latestRequest?.RequestedAt,
+            Reason = latestRequest?.Reason
+        });
+    }
+
     public async Task<ServiceResult> ReviewMemberRequestAsync(int requestId, bool approve, int reviewedByUserId)
     {
         var request = await _context.EventMemberRequests.FirstOrDefaultAsync(r => r.Id == requestId);

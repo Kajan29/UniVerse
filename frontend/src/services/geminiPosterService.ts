@@ -31,6 +31,7 @@ export interface PosterRequest {
   galleryImageUrls?: string[];
   posterSize?: 'portrait' | 'square' | 'landscape';
   graphicStyle?: string;
+  layoutStyle?: string;
   colorThemeName?: string;
   colorThemePrimary?: string;
   colorThemeSecondary?: string;

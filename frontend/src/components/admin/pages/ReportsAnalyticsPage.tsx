@@ -40,7 +40,8 @@ import { cn } from "../../../utils/cn";
 import { mediaAnalyticsService, type MediaAnalyticsResponse } from "../../../services/mediaAnalyticsService";
 import { Skeleton } from "../../ui/skeleton";
 import { eventManagementService } from "../../../services/eventManagementService";
-import { studyAreaBookingService, type StudyAreaAdminBookingSummary } from "../../../services/studyAreaBookingService";
+import { studyAreaBookingService, type StudyAreaAdminBookingSummary, type StudySeatBooking } from "../../../services/studyAreaBookingService";
+import studyRoomService from "../../../services/studyRoomService";
 import type { EventDashboardStats, EventFunctionListItem } from "../../../types/eventManagement";
 
 const API_BASE = "/api/admin";
@@ -187,6 +188,8 @@ export const ReportsAnalyticsPage = () => {
   const [eventStats, setEventStats] = useState<EventDashboardStats | null>(null);
   const [eventsList, setEventsList] = useState<EventFunctionListItem[]>([]);
   const [studyAreaSummary, setStudyAreaSummary] = useState<StudyAreaAdminBookingSummary | null>(null);
+  const [studyBookings, setStudyBookings] = useState<StudySeatBooking[]>([]);
+  const [studyRoomCount, setStudyRoomCount] = useState<number>(0);
 
   const fetchAllData = async () => {
     setIsLoading(true);
@@ -202,7 +205,9 @@ export const ReportsAnalyticsPage = () => {
         mediaRes,
         eventStatsRes,
         eventsRes,
-        studyRes
+        studyRes,
+        studyBookingsRes,
+        studyRoomsRes,
       ] = await Promise.all([
         fetch(`${API_BASE}/dashboard`, { headers }).catch(() => null),
         fetch(`${API_BASE}/user-distribution`, { headers }).catch(() => null),
@@ -211,6 +216,8 @@ export const ReportsAnalyticsPage = () => {
         eventManagementService.getDashboardStats().catch(() => null),
         eventManagementService.getFunctions().catch(() => null),
         studyAreaBookingService.getAdminSummary().catch(() => null),
+        studyAreaBookingService.getAdminBookings().catch(() => null),
+        studyRoomService.getRooms().catch(() => null),
       ]);
 
       if (statsRes?.ok) setDashboardStats(await statsRes.json());
@@ -220,6 +227,8 @@ export const ReportsAnalyticsPage = () => {
       if (eventStatsRes) setEventStats(eventStatsRes);
       if (eventsRes) setEventsList(eventsRes);
       if (studyRes) setStudyAreaSummary(studyRes);
+      if (studyBookingsRes) setStudyBookings(studyBookingsRes);
+      if (studyRoomsRes) setStudyRoomCount(studyRoomsRes.length);
 
       setLastRefresh(new Date());
     } catch (error) {
@@ -305,7 +314,7 @@ export const ReportsAnalyticsPage = () => {
           </div>
         </div>
         {/* Overview stats skeleton — 6 cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="bg-card rounded-2xl p-4 border border-border shadow-card">
               <Skeleton className="w-9 h-9 rounded-xl mb-3" />
@@ -344,14 +353,14 @@ export const ReportsAnalyticsPage = () => {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Reports & Analytics</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">Reports & Analytics</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Comprehensive insights across all university systems
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Time Period Filter */}
           <div className="flex items-center gap-1 p-1 bg-muted/50 rounded-xl">
             {(["week", "month", "quarter", "year"] as TimePeriod[]).map((period) => (
@@ -359,7 +368,7 @@ export const ReportsAnalyticsPage = () => {
                 key={period}
                 onClick={() => setTimePeriod(period)}
                 className={cn(
-                  "px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
+                  "px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
                   timePeriod === period
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -374,16 +383,16 @@ export const ReportsAnalyticsPage = () => {
           <button
             onClick={() => fetchAllData()}
             disabled={isLoading}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground transition-all text-sm font-medium"
+            className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground transition-all text-sm font-medium"
           >
             <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </button>
           
           {/* Export Button */}
-          <button className="flex items-center gap-2 px-4 py-2 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md">
+          <button className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity shadow-md">
             <Download size={14} />
-            Export Report
+            <span className="hidden sm:inline">Export Report</span>
           </button>
         </div>
       </div>
@@ -402,7 +411,7 @@ export const ReportsAnalyticsPage = () => {
           description="Key metrics across all university systems" 
         />
         
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           <StatCard
             title="Total Users"
             value={dashboardStats?.totalUsers || 0}
@@ -512,8 +521,8 @@ export const ReportsAnalyticsPage = () => {
           {/* User Status Distribution */}
           <div className="lg:col-span-3">
             <ChartCard title="User Status Overview" subtitle="Account status breakdown">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="md:col-span-1">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 sm:gap-6">
+                <div className="sm:col-span-1">
                   <ResponsiveContainer width="100%" height={200}>
                     <PieChart>
                       <Pie
@@ -533,7 +542,7 @@ export const ReportsAnalyticsPage = () => {
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="md:col-span-3 grid grid-cols-3 gap-4">
+                <div className="sm:col-span-3 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                   {(userDistribution?.byStatus || []).map((status, i) => (
                     <div key={i} className="bg-muted/30 rounded-xl p-4 hover:bg-muted/50 transition-colors">
                       <div className="flex items-center gap-2 mb-2">
@@ -561,7 +570,7 @@ export const ReportsAnalyticsPage = () => {
           description="Event management metrics and trends" 
         />
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-4">
           <StatCard
             title="Total Events"
             value={eventStats?.totalFunctions || 0}
@@ -635,7 +644,7 @@ export const ReportsAnalyticsPage = () => {
           {/* Event Status */}
           <div className="lg:col-span-3">
             <ChartCard title="Event Status Breakdown" subtitle="Current status of all events">
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
                 {['Planning', 'Open', 'Closed', 'Completed', 'Cancelled'].map((status, i) => {
                   const count = eventStatusData.find(s => s.name === status)?.value || 0;
                   const statusColors: Record<string, string> = {
@@ -667,7 +676,7 @@ export const ReportsAnalyticsPage = () => {
           description="Gallery uploads, posters, and member activity" 
         />
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-4">
           <StatCard
             title="Total Images"
             value={mediaAnalytics?.stats.totalImages || 0}
@@ -750,7 +759,7 @@ export const ReportsAnalyticsPage = () => {
           {/* Top Contributors */}
           <div className="lg:col-span-3">
             <ChartCard title="Top Contributors" subtitle="Most active media club members">
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
                 {(mediaAnalytics?.topContributors || []).slice(0, 5).map((member, i) => (
                   <div key={member.id} className="bg-muted/30 rounded-xl p-4 text-center hover:bg-muted/50 transition-colors">
                     <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary to-primary/50 flex items-center justify-center mx-auto mb-3 text-white font-bold">
@@ -775,76 +784,194 @@ export const ReportsAnalyticsPage = () => {
         <SectionHeader 
           icon={BookOpen} 
           title="Study Area Analytics" 
-          description="Booking statistics and room utilization" 
+          description="Booking statistics, room utilization, and daily trends" 
         />
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-4">
           <StatCard
             title="Total Bookings"
             value={studyAreaSummary?.totalBookings || 0}
             icon={BookOpen}
             gradient="gradient-primary"
+            subtitle="All time"
           />
           <StatCard
             title="Active Now"
             value={studyAreaSummary?.activeNowBookings || 0}
             icon={Activity}
             gradient="gradient-success"
+            subtitle="Currently in use"
           />
           <StatCard
             title="Upcoming"
             value={studyAreaSummary?.upcomingBookings || 0}
             icon={Calendar}
             gradient="gradient-info"
+            subtitle="Scheduled"
           />
           <StatCard
             title="Cancelled"
             value={studyAreaSummary?.cancelledBookings || 0}
             icon={Clock}
             gradient="gradient-red"
+            subtitle="Cancelled bookings"
+          />
+          <StatCard
+            title="Total Rooms"
+            value={studyRoomCount}
+            icon={BookOpen}
+            gradient="gradient-warning"
+            subtitle="Created rooms"
           />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Bookings by Status */}
-          <ChartCard title="Booking Status" subtitle="Current booking distribution">
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { label: 'Total', value: studyAreaSummary?.totalBookings || 0, color: 'bg-primary' },
-                { label: 'Active Now', value: studyAreaSummary?.activeNowBookings || 0, color: 'bg-green-500' },
-                { label: 'Upcoming', value: studyAreaSummary?.upcomingBookings || 0, color: 'bg-blue-500' },
-                { label: 'Cancelled', value: studyAreaSummary?.cancelledBookings || 0, color: 'bg-red-500' },
-              ].map((item, i) => (
-                <div key={i} className="bg-muted/30 rounded-xl p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className={cn("w-3 h-3 rounded-full", item.color)} />
-                    <span className="text-xs text-muted-foreground">{item.label}</span>
-                  </div>
-                  <p className="text-2xl font-bold text-foreground">{item.value}</p>
-                </div>
-              ))}
-            </div>
-          </ChartCard>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Daily Booking Trend */}
+          <div className="lg:col-span-2">
+            <ChartCard title="Booking Trend" subtitle="Bookings per day over the past 14 days">
+              <ResponsiveContainer width="100%" height={280}>
+                <AreaChart
+                  data={(() => {
+                    const days: { date: string; bookings: number; cancellations: number }[] = [];
+                    for (let i = 13; i >= 0; i--) {
+                      const d = new Date();
+                      d.setDate(d.getDate() - i);
+                      const key = d.toISOString().slice(0, 10);
+                      const label = d.toLocaleString('default', { month: 'short', day: 'numeric' });
+                      const dayBookings = studyBookings.filter(b => b.startTimeUtc.slice(0, 10) === key && b.status === 'confirmed').length;
+                      const dayCancellations = studyBookings.filter(b => b.startTimeUtc.slice(0, 10) === key && b.status === 'cancelled').length;
+                      days.push({ date: label, bookings: dayBookings, cancellations: dayCancellations });
+                    }
+                    return days;
+                  })()}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="studyBookingsFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6366f1" stopOpacity={0.3} />
+                      <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="studyCancelFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#ef4444" stopOpacity={0.25} />
+                      <stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: "11px", paddingTop: "8px" }} />
+                  <Area type="monotone" dataKey="bookings" name="Confirmed" stroke="#6366f1" strokeWidth={2} fill="url(#studyBookingsFill)" />
+                  <Area type="monotone" dataKey="cancellations" name="Cancelled" stroke="#ef4444" strokeWidth={2} fill="url(#studyCancelFill)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
 
-          {/* Pending Reports */}
-          <ChartCard title="Reports Overview" subtitle="Seat booking reports status">
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { label: 'Pending Reports', value: studyAreaSummary?.pendingReportsCount || 0, color: 'bg-yellow-500' },
-                { label: 'Active Now', value: studyAreaSummary?.activeNowBookings || 0, color: 'bg-green-500' },
-                { label: 'Upcoming', value: studyAreaSummary?.upcomingBookings || 0, color: 'bg-blue-500' },
-                { label: 'Utilization Rate', value: `${Math.round(((studyAreaSummary?.activeNowBookings || 0) / Math.max(studyAreaSummary?.totalBookings || 1, 1)) * 100)}%`, color: 'bg-primary' },
-              ].map((item, i) => (
-                <div key={i} className="bg-muted/30 rounded-xl p-4">
+          {/* Booking Status Donut */}
+          <div>
+            <ChartCard title="Booking Status" subtitle="Current distribution">
+              <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                  <Pie
+                    data={[
+                      { name: 'Active Now', value: studyAreaSummary?.activeNowBookings || 0, color: '#22c55e' },
+                      { name: 'Upcoming', value: studyAreaSummary?.upcomingBookings || 0, color: '#3b82f6' },
+                      { name: 'Cancelled', value: studyAreaSummary?.cancelledBookings || 0, color: '#ef4444' },
+                      { name: 'Past', value: Math.max(0, (studyAreaSummary?.totalBookings || 0) - (studyAreaSummary?.activeNowBookings || 0) - (studyAreaSummary?.upcomingBookings || 0) - (studyAreaSummary?.cancelledBookings || 0)), color: '#8b5cf6' },
+                    ].filter(d => d.value > 0)}
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={55}
+                    outerRadius={80}
+                    paddingAngle={4}
+                    dataKey="value"
+                  >
+                    {[
+                      { name: 'Active Now', value: studyAreaSummary?.activeNowBookings || 0, color: '#22c55e' },
+                      { name: 'Upcoming', value: studyAreaSummary?.upcomingBookings || 0, color: '#3b82f6' },
+                      { name: 'Cancelled', value: studyAreaSummary?.cancelledBookings || 0, color: '#ef4444' },
+                      { name: 'Past', value: Math.max(0, (studyAreaSummary?.totalBookings || 0) - (studyAreaSummary?.activeNowBookings || 0) - (studyAreaSummary?.upcomingBookings || 0) - (studyAreaSummary?.cancelledBookings || 0)), color: '#8b5cf6' },
+                    ].filter(d => d.value > 0).map((entry, index) => (
+                      <Cell key={`study-cell-${index}`} fill={entry.color} strokeWidth={0} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                  <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: "11px", paddingTop: "8px" }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+
+          {/* Room-by-Room Bookings */}
+          <div className="lg:col-span-2">
+            <ChartCard title="Bookings by Room" subtitle="Room-level booking breakdown">
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart
+                  data={(() => {
+                    const roomMap: Record<string, { confirmed: number; cancelled: number }> = {};
+                    studyBookings.forEach(b => {
+                      const name = b.roomName || `Room ${b.roomId}`;
+                      if (!roomMap[name]) roomMap[name] = { confirmed: 0, cancelled: 0 };
+                      if (b.status === 'cancelled') roomMap[name].cancelled++;
+                      else roomMap[name].confirmed++;
+                    });
+                    return Object.entries(roomMap)
+                      .map(([name, counts]) => ({ name, ...counts }))
+                      .sort((a, b) => (b.confirmed + b.cancelled) - (a.confirmed + a.cancelled))
+                      .slice(0, 8);
+                  })()}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: "11px", paddingTop: "8px" }} />
+                  <Bar dataKey="confirmed" name="Confirmed" fill="#6366f1" radius={[4, 4, 0, 0]} stackId="stack" />
+                  <Bar dataKey="cancelled" name="Cancelled" fill="#ef4444" radius={[4, 4, 0, 0]} stackId="stack" />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+
+          {/* Pending Reports & utilization */}
+          <div>
+            <ChartCard title="Reports & Utilization" subtitle="Quick overview">
+              <div className="grid grid-cols-1 gap-4">
+                <div className="bg-muted/30 rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <div className={cn("w-3 h-3 rounded-full", item.color)} />
-                    <span className="text-xs text-muted-foreground">{item.label}</span>
+                    <div className="w-3 h-3 rounded-full bg-yellow-500" />
+                    <span className="text-xs text-muted-foreground">Pending Reports</span>
                   </div>
-                  <p className="text-2xl font-bold text-foreground">{item.value}</p>
+                  <p className="text-2xl font-bold text-foreground">{studyAreaSummary?.pendingReportsCount || 0}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Awaiting admin review</p>
                 </div>
-              ))}
-            </div>
-          </ChartCard>
+                <div className="bg-muted/30 rounded-xl p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-3 h-3 rounded-full bg-primary" />
+                    <span className="text-xs text-muted-foreground">Utilization Rate</span>
+                  </div>
+                  <p className="text-2xl font-bold text-foreground">
+                    {Math.round(((studyAreaSummary?.activeNowBookings || 0) / Math.max(studyAreaSummary?.totalBookings || 1, 1)) * 100)}%
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">Active / Total</p>
+                </div>
+                <div className="bg-muted/30 rounded-xl p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-3 h-3 rounded-full bg-green-500" />
+                    <span className="text-xs text-muted-foreground">Completion Rate</span>
+                  </div>
+                  <p className="text-2xl font-bold text-foreground">
+                    {studyAreaSummary?.totalBookings
+                      ? Math.round(((studyAreaSummary.totalBookings - (studyAreaSummary.cancelledBookings || 0)) / studyAreaSummary.totalBookings) * 100)
+                      : 0}%
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">Non-cancelled rate</p>
+                </div>
+              </div>
+            </ChartCard>
+          </div>
         </div>
       </section>
 
@@ -856,7 +983,7 @@ export const ReportsAnalyticsPage = () => {
           description="Sports membership and activity metrics" 
         />
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             title="Sports Members"
             value={dashboardStats?.sportsClubCount || 0}
@@ -925,7 +1052,7 @@ export const ReportsAnalyticsPage = () => {
           description="Login activity and security metrics" 
         />
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             title="Total Logins"
             value={dashboardStats?.logins.totalLogins || 0}

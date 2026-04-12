@@ -284,3 +284,12 @@ export const ACTIVITY_CATEGORIES = [
 export type EventCategory = typeof EVENT_CATEGORIES[number];
 export type EventStatus = typeof EVENT_STATUSES[number];
 export type ActivityType = typeof ACTIVITY_TYPES[number];
+
+// Self Join Request (Student-facing)
+export interface MyJoinRequestStatus {
+  hasPendingRequest: boolean;
+  isAlreadyMember: boolean;
+  requestStatus?: string;
+  requestedAt?: string;
+  reason?: string;
+}

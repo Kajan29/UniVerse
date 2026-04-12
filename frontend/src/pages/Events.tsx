@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { eventManagementService } from "@/services/eventManagementService";
 import type { PublicEvent } from "@/types/eventManagement";
 import { useAuth } from "@/context/AuthContext";
+import JoinEventTeam from "@/components/events/JoinEventTeam";
 
 // Skeleton components for loading states
 const EventCardSkeleton = () => (
@@ -460,6 +461,9 @@ const Events = () => {
           )}
         </>
       )}
+
+      {/* Join Event Management Team Section */}
+      <JoinEventTeam />
 
       <Footer />
     </div>

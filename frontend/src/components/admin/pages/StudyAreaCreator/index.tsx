@@ -5,7 +5,7 @@ import { CreateRoomModal } from './CreateRoomModal';
 import { FurniturePanel } from './FurniturePanel';
 import { RoomCanvas } from './RoomCanvas';
 import { RoomListSidebar } from './RoomListSidebar';
-import { DragItem, EntranceSide, FurnitureItem, RoomConfig, RoomDesignTemplate, getRoomMetrics } from './types';
+import { DragItem, EntranceSide, FurnitureItem, RoomConfig, RoomDesignTemplate, getRoomMetrics, countOverlaps, checkFurnitureCapacity } from './types';
 import studyRoomService from '../../../../services/studyRoomService';
 import { cn } from '../../../../utils/cn';
 
@@ -34,7 +34,7 @@ const MINUTE_OPTIONS = ['00', '15', '30', '45'];
 const MAX_SELECTABLE_MINUTES = (23 * 60) + 45;
 const DEFAULT_TEMPLATE_COUNT = 5;
 const MIN_AREA_PER_TABLE = 4000;
-const MAX_FURNITURE_AREA_RATIO = 0.85;
+const MAX_FURNITURE_AREA_RATIO = 0.50;
 
 const TABLE_AREA_BY_TYPE = {
   oneSide2ChairCount: 90 * 60,
@@ -264,7 +264,7 @@ const StudyAreaCreatorPage = () => {
     const maxAllowedArea = roomArea * MAX_FURNITURE_AREA_RATIO;
     if (selectedArea > maxAllowedArea) {
       const usedRatio = Math.round((selectedArea / roomArea) * 1000) / 10;
-      return `Selected tables use too much floor area (${usedRatio}%). Reduce counts to stay below 85%.`;
+      return `Selected tables use too much floor area (${usedRatio}%). Reduce counts to stay below 50%.`;
     }
 
     return null;
@@ -707,6 +707,27 @@ const StudyAreaCreatorPage = () => {
       label: item.label || `Table ${index + 1}`,
     }));
 
+    // Validate capacity of the template against the room
+    if (activeRoom) {
+      const capacityCheck = checkFurnitureCapacity([], activeRoom.width, activeRoom.height, undefined, undefined);
+      const roomArea = activeRoom.width * activeRoom.height;
+      const templateArea = mappedFurniture.reduce((sum, f) => sum + f.length * f.width, 0);
+      const maxCount = capacityCheck.maxCount;
+
+      if (mappedFurniture.length > maxCount) {
+        setTemplateMessage(`Template has ${mappedFurniture.length} tables but room fits max ${maxCount}. Template applied — consider removing some tables.`);
+      } else if (roomArea > 0 && templateArea / roomArea > 0.50) {
+        const pct = Math.round((templateArea / roomArea) * 100);
+        setTemplateMessage(`Template uses ${pct}% of room area (max 50%). Applied — consider reducing furniture sizes.`);
+      }
+    }
+
+    // Check for overlaps in the template
+    const overlaps = countOverlaps(mappedFurniture);
+    if (overlaps > 0) {
+      setTemplateMessage(`Template applied with ${overlaps} overlapping furniture pair${overlaps > 1 ? 's' : ''}. Drag items apart to fix.`);
+    }
+
     updateFurniture(mappedFurniture);
     setIsFurniturePanelCollapsed(false);
     setSaveTone('saving');
@@ -752,9 +773,9 @@ const StudyAreaCreatorPage = () => {
           </div>
         </div>
         {/* Main content: sidebar list + canvas area */}
-        <div className="flex gap-4 flex-1">
+        <div className="flex flex-col md:flex-row gap-4 flex-1">
           {/* Room list sidebar skeleton */}
-          <div className="w-64 rounded-2xl border border-border bg-card shadow-card p-4 space-y-3 flex-shrink-0">
+          <div className="w-full md:w-64 rounded-2xl border border-border bg-card shadow-card p-4 space-y-3 flex-shrink-0">
             <Skeleton className="h-5 w-24 mb-2" />
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="rounded-xl border border-border p-3 space-y-2">
@@ -766,10 +787,10 @@ const StudyAreaCreatorPage = () => {
           </div>
           {/* Canvas area skeleton */}
           <div className="flex-1 rounded-2xl border border-border bg-card shadow-card p-4">
-            <Skeleton className="h-full w-full rounded-xl min-h-[400px]" />
+            <Skeleton className="h-full w-full rounded-xl min-h-[300px] sm:min-h-[400px]" />
           </div>
           {/* Furniture panel skeleton */}
-          <div className="w-56 rounded-2xl border border-border bg-card shadow-card p-4 space-y-3 flex-shrink-0">
+          <div className="hidden md:block w-56 rounded-2xl border border-border bg-card shadow-card p-4 space-y-3 flex-shrink-0">
             <Skeleton className="h-5 w-28 mb-2" />
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex items-center gap-3 p-2 rounded-lg border border-border">
@@ -786,14 +807,14 @@ const StudyAreaCreatorPage = () => {
   return (
     <div className="min-h-full flex flex-col gap-4 pb-3">
       <div className="rounded-2xl border border-border bg-card shadow-card">
-        <div className="flex items-start justify-between px-5 py-5 flex-wrap gap-4 border-b border-border">
+        <div className="flex flex-col sm:flex-row items-start justify-between px-4 sm:px-5 py-4 sm:py-5 gap-4 border-b border-border">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center text-white shadow-md">
               <BookOpen size={22} className="text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">Study Area Creator</h1>
-              <p className="mt-1 max-w-2xl text-sm text-muted-foreground leading-relaxed">
+              <h1 className="text-xl sm:text-2xl font-bold text-foreground">Study Area Creator</h1>
+              <p className="mt-1 max-w-2xl text-xs sm:text-sm text-muted-foreground leading-relaxed">
                 Build study room layouts with the correct chair-and-table combinations, then keep every design saved in the database for admins to revisit and refine.
               </p>
               <div className={`mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium ${saveToneClasses[saveTone]}`}>
@@ -826,7 +847,7 @@ const StudyAreaCreatorPage = () => {
           </div>
         </div>
 
-        <div className="grid gap-3 px-5 py-4 md:grid-cols-4">
+        <div className="grid gap-3 px-5 py-4 grid-cols-2 sm:grid-cols-4">
           <div className="rounded-xl p-4 border border-border bg-card">
             <p className="text-xs text-muted-foreground">Rooms</p>
             <p className="mt-1 text-2xl font-bold text-primary">{rooms.length}</p>
@@ -859,7 +880,7 @@ const StudyAreaCreatorPage = () => {
       )}
 
       {activeRoom && activeMetrics && (
-        <div className="hidden xl:grid gap-3 md:grid-cols-4">
+        <div className="hidden lg:grid gap-3 grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl p-4 border border-border bg-card shadow-card">
             <p className="text-xs text-muted-foreground">Active Room</p>
             <div className="mt-1 flex items-center gap-2">
@@ -932,7 +953,7 @@ const StudyAreaCreatorPage = () => {
         </div>
       )}
 
-      <div className="flex flex-1 min-h-[640px] overflow-auto rounded-2xl border border-border bg-card shadow-card">
+      <div className="flex flex-col md:flex-row flex-1 min-h-[500px] md:min-h-[640px] overflow-auto rounded-2xl border border-border bg-card shadow-card">
         <RoomListSidebar
           rooms={rooms}
           activeRoomId={activeRoomId}
@@ -950,8 +971,8 @@ const StudyAreaCreatorPage = () => {
 
         {activeRoom ? (
           <div className="flex min-w-0 min-h-0 flex-1 flex-col border-r border-border overflow-y-auto">
-            <div className="border-b border-border bg-gradient-to-r from-primary/5 via-card to-emerald-500/5 px-3 py-4 md:px-4">
-              <div className="flex flex-wrap items-start justify-between gap-3 md:gap-4">
+            <div className="border-b border-border bg-gradient-to-r from-primary/5 via-card to-emerald-500/5 px-3 py-3 sm:py-4 md:px-4">
+              <div className="flex flex-col gap-3 sm:flex-wrap sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div>
                   <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
                     <Sparkles size={12} />
@@ -1080,7 +1101,7 @@ const StudyAreaCreatorPage = () => {
               </div>
 
               {templates.length > 0 && (
-                <div className="mt-4 grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                <div className="mt-4 grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
                   {templates.map((template) => {
                     const isSelected = template.templateId === selectedTemplateId;
                     return (
@@ -1140,8 +1161,8 @@ const StudyAreaCreatorPage = () => {
 
         {activeRoom && (
           <div className={cn(
-            'flex-shrink-0 border-l border-border bg-card overflow-hidden transition-all duration-200',
-            isFurniturePanelCollapsed ? 'w-14 lg:w-16' : 'w-56 xl:w-64 2xl:w-72'
+            'hidden md:block flex-shrink-0 border-l border-border bg-card overflow-hidden transition-all duration-200',
+            isFurniturePanelCollapsed ? 'w-14 lg:w-16' : 'w-48 lg:w-56 xl:w-64 2xl:w-72'
           )}>
             <div className="h-full flex flex-col">
               <div className="h-12 px-2 border-b border-border flex items-center justify-between">

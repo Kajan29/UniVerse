@@ -159,6 +159,37 @@ public class EventManagementController : ControllerBase
 
     #endregion
 
+    #region Self Join Request (Student-facing)
+
+    [HttpPost("self-join-request")]
+    [Authorize]
+    public async Task<IActionResult> SelfJoinRequest([FromBody] SelfJoinRequestDto dto)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.SelfJoinRequestAsync(userId, dto.Reason);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(result.Data);
+    }
+
+    [HttpGet("my-join-request")]
+    [Authorize]
+    public async Task<IActionResult> GetMyJoinRequestStatus()
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.GetMyJoinRequestStatusAsync(userId);
+        return Ok(result.Data);
+    }
+
+    #endregion
+
     #region Dashboard & Management (Event Mgmt Club + Admin)
 
     [HttpGet("dashboard")]

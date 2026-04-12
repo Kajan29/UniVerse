@@ -296,6 +296,21 @@ public class CreateEventMemberRequestDto
     public string Reason { get; set; } = string.Empty;
 }
 
+public class SelfJoinRequestDto
+{
+    [MaxLength(400)]
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class MyJoinRequestStatusDto
+{
+    public bool HasPendingRequest { get; set; }
+    public bool IsAlreadyMember { get; set; }
+    public string? RequestStatus { get; set; }
+    public DateTime? RequestedAt { get; set; }
+    public string? Reason { get; set; }
+}
+
 public class ReviewEventMemberRequestDto
 {
     [Required]

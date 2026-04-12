@@ -158,13 +158,13 @@ export const DashboardOverview = () => {
               )}
             </p>
           </div>
-          <div className="flex gap-3 flex-shrink-0">
+          <div className="flex gap-2 sm:gap-3 flex-shrink-0 flex-wrap sm:flex-nowrap">
             {[
               { label: "Total Users", value: isLoading ? "..." : (stats?.totalUsers || 0).toString(), icon: Users },
               { label: "Active Today", value: isLoading ? "..." : (stats?.logins.uniqueUsers || 0).toString(), icon: Activity },
               { label: "Logins Today", value: isLoading ? "..." : (stats?.logins.totalLogins || 0).toString(), icon: Clock },
             ].map(({ label, value, icon: Icon }) => (
-              <div key={label} className="bg-white/10 rounded-xl px-4 py-3 backdrop-blur-sm text-center min-w-[72px] border border-white/10">
+              <div key={label} className="bg-white/10 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 backdrop-blur-sm text-center min-w-[68px] border border-white/10">
                 <Icon size={14} className="text-white/60 mx-auto mb-1" />
                 <p className="text-white font-bold text-xl leading-none">{value}</p>
                 <p className="text-white/60 text-[10px] mt-1 whitespace-nowrap">{label}</p>

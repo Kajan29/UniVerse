@@ -810,6 +810,51 @@ public class EmailService : IEmailService
         await SendEmailAsync(email, "UniVerse – Study Area Access Restricted", body);
     }
 
+    public async Task SendStudyAreaUnrestrictNotificationAsync(string email, string firstName, string? adminNotes = null)
+    {
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
+
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong style='color:#059669;'>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                Great news! An administrator has removed the temporary restriction on your study-area booking access. You can now book study seats again.
+            </p>
+            <div style='background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%);border-radius:16px;padding:24px;margin-bottom:24px;border:1px solid #a7f3d0;'>
+                <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                    <tr>
+                        <td style='padding:10px 0;'>
+                            <p style='color:#065f46;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;font-weight:600;'>Status</p>
+                            <p style='color:#047857;font-size:18px;font-weight:700;margin:0;'>✅ Access Restored</p>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            {(string.IsNullOrWhiteSpace(adminNotes) ? string.Empty : $@"
+            <div style='background:#eff6ff;border-radius:12px;padding:18px 20px;margin-bottom:24px;border-left:4px solid #3b82f6;'>
+                <p style='color:#1d4ed8;font-size:14px;font-weight:600;margin:0 0 8px;'>Admin Note</p>
+                <p style='color:#1e40af;font-size:14px;margin:0;line-height:1.5;'>{adminNotes}</p>
+            </div>")}
+            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/study-area' style='display:inline-block;background:linear-gradient(135deg,#059669 0%,#10b981 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:16px 42px;border-radius:12px;box-shadow:0 4px 14px rgba(16,185,129,0.35);'>
+                            Book a Study Seat
+                        </a>
+                    </td>
+                </tr>
+            </table>";
+
+        var body = GetEmailWrapper(
+            "linear-gradient(135deg,#059669 0%,#10b981 50%,#34d399 100%)",
+            "✅",
+            "Study Area Access Restored",
+            "Your booking restriction has been lifted",
+            content
+        );
+
+        await SendEmailAsync(email, "UniVerse – Study Area Access Restored", body);
+    }
+
     public async Task SendPasswordChangeOTPAsync(string email, string otpCode, string firstName)
     {
         var content = $@"

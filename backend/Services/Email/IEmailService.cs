@@ -15,5 +15,6 @@ public interface IEmailService
     Task SendPasswordChangedNotificationAsync(string email, string firstName);
     Task<bool> SendAccountBlockedNotificationAsync(string email, string firstName, string reason);
     Task SendStudyAreaRestrictionNotificationAsync(string email, string firstName, string reason, int restrictHours, DateTime restrictedUntilUtc, string? adminNotes = null);
+    Task SendStudyAreaUnrestrictNotificationAsync(string email, string firstName, string? adminNotes = null);
     Task SendOTPEmailAsync(string email, string otpCode, string firstName);
 }

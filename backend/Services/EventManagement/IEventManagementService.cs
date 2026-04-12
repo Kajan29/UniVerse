@@ -35,6 +35,10 @@ public interface IEventManagementService
     Task<ServiceResult<EventMemberRequestItemDto>> CreateMemberRequestAsync(CreateEventMemberRequestDto dto, int requestedByUserId);
     Task<ServiceResult> ReviewMemberRequestAsync(int requestId, bool approve, int reviewedByUserId);
 
+    // Self Join Request (Student-facing)
+    Task<ServiceResult<EventMemberRequestItemDto>> SelfJoinRequestAsync(int userId, string reason);
+    Task<ServiceResult<MyJoinRequestStatusDto>> GetMyJoinRequestStatusAsync(int userId);
+
     // Club Members
     Task<ServiceResult<List<EventClubMemberDto>>> GetClubMembersAsync();
     Task<ServiceResult<List<EventUserSearchItemDto>>> SearchUsersAsync(string query);
