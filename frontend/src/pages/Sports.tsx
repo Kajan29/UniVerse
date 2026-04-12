@@ -1,18 +1,12 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import HeroSection from "@/components/landing/HeroSection";
 import { SectionLabel, SectionHeading } from "@/components/landing/SectionComponents";
 import { Button } from "@/components/ui/button";
-
-const sports = [
-  { name: "Cricket", icon: "🏏", teams: 8 },
-  { name: "Football", icon: "⚽", teams: 6 },
-  { name: "Basketball", icon: "🏀", teams: 4 },
-  { name: "Volleyball", icon: "🏐", teams: 5 },
-  { name: "Badminton", icon: "🏸", teams: 6 },
-  { name: "Swimming", icon: "🏊", teams: 3 },
-];
+import { sportsHubService } from "@/services/sportsHubService";
+import type { SportCard } from "@/types/sportsHub";
 
 const relatedPages = [
   {
@@ -39,6 +33,22 @@ const relatedPages = [
 ];
 
 const Sports = () => {
+  const [sports, setSports] = useState<SportCard[]>([]);
+  const [loadingSports, setLoadingSports] = useState(true);
+
+  useEffect(() => {
+    const loadSports = async () => {
+      try {
+        setLoadingSports(true);
+        setSports(await sportsHubService.getSports());
+      } finally {
+        setLoadingSports(false);
+      }
+    };
+
+    loadSports();
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -62,15 +72,23 @@ const Sports = () => {
           <SectionLabel label="Categories" />
           <SectionHeading>Choose Your Sport</SectionHeading>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mt-8">
-            {sports.map((sport) => (
-              <div key={sport.name} className="bg-card rounded-xl p-6 text-center shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all cursor-pointer">
-                <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mx-auto text-2xl mb-3">
-                  {sport.icon}
-                </div>
-                <h4 className="font-semibold text-foreground text-sm font-sans">{sport.name}</h4>
-                <p className="text-xs text-muted-foreground mt-1">{sport.teams} active teams</p>
-              </div>
-            ))}
+            {loadingSports ? (
+              <p className="col-span-full text-sm text-muted-foreground">Loading sports...</p>
+            ) : (
+              sports.map((sport) => (
+                <Link
+                  to={`/sports/${sport.id}`}
+                  key={sport.id}
+                  className="bg-card rounded-xl p-6 text-center shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all cursor-pointer"
+                >
+                  <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center mx-auto text-2xl mb-3">
+                    {sport.icon}
+                  </div>
+                  <h4 className="font-semibold text-foreground text-sm font-sans">{sport.name}</h4>
+                  <p className="text-xs text-muted-foreground mt-1">{sport.totalMatchesPlayed} matches played</p>
+                </Link>
+              ))
+            )}
           </div>
         </div>
       </section>

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
+using UniVerse.Api.Models;
 using UniVerse.Api.Models.TeamManagement;
 
 namespace UniVerse.Api.Services.TeamManagement;
@@ -32,7 +33,38 @@ public class TeamManagementAccessService : ITeamManagementAccessService
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.UserId == userId && x.TeamId == teamId && x.IsActive);
 
-        return membership?.Role ?? TeamManagementRoles.NormalStudent;
+        if (membership != null)
+        {
+            return membership.Role;
+        }
+
+        var isSystemAdmin = await _context.Admins
+            .AsNoTracking()
+            .AnyAsync(a => a.Id == userId && a.IsActive);
+
+        if (isSystemAdmin)
+        {
+            return TeamManagementRoles.President;
+        }
+
+        var isSportsCouncilPresident = await _context.ClubMemberships
+            .AsNoTracking()
+            .AnyAsync(m =>
+                m.UserId == userId &&
+                m.IsActive &&
+                (
+                    (m.ClubType != null && m.ClubType.ToLower().Replace(" ", string.Empty).Contains("sports")) ||
+                    (m.Club != null && m.Club.ClubType.ToLower().Replace(" ", string.Empty).Contains("sports")) ||
+                    (m.Club != null && m.Club.Name.ToLower().Replace(" ", string.Empty).Contains("sports"))
+                ) &&
+                m.Position.ToLower().Replace(" ", string.Empty) == ClubPositions.President.ToLower());
+
+        if (isSportsCouncilPresident)
+        {
+            return TeamManagementRoles.President;
+        }
+
+        return TeamManagementRoles.NormalStudent;
     }
 
     public async Task EnsureTeamMemberAsync(int userId, int teamId)
@@ -56,18 +88,18 @@ public class TeamManagementAccessService : ITeamManagementAccessService
     public async Task EnsureCoachAsync(int userId, int teamId)
     {
         var role = await GetUserRoleInTeamAsync(userId, teamId);
-        if (role != TeamManagementRoles.Coach)
+        if (role != TeamManagementRoles.Coach && role != TeamManagementRoles.President)
         {
-            throw new InvalidOperationException("Only coach can perform this action.");
+            throw new InvalidOperationException("Only coach or president can perform this action.");
         }
     }
 
     public async Task EnsureCaptainOrCoachAsync(int userId, int teamId)
     {
         var role = await GetUserRoleInTeamAsync(userId, teamId);
-        if (role != TeamManagementRoles.Captain && role != TeamManagementRoles.Coach)
+        if (role != TeamManagementRoles.Captain && role != TeamManagementRoles.Coach && role != TeamManagementRoles.President)
         {
-            throw new InvalidOperationException("Only captain or coach can perform this action.");
+            throw new InvalidOperationException("Only captain, coach, or president can perform this action.");
         }
     }
 

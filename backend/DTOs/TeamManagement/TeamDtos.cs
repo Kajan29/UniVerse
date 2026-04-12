@@ -28,6 +28,9 @@ public class TeamResponseDto
     public string SportType { get; set; } = string.Empty;
     public int? CaptainUserId { get; set; }
     public int? CoachUserId { get; set; }
+    public string? CaptainName { get; set; }
+    public string? CoachName { get; set; }
+    public int MemberCount { get; set; }
 }
 
 public class TeamMemberResponseDto

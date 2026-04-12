@@ -29,13 +29,18 @@ import SportsCouncilModule from './pages/SportsCity/Council';
 // Landing pages
 import Index from './pages/Index';
 import Sports from './pages/Sports';
+import SportDetailsPage from './pages/SportsHub/SportDetailsPage';
+import TeamsPage from './pages/SportsHub/TeamsPage';
+import MatchDetailsPage from './pages/SportsHub/MatchDetailsPage';
+import TeamDetailsPage from './pages/SportsHub/TeamDetailsPage';
+import PlayerPerformancePage from './pages/SportsHub/PlayerPerformancePage';
 import Gallery from './pages/Gallery';
 import Events from './pages/Events';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import SupportTickets from './pages/SupportTickets';
 import NotFound from './pages/NotFound';
-import CoachDashboardPage from './pages/TeamManagement/CoachDashboardPage';
+import PresidentDashboardPage from './pages/TeamManagement/PresidentDashboardPage';
 import CaptainDashboardPage from './pages/TeamManagement/CaptainDashboardPage';
 import MemberDashboardPage from './pages/TeamManagement/MemberDashboardPage';
 import JoinTeamPage from './pages/TeamManagement/JoinTeamPage';
@@ -43,6 +48,7 @@ import MyRequestStatusPage from './pages/TeamManagement/MyRequestStatusPage';
 import FacilitiesPage from './pages/SportsCity/Booking/FacilitiesPage';
 import NewFacilityBookingPage from './pages/SportsCity/Booking/NewFacilityBookingPage';
 import { getTeamDashboardPath, normalizeTeamRole } from './utils/teamDashboard';
+import { resolveCouncilRole } from './pages/SportsCity/Council/roleAccess';
 
 // Protected route wrapper — redirects unauthenticated users to login
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -150,6 +156,34 @@ function TeamRoleRoute({ children, allowedRoles }: { children: React.ReactNode; 
   return <>{children}</>;
 }
 
+function LeadershipRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="auth-page">
+        <div style={{ textAlign: 'center', color: '#fff' }}>
+          <span className="spinner" style={{ width: 32, height: 32 }} />
+          <p style={{ marginTop: 12, opacity: 0.6 }}>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  const normalizedRole = normalizeTeamRole(user?.teamRole);
+  const councilRole = resolveCouncilRole(user);
+  const canAccess = (normalizedRole !== null && ['President', 'Secretary', 'Coach'].includes(normalizedRole)) || councilRole === 'President';
+
+  if (!canAccess) {
+    const dashboardPath = getTeamDashboardPath(user?.teamRole);
+    return <Navigate to={dashboardPath ?? '/dashboard'} replace />;
+  }
+
+  return <>{children}</>;
+}
+
 // Public route wrapper (redirect to home if already logged in - they can still browse)
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -171,6 +205,11 @@ function App() {
           {/* Public landing pages */}
           <Route path="/" element={<Index />} />
           <Route path="/sports" element={<Sports />} />
+          <Route path="/sports/:sportId" element={<SportDetailsPage />} />
+          <Route path="/sports/:sportId/teams" element={<TeamsPage />} />
+          <Route path="/sports/matches/:matchId" element={<MatchDetailsPage />} />
+          <Route path="/sports/teams/:teamId" element={<TeamDetailsPage />} />
+          <Route path="/sports/players/:playerId" element={<PlayerPerformancePage />} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/events" element={<Events />} />
           <Route path="/about" element={<About />} />
@@ -200,9 +239,10 @@ function App() {
           </Route>
 
           {/* Team management routes */}
+          <Route path="/team-management/coach" element={<Navigate to="/team-management/president" replace />} />
           <Route
-            path="/team-management/coach"
-            element={<TeamRoleRoute allowedRoles={['President', 'Coach']}><CoachDashboardPage /></TeamRoleRoute>}
+            path="/team-management/president"
+            element={<LeadershipRoute><PresidentDashboardPage /></LeadershipRoute>}
           />
           <Route
             path="/team-management/captain"

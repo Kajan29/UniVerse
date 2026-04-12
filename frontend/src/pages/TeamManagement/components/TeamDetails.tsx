@@ -29,8 +29,9 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
     );
   }, [members, query]);
 
-  const canManagePoints = actorRole === 'Coach';
-  const canManageRoster = actorRole === 'Coach';
+  const canManagePoints = actorRole === 'Coach' || actorRole === 'President';
+  const canManageRoster = actorRole === 'Coach' || actorRole === 'President';
+  const isCoachRole = (role?: string) => (role || '').toLowerCase() === 'coach';
 
   // Design Tokens
   const thStyle = "px-6 py-3 text-left text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] border-b border-slate-100";
@@ -182,19 +183,25 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
 
                   <td className={tdStyle}>
                     <div className="flex items-center gap-2 justify-end sm:justify-start">
+                      {isCoachRole(m.role) ? (
+                        <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-500">
+                          N/A (Coach)
+                        </span>
+                      ) : (
                       <input
                         type="number"
                         min={0}
-                        disabled={!canManagePoints}
+                        disabled={!canManagePoints || isCoachRole(m.role)}
                         value={getDraftValue(m)}
                         onChange={(e) => setDraftPoints((prev) => ({ ...prev, [m.userId]: e.target.value }))}
                         className={`w-24 border rounded-lg px-2 py-1.5 text-sm ${
-                          canManagePoints
+                          canManagePoints && !isCoachRole(m.role)
                             ? 'bg-white border-slate-200 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none'
                             : 'bg-slate-50 border-slate-100 text-slate-500'
                         }`}
                       />
-                      {canManagePoints ? (
+                      )}
+                      {canManagePoints && !isCoachRole(m.role) ? (
                         <button
                           type="button"
                           disabled={savingUserId === m.userId}
@@ -205,7 +212,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
                           {savingUserId === m.userId ? 'Saving' : 'Save'}
                         </button>
                       ) : (
-                        <span className="text-xs font-semibold text-slate-500">pts</span>
+                        <span className="text-xs font-semibold text-slate-500">{isCoachRole(m.role) ? 'No score' : 'pts'}</span>
                       )}
                     </div>
                   </td>
@@ -241,7 +248,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
                           </button>
                         )}
 
-                        {(m.role?.toLowerCase() === 'coach' || m.userId === actorUserId) && (
+                        {(m.role?.toLowerCase() === 'coach' || m.role?.toLowerCase() === 'president' || m.userId === actorUserId) && (
                           <span className="text-xs font-semibold text-slate-500">Protected</span>
                         )}
                       </div>
@@ -278,7 +285,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
           Displaying {filteredMembers.length} of {members.length} Athletes
         </span>
         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-          {canManagePoints ? 'Coach can update points' : 'Points managed by coach'}
+          {canManagePoints ? 'Coach/President can update player points' : 'Points managed by team leadership'}
         </span>
       </div>
     </div>

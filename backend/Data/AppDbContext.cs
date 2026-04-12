@@ -4,6 +4,7 @@ using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Models.SportsBooking;
 using UniVerse.Api.Models.SportsCity;
 using UniVerse.Api.Models.SportsCouncil;
+using UniVerse.Api.Models.SportsHub;
 using UniVerse.Api.Models.TeamManagement;
 
 namespace UniVerse.Api.Data;
@@ -52,6 +53,8 @@ public class AppDbContext : DbContext
     public DbSet<Sport> Sports { get; set; }
     public DbSet<Team> Teams { get; set; }
     public DbSet<Player> Players { get; set; }
+    public DbSet<SportMatch> SportMatches { get; set; }
+    public DbSet<PlayerStat> PlayerStats { get; set; }
     public DbSet<BookingConnectedPlayer> BookingConnectedPlayers { get; set; }
 
     // Sports Council tables
@@ -609,6 +612,55 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.Team)
                 .WithMany(t => t.Players)
                 .HasForeignKey(e => e.TeamId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SportMatch>(entity =>
+        {
+            entity.ToTable("sportmatches");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.TeamAScore).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.TeamBScore).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Venue).HasMaxLength(160);
+            entity.HasIndex(e => new { e.SportId, e.MatchDate });
+
+            entity.HasOne(e => e.Sport)
+                .WithMany()
+                .HasForeignKey(e => e.SportId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.TeamA)
+                .WithMany()
+                .HasForeignKey(e => e.TeamAId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.TeamB)
+                .WithMany()
+                .HasForeignKey(e => e.TeamBId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.WinnerTeam)
+                .WithMany()
+                .HasForeignKey(e => e.WinnerTeamId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PlayerStat>(entity =>
+        {
+            entity.ToTable("playerstats");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.StatType).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.Value).HasPrecision(12, 2);
+            entity.HasIndex(e => new { e.MatchId, e.PlayerId, e.StatType }).IsUnique();
+
+            entity.HasOne(e => e.Match)
+                .WithMany()
+                .HasForeignKey(e => e.MatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Player)
+                .WithMany()
+                .HasForeignKey(e => e.PlayerId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { BellRing, CalendarCheck2, Medal, Trophy, Users2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { teamManagementService } from '../../services/teamManagementService';
 import type { FacilityAvailability, FacilityOption, LeaderboardItem, TeamAnnouncement, TeamBooking, TeamMatch, TeamMember } from '../../types/teamManagement';
 import TeamModuleShell from './TeamModuleShell';
 import ProfileManager from './components/ProfileManager';
 import TeamDetails from './components/TeamDetails';
+import MemberSidebar from './components/MemberSidebar';
 
 type MemberTab = 'members' | 'leaderboard' | 'announcements' | 'matches' | 'bookings' | 'profile';
 
@@ -141,7 +141,24 @@ export default function MemberDashboardPage() {
   };
 
   return (
-    <TeamModuleShell title={isNormalStudent ? 'Normal Student Dashboard' : 'Member Dashboard'} subtitle={isNormalStudent ? 'Book facilities with captain-priority slot visibility' : 'View team details, points, ranking, and announcements'}>
+    <TeamModuleShell
+      title={isNormalStudent ? 'Normal Student Dashboard' : 'Member Dashboard'}
+      subtitle={isNormalStudent ? 'Book facilities with captain-priority slot visibility' : 'View team details, points, ranking, and announcements'}
+      showHeader={isNormalStudent}
+      renderLeftSidebar={!isNormalStudent ? () => (
+        <MemberSidebar
+          teamName={user?.teamName}
+          activeTab={activeTab}
+          navItems={memberNavItems}
+          onTabChange={setActiveTab}
+          teamSize={members.length}
+          myPoints={myPoints}
+          myRank={myRank}
+          approvedMatches={approvedOrScheduledMatches.length}
+          announcementsCount={announcements.length}
+        />
+      ) : undefined}
+    >
       {isNormalStudent && (
         <section className="mb-4 bg-white rounded-xl border border-slate-200 p-4">
           <div className="flex items-center justify-between gap-3 mb-3">
@@ -227,70 +244,11 @@ export default function MemberDashboardPage() {
       )}
 
       {!isNormalStudent && (
-      <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
-        <aside className="lg:sticky lg:top-24 space-y-4">
-          <div className="rounded-3xl border border-slate-200 bg-white p-5">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Member Overview</p>
-            <div className="mt-3 space-y-2 text-sm font-semibold">
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <span className="text-slate-500 inline-flex items-center gap-1.5"><Users2 size={14} /> Team Size</span>
-                <span className="text-slate-900">{members.length}</span>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <span className="text-slate-500 inline-flex items-center gap-1.5"><Trophy size={14} /> My Points</span>
-                <span className="text-orange-600">{myPoints}</span>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <span className="text-slate-500 inline-flex items-center gap-1.5"><Medal size={14} /> My Rank</span>
-                <span className="text-slate-900">{myRank ? `#${myRank}` : '-'}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-3xl border border-slate-200 bg-white p-5">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">Workspace Sections</p>
-            <div className="space-y-2">
-              {memberNavItems.map((item) => {
-                const active = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`w-full text-left p-3 rounded-xl border transition-all ${
-                      active
-                        ? 'border-orange-500 bg-orange-500 text-white shadow-lg shadow-orange-100'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50/30'
-                    }`}
-                  >
-                    <p className={`text-[11px] font-black uppercase tracking-[0.14em] ${active ? 'text-white' : 'text-slate-800'}`}>{item.label}</p>
-                    <p className={`text-[11px] mt-1 ${active ? 'text-orange-100' : 'text-slate-500'}`}>{item.hint}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-3xl border border-slate-200 bg-white p-5">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">Live Signals</p>
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 border border-emerald-100">
-                <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold"><CalendarCheck2 size={13} /> Approved Matches</span>
-                <span className="font-black text-emerald-700">{approvedOrScheduledMatches.length}</span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 border border-amber-100">
-                <span className="inline-flex items-center gap-1.5 text-amber-700 font-bold"><BellRing size={13} /> Announcements</span>
-                <span className="font-black text-amber-700">{announcements.length}</span>
-              </div>
-            </div>
-          </div>
-        </aside>
-
         <section className="min-w-0 space-y-4">
-          <div className="rounded-3xl bg-gradient-to-r from-orange-500 via-orange-500 to-amber-500 px-6 py-5 text-white shadow-xl shadow-orange-200">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-orange-100">Member Workspace</p>
+          <div className="rounded-3xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-6 py-5 text-white shadow-xl shadow-indigo-200">
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-100">Member Workspace</p>
             <h2 className="mt-2 text-2xl font-black tracking-tight">{activeTabCopy[activeTab].heading}</h2>
-            <p className="mt-1 text-sm text-orange-100">{activeTabCopy[activeTab].summary}</p>
+            <p className="mt-1 text-sm text-blue-100">{activeTabCopy[activeTab].summary}</p>
           </div>
 
           {activeTab === 'members' && (
@@ -317,7 +275,7 @@ export default function MemberDashboardPage() {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">My Standing</p>
-                  <p className="text-sm font-bold text-orange-600">{myRank ? `#${myRank}` : '-'} • {myPoints} pts</p>
+                  <p className="text-sm font-bold text-indigo-600">{myRank ? `#${myRank}` : '-'} • {myPoints} pts</p>
                 </div>
               </div>
 
@@ -337,7 +295,7 @@ export default function MemberDashboardPage() {
                     <div
                       key={item.userId}
                       className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-sm ${
-                        isMe ? 'border-orange-300 bg-orange-50/40' : 'border-slate-200 bg-white'
+                        isMe ? 'border-blue-300 bg-blue-50/50' : 'border-slate-200 bg-white'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -383,7 +341,7 @@ export default function MemberDashboardPage() {
                           <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                         </div>
 
-                        <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-orange-200 transition-colors">
+                        <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-indigo-200 transition-colors">
                           <div className="flex items-center justify-between mb-2">
                             <div className="text-[11px] font-bold text-slate-900 uppercase tracking-tight">
                               {a.createdByName || 'Team Management'}
@@ -433,7 +391,7 @@ export default function MemberDashboardPage() {
                           <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         </div>
 
-                        <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-orange-200 transition-colors">
+                        <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-indigo-200 transition-colors">
                           <div className="flex items-center justify-between mb-2 gap-3">
                             <div className="text-[11px] font-bold text-slate-900 uppercase tracking-tight">{m.matchTitle}</div>
                             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-100">
@@ -471,15 +429,15 @@ export default function MemberDashboardPage() {
               </div>
 
               {nextApprovedBooking && (
-                <div className="mx-6 mt-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 flex items-start justify-between gap-3">
+                <div className="mx-6 mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-orange-700">Next Booking Reminder</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-blue-700">Next Booking Reminder</p>
                     <p className="mt-1 text-sm font-bold text-slate-900">{nextApprovedBooking.matchTitle} at {nextApprovedBooking.facilityName}</p>
                     <p className="text-xs text-slate-600 mt-1">
                       {new Date(nextApprovedBooking.date).toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })} • {nextApprovedBooking.startTime.slice(0, 5)}-{nextApprovedBooking.endTime.slice(0, 5)}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full border border-orange-300 bg-white px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-orange-700">
+                  <span className="shrink-0 rounded-full border border-blue-300 bg-white px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-blue-700">
                     Upcoming
                   </span>
                 </div>
@@ -498,10 +456,10 @@ export default function MemberDashboardPage() {
                           <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         </div>
 
-                        <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-orange-200 transition-colors">
+                        <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-indigo-200 transition-colors">
                           <div className="flex items-start gap-3">
-                            <div className="shrink-0 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-2 min-w-[86px] text-center">
-                              <p className="text-[9px] font-black uppercase tracking-[0.12em] text-orange-700">Date</p>
+                            <div className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 min-w-[86px] text-center">
+                              <p className="text-[9px] font-black uppercase tracking-[0.12em] text-blue-700">Date</p>
                               <p className="mt-1 text-xs font-black text-slate-900">
                                 {new Date(b.date).toLocaleDateString([], { day: '2-digit', month: 'short' })}
                               </p>
@@ -541,7 +499,6 @@ export default function MemberDashboardPage() {
             </section>
           )}
         </section>
-      </div>
       )}
     </TeamModuleShell>
   );

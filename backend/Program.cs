@@ -23,6 +23,7 @@ using UniVerse.Api.Services.TeamManagement;
 using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.Security;
 using UniVerse.Api.Services.Profile;
+using UniVerse.Api.Services.SportsHub;
 
 // Load .env file if present
 Env.Load();
@@ -233,6 +234,7 @@ builder.Services.AddScoped<IStudentPointsService, StudentPointsService>();
 builder.Services.AddScoped<IStudentSportPointsService, StudentSportPointsService>();
 builder.Services.AddScoped<IFacilityBookingService, FacilityBookingService>();
 builder.Services.AddScoped<ISportsCouncilService, SportsCouncilService>();
+builder.Services.AddScoped<ISportsHubService, SportsHubService>();
 
 // Team Management services
 builder.Services.AddScoped<ITeamManagementAccessService, TeamManagementAccessService>();

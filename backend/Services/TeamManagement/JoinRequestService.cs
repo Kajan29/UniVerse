@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.TeamManagement;
 using UniVerse.Api.Models.Authentication;
@@ -22,7 +23,28 @@ public class JoinRequestService : IJoinRequestService
         var team = await _context.TeamManagementTeams.FindAsync(dto.TeamId)
             ?? throw new InvalidOperationException("Team not found.");
 
-        var normalizedPhone = dto.Phone.Trim();
+        var normalizedName = dto.Name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedName))
+        {
+            throw new InvalidOperationException("Applicant name is required.");
+        }
+
+        var normalizedPhone = NormalizePhone(dto.Phone);
+        if (string.IsNullOrWhiteSpace(normalizedPhone))
+        {
+            throw new InvalidOperationException("Phone number is required.");
+        }
+
+        if (!Regex.IsMatch(normalizedPhone, "^[0-9]{10,15}$"))
+        {
+            throw new InvalidOperationException("Phone number must contain only digits and be 10 to 15 characters long.");
+        }
+
+        var resolvedSportType = string.IsNullOrWhiteSpace(dto.SportType) ? team.SportType : dto.SportType.Trim();
+        if (NormalizeSportType(resolvedSportType) != NormalizeSportType(team.SportType))
+        {
+            throw new InvalidOperationException("Join request sport must match the selected team sport.");
+        }
 
         var existingActive = await _context.JoinRequests.AnyAsync(r =>
             r.TeamId == dto.TeamId && r.Phone == normalizedPhone && r.Status == JoinRequestStatuses.Pending);
@@ -47,9 +69,9 @@ public class JoinRequestService : IJoinRequestService
 
         var request = new JoinRequest
         {
-            Name = dto.Name.Trim(),
+            Name = normalizedName,
             Phone = normalizedPhone,
-            SportType = string.IsNullOrWhiteSpace(dto.SportType) ? team.SportType : dto.SportType.Trim(),
+            SportType = resolvedSportType,
             TeamId = dto.TeamId,
             Message = dto.Message?.Trim(),
             Status = JoinRequestStatuses.Pending,
@@ -65,13 +87,24 @@ public class JoinRequestService : IJoinRequestService
     public async Task<List<JoinRequestResponseDto>> GetTeamRequestsAsync(int teamId, int actorUserId)
     {
         var role = await _access.GetUserRoleInTeamAsync(actorUserId, teamId);
-        if (role != TeamManagementRoles.Coach && role != TeamManagementRoles.Captain)
+        var isSportsCouncilPresident = await IsSportsCouncilPresidentAsync(actorUserId);
+        if (role != TeamManagementRoles.President && role != TeamManagementRoles.Secretary && role != TeamManagementRoles.Coach && !isSportsCouncilPresident)
         {
-            throw new InvalidOperationException("Only coach or captain can view team requests.");
+            throw new InvalidOperationException("Only president, secretary, or coach can view team requests.");
         }
+
+        var teamSportType = await _context.TeamManagementTeams
+            .AsNoTracking()
+            .Where(t => t.Id == teamId)
+            .Select(t => t.SportType)
+            .FirstOrDefaultAsync();
+
+        var normalizedTeamSport = NormalizeSportType(teamSportType);
 
         return await _context.JoinRequests
             .Where(r => r.TeamId == teamId)
+            .Where(r => !string.IsNullOrWhiteSpace(r.Name) && !string.IsNullOrWhiteSpace(r.Phone))
+            .Where(r => string.IsNullOrWhiteSpace(teamSportType) || (r.SportType != null && r.SportType.Trim().ToLower() == normalizedTeamSport))
             .OrderByDescending(r => r.CreatedAt)
             .Select(r => new JoinRequestResponseDto
             {
@@ -112,7 +145,7 @@ public class JoinRequestService : IJoinRequestService
         var request = await _context.JoinRequests.FindAsync(requestId)
             ?? throw new InvalidOperationException("Request not found.");
 
-        await _access.EnsureCoachAsync(actorUserId, request.TeamId);
+        await EnsureJoinRequestApproverAsync(actorUserId, request.TeamId);
 
         if (request.Status != JoinRequestStatuses.Pending)
         {
@@ -189,7 +222,7 @@ public class JoinRequestService : IJoinRequestService
         var request = await _context.JoinRequests.FindAsync(requestId)
             ?? throw new InvalidOperationException("Request not found.");
 
-        await _access.EnsureCoachAsync(actorUserId, request.TeamId);
+        await EnsureJoinRequestApproverAsync(actorUserId, request.TeamId);
 
         if (request.Status != JoinRequestStatuses.Pending)
         {
@@ -226,5 +259,41 @@ public class JoinRequestService : IJoinRequestService
             Status = request.Status,
             CreatedAt = request.CreatedAt
         };
+    }
+
+    private async Task EnsureJoinRequestApproverAsync(int actorUserId, int teamId)
+    {
+        var role = await _access.GetUserRoleInTeamAsync(actorUserId, teamId);
+        var isSportsCouncilPresident = await IsSportsCouncilPresidentAsync(actorUserId);
+        if (role != TeamManagementRoles.President && role != TeamManagementRoles.Secretary && !isSportsCouncilPresident)
+        {
+            throw new InvalidOperationException("Only president or secretary can approve or reject requests.");
+        }
+    }
+
+    private async Task<bool> IsSportsCouncilPresidentAsync(int userId)
+    {
+        return await _context.ClubMemberships
+            .AsNoTracking()
+            .AnyAsync(m =>
+                m.UserId == userId &&
+                m.IsActive &&
+                m.Position.ToLower().Replace(" ", string.Empty) == TeamManagementRoles.President.ToLower() &&
+                (
+                    (m.ClubType != null && m.ClubType.ToLower().Replace(" ", string.Empty).Contains("sports")) ||
+                    (m.Club != null && m.Club.ClubType.ToLower().Replace(" ", string.Empty).Contains("sports")) ||
+                    (m.Club != null && m.Club.Name.ToLower().Replace(" ", string.Empty).Contains("sports"))
+                ));
+    }
+
+    private static string NormalizeSportType(string? value)
+    {
+        return (value ?? string.Empty).Trim().ToLowerInvariant();
+    }
+
+    private static string NormalizePhone(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        return value.Trim().Replace(" ", string.Empty).Replace("-", string.Empty);
     }
 }

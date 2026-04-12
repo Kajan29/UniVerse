@@ -1,4 +1,4 @@
-export type TeamRole = 'President' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
+export type TeamRole = 'President' | 'Secretary' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
 
 export interface TeamInfo {
   id: number;
@@ -6,6 +6,9 @@ export interface TeamInfo {
   sportType: string;
   captainUserId?: number;
   coachUserId?: number;
+  captainName?: string;
+  coachName?: string;
+  memberCount?: number;
 }
 
 export interface TeamMember {

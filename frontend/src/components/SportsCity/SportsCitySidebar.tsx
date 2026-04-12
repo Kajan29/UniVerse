@@ -26,6 +26,7 @@ interface NavItem {
   path: string;
   permission: CouncilPermission;
   icon: React.ReactNode;
+  presidentOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
@@ -39,6 +40,10 @@ const navItems: NavItem[] = [
   { id: 'profile', label: 'Profile', path: '/sports-manage/profile', permission: 'profile:view', icon: <UserCircle2 className="w-5 h-5" /> },
 ];
 
+const presidentLinks: NavItem[] = [
+  { id: 'leadership', label: 'Leadership Dashboard', path: '/team-management/president', permission: 'profile:view', icon: <UserCircle2 className="w-5 h-5" />, presidentOnly: true },
+];
+
 export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed = false, onToggle }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,6 +51,7 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
 
   const role = resolveCouncilRole(user);
   const visibleItems = navItems.filter((item) => hasCouncilPermission(role, item.permission));
+  const visiblePresidentItems = presidentLinks.filter((item) => role === 'President' && item.presidentOnly);
 
   const isActive = (path: string) => {
     return location.pathname.startsWith(path);
@@ -131,6 +137,36 @@ export const SportsCitySidebar: React.FC<SportsCitySidebarProps> = ({ collapsed 
               </button>
             );
           })}
+          {visiblePresidentItems.length > 0 && (
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <p className="px-3 mb-2 text-xs font-bold text-slate-400 uppercase tracking-wider">President Access</p>
+              {visiblePresidentItems.map((item) => {
+                const active = isActive(item.path);
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => navigate(item.path)}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold',
+                      'transition-all duration-200 group relative',
+                      active
+                        ? 'bg-orange-50 text-orange-600'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    )}
+                  >
+                    {active && (
+                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-orange-600 rounded-r-full" />
+                    )}
+                    <div className={cn('flex-shrink-0', active ? 'text-orange-600' : 'text-slate-400 group-hover:text-slate-600')}>
+                      {item.icon}
+                    </div>
+                    {!collapsed && <span className="flex-1 text-left truncate">{item.label}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </nav>
       </div>
 

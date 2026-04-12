@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.TeamManagement;
+using UniVerse.Api.Models;
 using UniVerse.Api.Models.TeamManagement;
 
 namespace UniVerse.Api.Services.TeamManagement;
@@ -56,7 +57,10 @@ public class TeamService : ITeamService
             Name = team.Name,
             SportType = team.SportType,
             CaptainUserId = team.CaptainUserId,
-            CoachUserId = team.CoachUserId
+            CoachUserId = team.CoachUserId,
+            CaptainName = (captain.FirstName + " " + captain.LastName).Trim(),
+            CoachName = (coach.FirstName + " " + coach.LastName).Trim(),
+            MemberCount = 2
         };
     }
 
@@ -71,7 +75,16 @@ public class TeamService : ITeamService
                 Name = t.Name,
                 SportType = t.SportType,
                 CaptainUserId = t.CaptainUserId,
-                CoachUserId = t.CoachUserId
+                CoachUserId = t.CoachUserId,
+                CaptainName = _context.Users
+                    .Where(u => u.Id == t.CaptainUserId)
+                    .Select(u => (u.FirstName + " " + u.LastName).Trim())
+                    .FirstOrDefault(),
+                CoachName = _context.Users
+                    .Where(u => u.Id == t.CoachUserId)
+                    .Select(u => (u.FirstName + " " + u.LastName).Trim())
+                    .FirstOrDefault(),
+                MemberCount = _context.TeamManagementMemberships.Count(m => m.TeamId == t.Id && m.IsActive)
             })
             .ToListAsync();
     }
@@ -83,6 +96,29 @@ public class TeamService : ITeamService
             .Select(m => m.TeamId)
             .ToListAsync();
 
+        if (teamIds.Count == 0)
+        {
+            var isSportsCouncilPresident = await _context.ClubMemberships
+                .AsNoTracking()
+                .AnyAsync(m =>
+                    m.UserId == actorUserId &&
+                    m.IsActive &&
+                    (
+                        (m.ClubType != null && m.ClubType.ToLower().Replace(" ", string.Empty) == "sportsclub") ||
+                        (m.Club != null && m.Club.ClubType.ToLower().Replace(" ", string.Empty) == "sportsclub") ||
+                        (m.Club != null && m.Club.Name.ToLower().Replace(" ", string.Empty).Contains("sports"))
+                    ) &&
+                    m.Position == ClubPositions.President);
+
+            if (isSportsCouncilPresident)
+            {
+                teamIds = await _context.TeamManagementTeams
+                    .AsNoTracking()
+                    .Select(t => t.Id)
+                    .ToListAsync();
+            }
+        }
+
         return await _context.TeamManagementTeams
             .Where(t => teamIds.Contains(t.Id))
             .Select(t => new TeamResponseDto
@@ -91,7 +127,16 @@ public class TeamService : ITeamService
                 Name = t.Name,
                 SportType = t.SportType,
                 CaptainUserId = t.CaptainUserId,
-                CoachUserId = t.CoachUserId
+                CoachUserId = t.CoachUserId,
+                CaptainName = _context.Users
+                    .Where(u => u.Id == t.CaptainUserId)
+                    .Select(u => (u.FirstName + " " + u.LastName).Trim())
+                    .FirstOrDefault(),
+                CoachName = _context.Users
+                    .Where(u => u.Id == t.CoachUserId)
+                    .Select(u => (u.FirstName + " " + u.LastName).Trim())
+                    .FirstOrDefault(),
+                MemberCount = _context.TeamManagementMemberships.Count(m => m.TeamId == t.Id && m.IsActive)
             })
             .ToListAsync();
     }
@@ -108,7 +153,16 @@ public class TeamService : ITeamService
                 Name = t.Name,
                 SportType = t.SportType,
                 CaptainUserId = t.CaptainUserId,
-                CoachUserId = t.CoachUserId
+                CoachUserId = t.CoachUserId,
+                CaptainName = _context.Users
+                    .Where(u => u.Id == t.CaptainUserId)
+                    .Select(u => (u.FirstName + " " + u.LastName).Trim())
+                    .FirstOrDefault(),
+                CoachName = _context.Users
+                    .Where(u => u.Id == t.CoachUserId)
+                    .Select(u => (u.FirstName + " " + u.LastName).Trim())
+                    .FirstOrDefault(),
+                MemberCount = _context.TeamManagementMemberships.Count(m => m.TeamId == t.Id && m.IsActive)
             })
             .FirstOrDefaultAsync();
     }

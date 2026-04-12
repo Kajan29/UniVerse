@@ -13,6 +13,7 @@ public class TeamManagementMembership
 public static class TeamManagementRoles
 {
     public const string President = "President";
+    public const string Secretary = "Secretary";
     public const string Captain = "Captain";
     public const string Member = "Member";
     public const string Coach = "Coach";
@@ -20,6 +21,6 @@ public static class TeamManagementRoles
 
     public static bool IsTeamRole(string role)
     {
-        return role == President || role == Captain || role == Member || role == Coach;
+        return role == President || role == Secretary || role == Captain || role == Member || role == Coach;
     }
 }

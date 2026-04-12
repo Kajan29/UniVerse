@@ -33,6 +33,11 @@ public class PointsService : IPointsService
             throw new InvalidOperationException("Target user is not a team member.");
         }
 
+        if (!string.IsNullOrWhiteSpace(targetMembership.Role) && targetMembership.Role.Trim().ToLower() == TeamManagementRoles.Coach.ToLower())
+        {
+            throw new InvalidOperationException("Coach does not participate in player performance points.");
+        }
+
         var points = await _context.TeamPoints
             .FirstOrDefaultAsync(p => p.TeamId == dto.TeamId && p.UserId == dto.UserId);
 
@@ -63,7 +68,7 @@ public class PointsService : IPointsService
         await _access.EnsureTeamMemberAsync(actorUserId, teamId);
 
         var rows = await _context.TeamManagementMemberships
-            .Where(m => m.TeamId == teamId && m.IsActive)
+            .Where(m => m.TeamId == teamId && m.IsActive && (m.Role == null || m.Role.Trim().ToLower() != TeamManagementRoles.Coach.ToLower()))
             .Join(_context.Users,
                 m => m.UserId,
                 u => u.Id,

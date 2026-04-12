@@ -27,7 +27,7 @@ export interface User {
   lastLoginAt?: string;
   clubMemberships?: ClubMembershipInfo[];
   teamId?: number;
-  teamRole?: 'President' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
+  teamRole?: 'President' | 'Secretary' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
   teamName?: string;
 }
 
@@ -65,7 +65,7 @@ export interface AuthResponse {
   role: string;
   clubMemberships?: ClubMembershipInfo[];
   teamId?: number;
-  teamRole?: 'President' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
+  teamRole?: 'President' | 'Secretary' | 'Coach' | 'Captain' | 'Member' | 'NormalStudent';
   teamName?: string;
 }
 
