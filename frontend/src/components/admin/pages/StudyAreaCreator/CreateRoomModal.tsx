@@ -4,6 +4,7 @@ import { cn } from '../../../../utils/cn';
 import { EntranceSide, RoomConfig, RoomShape, ROOM_COLORS, ROOM_PRESETS } from './types';
 
 const formatMinutesAsTime = (minutes: number): string => {
+  // Clamp to a valid day range before converting back to HH:mm.
   const safeMinutes = Math.max(0, Math.min(1439, minutes));
   const hours = Math.floor(safeMinutes / 60);
   const mins = safeMinutes % 60;
@@ -11,6 +12,7 @@ const formatMinutesAsTime = (minutes: number): string => {
 };
 
 const parseTimeToMinutes = (value: string): number | null => {
+  // Keep the modal strict: only well-formed 24-hour values are accepted.
   const [hourPart, minutePart] = value.split(':');
   const hour = Number(hourPart);
   const minute = Number(minutePart);
@@ -103,6 +105,7 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
     setSubmitError(null);
 
     try {
+      // Convert the selected room window into minutes so the backend can store and validate it consistently.
       const availableFromMinutes = parseTimeToMinutes(availableFrom);
       const availableToMinutes = parseTimeToMinutes(availableTo);
 
@@ -111,11 +114,13 @@ export const CreateRoomModal = ({ open, onClose, onCreate }: CreateRoomModalProp
         return;
       }
 
+      // The closing time must be later than the opening time or the room would have an invalid booking window.
       if (availableToMinutes <= availableFromMinutes) {
         setSubmitError('Closing time must be later than opening time.');
         return;
       }
 
+      // The parent component owns persistence; this modal only gathers and validates the room definition.
       await onCreate({
         name: name.trim(),
         width: w,

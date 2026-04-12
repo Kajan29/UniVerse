@@ -125,11 +125,13 @@ public class StudyAreaController : ControllerBase
     [HttpPost("bookings")]
     public async Task<ActionResult<StudySeatBookingDto>> CreateBooking([FromBody] CreateStudySeatBookingDto dto)
     {
+        // Booking is only allowed for signed-in students; admins and other roles are blocked here.
         if (!IsStudentUser())
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Only logged-in students can book study seats." });
         }
 
+        // Enforce a valid future time range before checking room/chair rules.
         if (!IsValidSlot(dto.StartTimeUtc, dto.EndTimeUtc, out var slotValidation, requireFutureStart: true))
         {
             return BadRequest(new { message = slotValidation });
@@ -149,6 +151,7 @@ public class StudyAreaController : ControllerBase
             return BadRequest(new { message = roomAvailabilityValidation });
         }
 
+        // The chair must exist in the selected room layout, otherwise the request is invalid.
         var chairs = BuildChairs(room.LayoutJson);
         var chair = chairs.FirstOrDefault(item => item.ChairId.Equals(dto.ChairId.Trim(), StringComparison.OrdinalIgnoreCase));
         if (chair == null)
@@ -156,6 +159,7 @@ public class StudyAreaController : ControllerBase
             return BadRequest(new { message = "Invalid chair selection for this room." });
         }
 
+        // Reject overlapping reservations for the same chair before creating the booking.
         var hasConflict = await _context.StudySeatBookings
             .AnyAsync(item => item.StudyRoomLayoutId == dto.RoomId
                 && item.Status == StudySeatBookingStatus.Confirmed
@@ -182,6 +186,7 @@ public class StudyAreaController : ControllerBase
             return Unauthorized(new { message = "User account not found." });
         }
 
+        // Admin-applied restrictions are enforced here even if the user is otherwise authenticated.
         if (currentUser.StudyAreaBookingRestrictedUntilUtc.HasValue
             && currentUser.StudyAreaBookingRestrictedUntilUtc.Value > DateTime.UtcNow)
         {
@@ -204,6 +209,7 @@ public class StudyAreaController : ControllerBase
             return Conflict(new { message = "You already have a booking that overlaps this time slot. Choose a different time or cancel the overlapping booking." });
         }
 
+        // Once every validation passes, persist the booking and return the normalized API response.
         var booking = new StudySeatBooking
         {
             StudyRoomLayoutId = dto.RoomId,

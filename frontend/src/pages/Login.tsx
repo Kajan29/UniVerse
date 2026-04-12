@@ -21,7 +21,7 @@ function Login() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Preload the login image
+    // Preload the hero image so the login screen can fade in smoothly without layout shift.
     const img = new Image();
     img.onload = () => setImageLoaded(true);
     img.src = '/images/login.jpg';
@@ -33,6 +33,7 @@ function Login() {
   const validateEmail = (value: string) => {
     const trimmedValue = value.trim();
 
+    // The first step blocks empty or malformed identifiers before the password step is shown.
     if (!trimmedValue) {
       return 'Please enter your email address';
     }
@@ -66,6 +67,7 @@ function Login() {
     e.preventDefault();
     setError('');
 
+    // Password validation happens locally before the API call, so users get immediate feedback.
     if (!password.trim()) {
       setError('Please enter your password');
       return;
@@ -74,15 +76,18 @@ function Login() {
     setLoading(true);
     try {
       const user = await login(identifier.trim(), password);
+      // Route the user based on the backend role payload returned by the login response.
       if (user.userType === 'Admin' || user.role === 'admin' || user.role === 'superadmin') {
         navigate('/admin/dashboard');
       } else {
+        // Team leadership takes priority over the generic student dashboard.
         const teamDashboardPath = getTeamDashboardPath(user.teamRole);
         if (teamDashboardPath) {
           navigate(teamDashboardPath);
           return;
         }
 
+        // Club leadership is resolved from the membership list so media/sports leaders land in the right area.
         const memberships = user.clubMemberships || [];
         const hasMediaLeadership = memberships.some((m) => {
           const club = (m.clubType || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -102,6 +107,7 @@ function Login() {
         } else if (hasSportsLeadership) {
           navigate('/sports-manage');
         } else {
+          // Everyone else goes to the standard student dashboard.
           navigate('/dashboard');
         }
       }

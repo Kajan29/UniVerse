@@ -25,6 +25,7 @@ const AUTH_SESSION_EXPIRY_KEY = 'authSessionExpiresAt';
 const DEFAULT_AUTO_LOGOUT_MINUTES = 60;
 
 const getAutoLogoutMs = (): number => {
+  // Respect the configured session timeout when present, otherwise use the project default.
   const configuredMinutes = Number(import.meta.env.VITE_AUTH_AUTO_LOGOUT_MINUTES);
   const minutes = Number.isFinite(configuredMinutes) && configuredMinutes > 0
     ? configuredMinutes
@@ -34,6 +35,7 @@ const getAutoLogoutMs = (): number => {
 };
 
 const getStoredSessionExpiry = (): number | null => {
+  // Persist the session expiry separately so refreshes do not silently extend the login.
   const raw = localStorage.getItem(AUTH_SESSION_EXPIRY_KEY);
   if (!raw) return null;
 
@@ -42,6 +44,7 @@ const getStoredSessionExpiry = (): number | null => {
 };
 
 const getJwtExpiryFromToken = (token: string): number | null => {
+  // Fall back to the JWT exp claim if the dedicated session timestamp is missing.
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
@@ -98,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearLogoutTimer, logout]);
 
   useEffect(() => {
+    // Rehydrate auth state from localStorage only when both the token and user record still exist.
     const storedUser = localStorage.getItem('user');
     const token = localStorage.getItem('accessToken');
 
@@ -108,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const tokenExpiry = getJwtExpiryFromToken(token);
         const sessionExpiryAt = storedExpiry ?? tokenExpiry ?? (Date.now() + getAutoLogoutMs());
 
+        // If the stored session is already expired, clear everything instead of reusing stale credentials.
         if (sessionExpiryAt <= Date.now()) {
           clearAuthStorage();
         } else {
@@ -124,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [scheduleAutoLogout]);
 
   const login = async (email: string, password: string): Promise<User> => {
+    // The auth service returns the raw token payload; this context converts it into the app's User shape.
     const response = await authService.login(email, password);
     const userData: User = {
       id: response.userId,
@@ -144,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const sessionExpiryAt = Date.now() + getAutoLogoutMs();
 
+  // Keep the token, refresh token, and derived user record in sync for later reloads.
     localStorage.setItem('accessToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
     localStorage.setItem('user', JSON.stringify(userData));
@@ -186,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const isAdmin = (): boolean => {
+    // Admin routing is derived from both the high-level userType and the stored role field.
     return user?.userType === 'Admin' || user?.role === 'admin' || user?.role === 'superadmin';
   };
 

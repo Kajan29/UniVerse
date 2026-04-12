@@ -5,6 +5,7 @@ using UniVerse.Api.Models;
 
 namespace UniVerse.Api.Services.Admin;
 
+// Generates AI-assisted and rule-based study room furniture templates for the admin room designer.
 public class StudyRoomTemplateService : IStudyRoomTemplateService
 {
     private static readonly HashSet<string> AllowedFurnitureTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -25,6 +26,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         _logger = logger;
     }
 
+    // Builds templates by trying Gemini first and falling back to deterministic layouts when needed.
     public async Task<StudyRoomTemplateResponseDto> GenerateTemplatesAsync(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> currentFurniture,
@@ -82,6 +84,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         }
     }
 
+    // Merges AI and fallback templates while preserving order and enforcing the requested limit.
     private static List<StudyRoomTemplateDto> MergeTemplates(
         List<StudyRoomTemplateDto> aiTemplates,
         List<StudyRoomTemplateDto> fallbackTemplates,
@@ -117,6 +120,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return merged;
     }
 
+    // Sends a prompt to Gemini, parses the response, and normalizes each returned template.
     private async Task<List<StudyRoomTemplateDto>> GenerateGeminiTemplatesAsync(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> currentFurniture,
@@ -193,6 +197,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return templates;
     }
 
+    // Builds the Gemini prompt with room geometry, inventory counts, and spacing rules.
     private static string BuildPrompt(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> currentFurniture, int templateCount)
     {
         var inventoryCounts = currentFurniture
@@ -301,6 +306,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return sb.ToString();
     }
 
+    // Extracts the text payload from Gemini's nested response format.
     private static string ExtractGeminiText(string responseBody)
     {
         using var doc = JsonDocument.Parse(responseBody);
@@ -333,6 +339,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return string.Empty;
     }
 
+    // Removes Markdown fences so the AI response can be parsed as raw JSON.
     private static string StripMarkdownCodeFence(string input)
     {
         var text = input.Trim();
@@ -352,6 +359,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return lastFence >= 0 ? inner[..lastFence].Trim() : inner.Trim();
     }
 
+    // Validates an AI-generated template, clamps coordinates, and aligns the furniture with the room inventory.
     private static StudyRoomTemplateDto? NormalizeTemplate(JsonElement element, StudyRoomLayout room, List<StudyRoomFurnitureItemDto> currentFurniture, int index)
     {
         if (!element.TryGetProperty("furniture", out var furnitureElement) || furnitureElement.ValueKind != JsonValueKind.Array)
@@ -468,6 +476,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         };
     }
 
+    // Creates deterministic layouts that can be used when Gemini is missing or returns invalid output.
     private static List<StudyRoomTemplateDto> GenerateFallbackTemplates(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> currentFurniture, int templateCount)
     {
         var inventory = currentFurniture
@@ -506,36 +515,42 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return templates;
     }
 
+    // Places the inventory in a simple grid with identical spacing between all tables.
     private static StudyRoomTemplateDto BuildUniformGridTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
         var placed = PlaceUniformGrid(room, inventory, zigzag: false, rotateAll: false);
         return BuildTemplate("fallback-grid", "Equal Grid", "Perfectly equal spacing in rows and columns — clean, symmetric, balanced.", room, placed);
     }
 
+    // Places furniture in rows for a classroom-style or reading-room layout.
     private static StudyRoomTemplateDto BuildLinearRowsTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
         var placed = PlaceLinearRows(room, inventory);
         return BuildTemplate("fallback-linear", "Linear Rows", "Straight parallel rows with wide aisles — library-style reading layout.", room, placed);
     }
 
+    // Uses a cross-shaped distribution so the center stays open while furniture fills the room.
     private static StudyRoomTemplateDto BuildCrossLayoutTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
         var placed = PlaceCrossLayout(room, inventory);
         return BuildTemplate("fallback-cross", "Cross Layout", "Tables in a cross / plus pattern with open corners for movement.", room, placed);
     }
 
+    // Pushes tables toward the walls and keeps the middle open for circulation.
     private static StudyRoomTemplateDto BuildPerimeterTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
         var placed = PlacePerimeterLayout(room, inventory);
         return BuildTemplate("fallback-perimeter", "Perimeter Layout", "Tables lining the walls with an open center area.", room, placed);
     }
 
+    // Creates a lecture-style arrangement with a front gap near the entrance side.
     private static StudyRoomTemplateDto BuildClassroomStyleTemplate(StudyRoomLayout room, List<StudyRoomFurnitureItemDto> inventory)
     {
         var placed = PlaceClassroomLayout(room, inventory);
         return BuildTemplate("fallback-classroom", "Classroom Style", "Compact forward-facing rows with a front stage gap — lecture-hall style.", room, placed);
     }
 
+    // Wraps the furniture list into a template DTO and calculates the approximate space usage.
     private static StudyRoomTemplateDto BuildTemplate(string id, string name, string description, StudyRoomLayout room, List<StudyRoomFurnitureItemDto> furniture)
     {
         var usedArea = furniture.Sum(item => item.Length * item.Width);
@@ -554,6 +569,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Places furniture in a clean uniform grid with equal spacing.
     /// Centers the entire arrangement in the usable area for visual balance.
     /// </summary>
+    // Places furniture in a clean uniform grid with equal spacing and room-centered alignment.
     private static List<StudyRoomFurnitureItemDto> PlaceUniformGrid(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> inventory,
@@ -737,6 +753,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Places furniture in linear rows paired two-by-two with a wider aisle between each pair.
     /// All tables rotated 90° for a distinct visual compared to Equal Grid.
     /// </summary>
+    // Places furniture in paired rows with a wider aisle between each pair.
     private static List<StudyRoomFurnitureItemDto> PlaceLinearRows(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> inventory)
@@ -824,6 +841,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// A vertical band through the center and a horizontal band through the center;
     /// the four corners are deliberately left empty.
     /// </summary>
+    // Places furniture in a cross / plus pattern and leaves the corners open.
     private static List<StudyRoomFurnitureItemDto> PlaceCrossLayout(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> inventory)
@@ -932,6 +950,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return result;
     }
 
+    // Counts how many grid slots fall inside the cross-shaped placement bands.
     private static int CountCrossSlots(int totalCols, int totalRows, int colStart, int bandCols, int rowStart, int bandRows)
     {
         var n = 0;
@@ -947,6 +966,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Tables on left/right walls are rotated 90°; top/bottom walls stay at 0°/180°.
     /// Multiple concentric rings are added if one ring can't hold all tables.
     /// </summary>
+    // Places furniture around the room perimeter in one or more wall-hugging rings.
     private static List<StudyRoomFurnitureItemDto> PlacePerimeterLayout(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> inventory)
@@ -1064,6 +1084,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// with a large empty "front" area near the entrance side for a presenter.
     /// Rows are tightly packed with minimal vertical gap.
     /// </summary>
+    // Places furniture in a classroom pattern with an open presenter area near the entrance side.
     private static List<StudyRoomFurnitureItemDto> PlaceClassroomLayout(
         StudyRoomLayout room,
         List<StudyRoomFurnitureItemDto> inventory)
@@ -1158,6 +1179,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Post-process: resolve overlapping items. First tries push-apart with dynamic clearance,
     /// then falls back to a guaranteed grid reflow if overlaps persist.
     /// </summary>
+    // Resolves overlaps by pushing furniture apart first, then reflows the grid if needed.
     private static void ResolveOverlaps(List<StudyRoomFurnitureItemDto> items, StudyRoomLayout room, (int x, int y, int w, int h) lane, int margin)
     {
         if (items.Count < 2) return;
@@ -1256,6 +1278,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Guaranteed non-overlapping placement: compute an optimal grid and place every item on it.
     /// Respects entrance lane by skipping cells that overlap it.
     /// </summary>
+    // Reflows furniture into a guaranteed non-overlapping grid while respecting the entrance lane.
     private static void GridReflow(List<StudyRoomFurnitureItemDto> items, StudyRoomLayout room,
         (int x, int y, int w, int h) lane, int margin, int clearance)
     {
@@ -1376,6 +1399,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Snap items to consistent row/column lines so gaps look uniform.
     /// Groups items by approximate Y (rows) and X (columns), then aligns them.
     /// </summary>
+    // Snaps items to consistent row and column lines so the gaps look uniform.
     private static void EqualizeGaps(List<StudyRoomFurnitureItemDto> items, StudyRoomLayout room)
     {
         if (items.Count < 2) return;
@@ -1500,6 +1524,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// <summary>
     /// Scans the entire room in a grid pattern looking for any non-overlapping position.
     /// </summary>
+    // Scans the room for a free placement spot when a template cell is blocked or crowded.
     private static bool TryPlaceAnywhere(
         StudyRoomFurnitureItemDto item,
         StudyRoomLayout room,
@@ -1541,6 +1566,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return false;
     }
 
+    // Orders candidate slots so the layout fills the most spread-out positions first.
     private static List<(int x, int y)> OrderSlotsByCoverage(List<(int x, int y)> source)
     {
         if (source.Count <= 2)
@@ -1578,6 +1604,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return ordered;
     }
 
+    // Returns the effective width/height after rotation is applied to a furniture item.
     private static (int effW, int effH) GetEffectiveDimensions(StudyRoomFurnitureItemDto item)
     {
         // When rotated 90 or 270, the visual bounding box swaps width/height
@@ -1590,6 +1617,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Frontend does: translate(x,y) rotate(r, w/2, h/2) — so the center stays at (x+L/2, y+W/2)
     /// but the visual footprint changes with rotation.
     /// </summary>
+    // Computes the visual bounds for a table after rotation so overlap checks use what the user sees.
     private static (int vx, int vy, int vw, int vh) GetVisualBounds(int x, int y, int length, int width, int rotation)
     {
         if (NormalizeRotation(rotation) is 90 or 270)
@@ -1606,6 +1634,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return GetVisualBounds(item.X, item.Y, item.Length, item.Width, item.Rotation);
     }
 
+    // Tries nearby placements around a target point until one fits without overlaps.
     private static bool TryPlaceFurniture(
         StudyRoomFurnitureItemDto item,
         int centerX,
@@ -1680,6 +1709,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return false;
     }
 
+    // Chooses a rotation that matches the entrance side and table type.
     private static int GetEntranceAwareRotation(string entranceSide, string tableType)
     {
         var side = (entranceSide ?? "bottom").Trim().ToLowerInvariant();
@@ -1699,6 +1729,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return side is "left" or "right" ? 90 : 0;
     }
 
+    // Nudges a table out of the entrance lane instead of discarding the template.
     private static void ShiftOutOfLane(StudyRoomFurnitureItemDto item, (int x, int y, int w, int h) lane, StudyRoomLayout room, int margin)
     {
         var moveX = lane.w > lane.h ? 0 : (item.X < room.Width / 2 ? -1 : 1) * (lane.w / 2 + 16);
@@ -1707,6 +1738,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         item.Y = Clamp(item.Y + moveY, margin, Math.Max(margin, room.Height - item.Width - margin));
     }
 
+    // Gives larger table types a higher priority when building fallback templates.
     private static int GetTablePriority(string type)
     {
         return (type ?? string.Empty).Trim().ToLowerInvariant() switch
@@ -1718,6 +1750,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         };
     }
 
+    // Verifies that the generated furniture inventory still matches the requested counts.
     private static bool MatchesInventory(List<StudyRoomFurnitureItemDto> expected, List<StudyRoomFurnitureItemDto> actual)
     {
         if (expected.Count != actual.Count)
@@ -1736,6 +1769,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
                && expectedCounts.All(entry => actualCounts.TryGetValue(entry.Key, out var count) && count == entry.Value);
     }
 
+    // Defines the entrance walkway that should stay clear in all layouts.
     private static (int x, int y, int w, int h) GetEntranceLane(StudyRoomLayout room, int padding)
     {
         var side = (room.EntranceSide ?? "bottom").Trim().ToLowerInvariant();
@@ -1754,11 +1788,13 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         };
     }
 
+    // Standard axis-aligned rectangle intersection test.
     private static bool Intersects(int x, int y, int w, int h, (int x, int y, int w, int h) rect)
     {
         return x < rect.x + rect.w && x + w > rect.x && y < rect.y + rect.h && y + h > rect.y;
     }
 
+    // Intersection test with extra clearance so adjacent furniture keeps visible spacing.
     private static bool IntersectsWithClearance(int x1, int y1, int w1, int h1, int x2, int y2, int w2, int h2, int clearance)
     {
         // Use effective dimensions (rotation handled via caller if needed)
@@ -1768,6 +1804,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
                && y1 + h1 + clearance > y2;
     }
 
+    // Measures how far a slot is from the room center, used to spread layouts outward.
     private static double DistanceFromCenter(int x, int y, int roomWidth, int roomHeight)
     {
         var dx = x - roomWidth / 2.0;
@@ -1775,6 +1812,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return Math.Sqrt(dx * dx + dy * dy);
     }
 
+    // Standard Euclidean distance helper used when ranking candidate slots.
     private static double Distance(int x1, int y1, int x2, int y2)
     {
         var dx = x1 - x2;
@@ -1782,6 +1820,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return Math.Sqrt((dx * dx) + (dy * dy));
     }
 
+    // Normalizes arbitrary rotation values to the nearest 0/90/180/270 degree bucket.
     private static int NormalizeRotation(int value)
     {
         var normalized = ((value % 360) + 360) % 360;
@@ -1799,6 +1838,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
     /// Binary-searches for the largest uniform gap that still fits all items in a grid within the usable area.
     /// Returns at least 5px gap.
     /// </summary>
+    // Finds the largest uniform gap that still fits the current inventory in the room.
     private static int ComputeFittingGap(int count, int maxVisW, int maxVisH, int usableW, int usableH)
     {
         if (count <= 0) return 30;
@@ -1840,6 +1880,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return Math.Max(5, best);
     }
 
+    // Clamps a numeric value to an inclusive range.
     private static int Clamp(int value, int min, int max)
     {
         if (max < min)
@@ -1850,6 +1891,7 @@ public class StudyRoomTemplateService : IStudyRoomTemplateService
         return Math.Min(Math.Max(value, min), max);
     }
 
+    // Returns the default dimensions for a supported furniture type.
     private static (int length, int width) GetDefaultSize(string type)
     {
         return type switch

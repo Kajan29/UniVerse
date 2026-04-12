@@ -30,8 +30,10 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
+        // Let model binding fail fast before hitting the auth service.
         if (!ModelState.IsValid) return BadRequest(ModelState);
 
+        // Capture request metadata so the auth service can log and trace login attempts.
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var ua = HttpContext.Request.Headers["User-Agent"].ToString();
         var result = await _authService.LoginAsync(dto, ip, ua);
@@ -39,7 +41,7 @@ public class AuthController : ControllerBase
         if (!result.Success)
             return Unauthorized(new { message = result.Message });
 
-        // Set refresh token in HTTP-only cookie
+        // Successful logins return an access token immediately and store the refresh token in an HTTP-only cookie.
         SetRefreshTokenCookie(result.Data!.RefreshToken);
 
         return Ok(new
@@ -69,18 +71,19 @@ public class AuthController : ControllerBase
     [HttpPost("enhanced-login")]
     public async Task<IActionResult> EnhancedLogin([FromBody] EnhancedLoginDto dto)
     {
+        // Keep request validation at the boundary so downstream auth logic only sees valid payloads.
         if (!ModelState.IsValid) return BadRequest(ModelState);
 
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var ua = HttpContext.Request.Headers["User-Agent"].ToString();
 
-        // Check if CAPTCHA is required for this IP/identifier combination
+        // CAPTCHA is triggered from login attempt history for the current IP.
         bool captchaRequired = _loginAttemptTracking.IsCaptchaRequired(ip ?? "unknown");
         int remainingAttempts = _loginAttemptTracking.GetRemainingAttempts(ip ?? "unknown");
         bool accountLocked = false;
         string? lockedMessage = null;
 
-        // If CAPTCHA is required but not provided, ask user to solve it
+        // If the IP has crossed the threshold, return the challenge instead of calling the auth service.
         if (captchaRequired && dto.Captcha == null)
         {
             var challenge = _securityService.GenerateMathChallengeCapcha();
@@ -98,7 +101,7 @@ public class AuthController : ControllerBase
             });
         }
 
-        // If CAPTCHA is provided, verify it
+        // When the user submits the challenge, verify it before attempting login again.
         if (captchaRequired && dto.Captcha != null)
         {
             if (!_securityService.VerifyCaptcha(dto.Captcha.ChallengeToken, dto.Captcha.Answer))
@@ -113,7 +116,7 @@ public class AuthController : ControllerBase
             }
         }
 
-        // Perform actual login
+        // Perform the actual login only after CAPTCHA and request validation succeed.
         var result = await _authService.LoginAsync(new LoginDto
         {
             Identifier = dto.Identifier,
@@ -123,7 +126,7 @@ public class AuthController : ControllerBase
 
         if (!result.Success)
         {
-            // Record failed attempt for tracking
+            // Failed attempts are tracked per IP so lockout and CAPTCHA rules stay consistent.
             _loginAttemptTracking.RecordFailedAttempt(ip ?? "unknown", dto.Identifier);
 
             // Check if account is locked due to failed attempts
@@ -145,10 +148,10 @@ public class AuthController : ControllerBase
             });
         }
 
-        // Clear failed attempts on successful login
+        // Successful login clears the failure counter and reissues the refresh cookie.
         _loginAttemptTracking.ClearFailedAttempts(ip ?? "unknown");
 
-        // Set refresh token in cookie
+        // Store the refresh token in an HTTP-only cookie so the browser cannot read it directly.
         SetRefreshTokenCookie(result.Data!.RefreshToken);
 
         return Ok(new
