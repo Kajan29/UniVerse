@@ -1,4 +1,5 @@
-import { CalendarCheck2, BellRing, Medal, Trophy, Users2 } from 'lucide-react';
+import { ArrowLeft, CalendarCheck2, BellRing, Medal, Trophy, Users2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 type MemberTab = 'members' | 'leaderboard' | 'announcements' | 'matches' | 'bookings' | 'profile';
 
@@ -38,6 +39,8 @@ export default function MemberSidebar({
   approvedMatches,
   announcementsCount,
 }: MemberSidebarProps) {
+  const navigate = useNavigate();
+
   const teamInitials = (teamName || 'TW')
     .split(' ')
     .filter(Boolean)
@@ -72,6 +75,17 @@ export default function MemberSidebar({
           );
         })}
       </nav>
+
+      <div className="px-4 pb-3 border-t border-slate-200 pt-3">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="w-full flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft size={16} />
+          Back
+        </button>
+      </div>
 
       <div className="p-4 border-t border-slate-200 space-y-2">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">Quick Stats</p>

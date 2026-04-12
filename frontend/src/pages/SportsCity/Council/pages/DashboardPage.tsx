@@ -50,11 +50,34 @@ const DashboardPage: React.FC = () => {
 
   return (
     <CouncilPageShell
-      title="SportsCity Council Overview"
-      description="Fresh role-based workspace for President, Secretary, Treasurer, and Council Members."
+      title=""
+      description=""
     >
-      <section className="council-card mb-4">
-        <h3 className="text-lg font-black">Role Snapshot</h3>
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 shadow-sm">
+            <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+            </svg>
+          </div>
+          <div>
+            <p className="text-sm font-bold text-slate-900 leading-tight">Sports Council</p>
+            <p className="text-xs text-slate-400 font-medium leading-tight">University Portal</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 rounded-full bg-blue-50 border border-blue-100 px-3 py-1.5">
+          <span className="h-2 w-2 rounded-full bg-blue-500" />
+          <span className="text-xs font-semibold text-blue-700 capitalize">{role}</span>
+        </div>
+      </div>
+
+      <div className="mb-6">
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">SportsCity Council Overview</h1>
+        <p className="mt-1 text-sm text-slate-500">Fresh role-based workspace for President, Secretary, Treasurer, and Council Members.</p>
+      </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm mb-4">
+        <h3 className="text-lg font-bold text-slate-900">Role Snapshot</h3>
         <p className="mt-1 text-slate-600">
           Logged in as <span className="font-bold text-slate-900">{role}</span>. Your sidebar shows only the modules your role can use.
         </p>
@@ -92,7 +115,7 @@ const DashboardPage: React.FC = () => {
 
       {!loading && summary && (
         <>
-          <div className="council-grid council-grid-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <article className="council-card">
               <p className="text-xs uppercase tracking-wide font-bold text-slate-500">Total Bookings</p>
               <h3 className="text-3xl font-black mt-1">{summary.totalBookings}</h3>
@@ -111,7 +134,7 @@ const DashboardPage: React.FC = () => {
             </article>
           </div>
 
-          <div className="council-grid council-grid-2">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4">
             <section className="council-card">
               <h3 className="text-lg font-black">Booking Trends</h3>
               <p>Monthly booking demand across facilities.</p>

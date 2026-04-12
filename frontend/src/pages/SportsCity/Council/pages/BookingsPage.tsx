@@ -47,45 +47,64 @@ const BookingsPage: React.FC = () => {
 
   return (
     <CouncilPageShell
-      title="Booking Desk"
-      description="Booking visibility center with sport/date/requester filters in a clean captain-style layout."
+      title=""
+      description=""
     >
-      <section className="rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-orange-50/40 to-cyan-50/40 p-5 shadow-sm">
-        <div>
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 shadow-sm">
+            <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+            </svg>
+          </div>
           <div>
-            <h3 className="text-sm font-black tracking-wide text-slate-900">Integration Actions</h3>
-            <p className="text-sm text-slate-500 mt-1">Quick links to booking pages. This desk is now view-only.</p>
+            <p className="text-sm font-bold text-slate-900 leading-tight">Sports Council</p>
+            <p className="text-xs text-slate-400 font-medium leading-tight">University Portal</p>
           </div>
         </div>
+        <div className="flex items-center gap-2 rounded-full bg-blue-50 border border-blue-100 px-3 py-1.5">
+          <span className="h-2 w-2 rounded-full bg-blue-500" />
+          <span className="text-xs font-semibold text-blue-700 capitalize">{role}</span>
+        </div>
+      </div>
 
-        <div className="mt-4 rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-3 text-sm text-orange-900">
+      <div className="mb-6">
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Booking Desk</h1>
+        <p className="mt-1 text-sm text-slate-500">Booking visibility center with sport/date/requester filters.</p>
+      </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-xl font-bold text-slate-900">Integration Actions</h3>
+        <p className="mt-1 text-sm text-slate-500">Quick links to booking pages. This desk is now view-only.</p>
+
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
           Active role: <span className="font-bold">{role}</span> - Booking records are visible in this view.
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
-          <div className="rounded-xl bg-gradient-to-br from-violet-50 to-indigo-50 px-4 py-3 border border-indigo-200">
-            <p className="text-xs text-indigo-500 font-black uppercase tracking-widest">Total</p>
-            <p className="text-xl font-black text-indigo-700 mt-1">{totalCount}</p>
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total</p>
+            <p className="text-xl font-bold text-slate-900 mt-1">{totalCount}</p>
           </div>
-          <div className="rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 px-4 py-3 border border-emerald-200">
-            <p className="text-xs text-emerald-600 font-black uppercase tracking-widest">Booked Hours</p>
-            <p className="text-xl font-black text-emerald-700 mt-1">{totalBookedHours.toFixed(1)}</p>
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Booked Hours</p>
+            <p className="text-xl font-bold text-slate-900 mt-1">{totalBookedHours.toFixed(1)}</p>
           </div>
-          <div className="rounded-xl bg-gradient-to-br from-rose-50 to-orange-50 px-4 py-3 border border-rose-200">
-            <p className="text-xs text-rose-500 font-black uppercase tracking-widest">Avg Hours / Booking</p>
-            <p className="text-xl font-black text-rose-700 mt-1">{averageBookedHours.toFixed(1)}</p>
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Avg Hours / Booking</p>
+            <p className="text-xl font-bold text-slate-900 mt-1">{averageBookedHours.toFixed(1)}</p>
           </div>
         </div>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 mt-4 shadow-sm">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 mt-4 shadow-sm">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h3 className="text-base font-black tracking-wide text-slate-900">Booking Requests</h3>
+            <h3 className="text-base font-bold tracking-wide text-slate-900">Booking Requests</h3>
             <p className="text-sm text-slate-500 mt-1">Filter by date, sport, and requester.</p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-black text-indigo-600">
+            <div className="rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
               {filteredRows.length} visible records
             </div>
             <button
@@ -95,17 +114,17 @@ const BookingsPage: React.FC = () => {
                 setSportFilter('');
                 setUserFilter('');
               }}
-              className="rounded-full border border-slate-300 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:border-orange-300"
+              className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
               Clear Filters
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4 rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 to-indigo-50/40 p-3">
-          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="border border-slate-300 bg-white rounded-xl px-3 py-2.5 shadow-sm focus:outline-none focus:ring-4 focus:ring-orange-100 focus:border-orange-400" />
-          <input type="text" placeholder="Filter by sport" value={sportFilter} onChange={(e) => setSportFilter(e.target.value)} className="border border-slate-300 bg-white rounded-xl px-3 py-2.5 shadow-sm focus:outline-none focus:ring-4 focus:ring-orange-100 focus:border-orange-400" />
-          <input type="text" placeholder="Filter by user" value={userFilter} onChange={(e) => setUserFilter(e.target.value)} className="border border-slate-300 bg-white rounded-xl px-3 py-2.5 shadow-sm focus:outline-none focus:ring-4 focus:ring-orange-100 focus:border-orange-400" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="border border-slate-300 bg-slate-50 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400 focus:bg-white" />
+          <input type="text" placeholder="Filter by sport" value={sportFilter} onChange={(e) => setSportFilter(e.target.value)} className="border border-slate-300 bg-slate-50 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400 focus:bg-white" />
+          <input type="text" placeholder="Filter by user" value={userFilter} onChange={(e) => setUserFilter(e.target.value)} className="border border-slate-300 bg-slate-50 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400 focus:bg-white" />
         </div>
 
         {error && <div className="text-rose-700 font-semibold mt-3">{error}</div>}
@@ -127,10 +146,10 @@ const BookingsPage: React.FC = () => {
         )}
 
         {!loading && (
-          <div className="overflow-x-auto mt-4 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="overflow-x-auto mt-4 rounded-xl border border-slate-200">
             <table className="min-w-full text-sm bg-white">
               <thead>
-                <tr className="border-b border-slate-200 bg-gradient-to-r from-slate-50 to-indigo-50 text-slate-500 uppercase text-xs tracking-wider">
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-xs tracking-wide">
                   <th className="py-3 px-4 text-left">Date</th>
                   <th className="py-3 px-4 text-left">Sport</th>
                   <th className="py-3 px-4 text-left">User</th>
@@ -148,17 +167,17 @@ const BookingsPage: React.FC = () => {
                   </tr>
                 )}
                 {filteredRows.map((row) => (
-                  <tr key={row.id} className="border-b border-slate-100 hover:bg-gradient-to-r hover:from-orange-50/50 hover:to-cyan-50/40 transition-colors">
+                  <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                     <td className="py-3 px-4 font-semibold text-slate-700">{new Date(row.date).toLocaleDateString()}</td>
                     <td className="py-3 px-4 text-slate-700">
-                      <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-black text-indigo-700">
+                      <span className="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                         {row.sport}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-slate-700 font-medium">{row.requester}</td>
                     <td className="py-3 px-4 text-slate-700">{row.venue}</td>
                     <td className="py-3 px-4 text-slate-700 font-semibold">
-                      <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-700">
+                      <span className="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                         {(row.bookedHours || 0).toFixed(1)}h
                       </span>
                     </td>
