@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Menu } from 'lucide-react';
+import { ArrowRight, CalendarDays, Menu } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import eventManagementService from '../../services/eventManagementService';
 import type {
+  EventRegistrationRequest,
   EventClubMember,
   EventDashboardStats,
   EventFunctionListItem,
@@ -23,13 +24,15 @@ import { MemberManagement } from './pages/MemberManagement';
 import { EventsPage } from './pages/EventsPage';
 import { EventActivitiesPage } from './pages/EventActivitiesPage';
 import { VolunteersPage } from './pages/VolunteersPage';
+import { EventRequestsPage } from './pages/EventRequestsPage';
 
-type PageKey = 'dashboard' | 'members' | 'events' | 'volunteers' | 'activities';
+type PageKey = 'dashboard' | 'members' | 'events' | 'eventRequests' | 'volunteers' | 'activities';
 
 const pageTitles: Record<PageKey, string> = {
   dashboard: "Dashboard",
   members: "Member Management",
   events: "Events",
+  eventRequests: "Event Requests",
   volunteers: "Volunteers",
   activities: "Event Activities",
 };
@@ -47,9 +50,10 @@ function EventManagementDashboard() {
   const [functions, setFunctions] = useState<EventFunctionListItem[]>([]);
   const [members, setMembers] = useState<EventClubMember[]>([]);
   const [pendingRequests, setPendingRequests] = useState<EventMemberRequest[]>([]);
+  const [registrationRequests, setRegistrationRequests] = useState<EventRegistrationRequest[]>([]);
   const [memberSummary, setMemberSummary] = useState<EventMemberSummary | null>(null);
 
-  // For activities page - track which event we're viewing
+  // Shared event context for activities/volunteers flows
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
 
   const toggleDark = () => {
@@ -64,12 +68,13 @@ function EventManagementDashboard() {
     setError('');
 
     try {
-      const [dashboardData, functionData, memberData, requestData, summaryData] = await Promise.all([
+      const [dashboardData, functionData, memberData, requestData, summaryData, registrationData] = await Promise.all([
         eventManagementService.getDashboardStats(),
         eventManagementService.getFunctions(),
         eventManagementService.getMembers(),
         eventManagementService.getPendingMemberRequests(),
         eventManagementService.getMemberSummary(),
+        eventManagementService.getRegistrationRequests(),
       ]);
 
       setStats(dashboardData);
@@ -77,6 +82,7 @@ function EventManagementDashboard() {
       setMembers(memberData);
       setPendingRequests(requestData);
       setMemberSummary(summaryData);
+      setRegistrationRequests(registrationData);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to load event dashboard data.');
     } finally {
@@ -191,23 +197,55 @@ function EventManagementDashboard() {
     }
   };
 
+  const handleReviewRegistrationRequest = async (registrationId: number, approve: boolean) => {
+    try {
+      await eventManagementService.reviewRegistrationRequest(registrationId, approve);
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to review event request.');
+      throw err;
+    }
+  };
+
   const handleViewActivities = (eventId: number) => {
     setSelectedEventId(eventId);
     setActiveItem('activities');
   };
 
+  const handleViewVolunteers = (eventId: number) => {
+    setSelectedEventId(eventId);
+    setActiveItem('volunteers');
+  };
+
+  const handleSelectVolunteersEvent = (eventId: number | null) => {
+    setSelectedEventId(eventId);
+  };
+
   const handleBackToEvents = () => {
-    setSelectedEventId(null);
     setActiveItem('events');
   };
 
-  const pageTitle = pageTitles[activeItem] || activeItem;
+  const selectedEventName = selectedEventId
+    ? functions.find((event) => event.id === selectedEventId)?.name
+    : null;
+
+  const pageTitle = (activeItem === 'activities' || activeItem === 'volunteers') && selectedEventName
+    ? `${pageTitles[activeItem]} - ${selectedEventName}`
+    : pageTitles[activeItem] || activeItem;
 
   // Render the appropriate page based on activeItem
   const renderPage = () => {
     switch (activeItem) {
       case 'dashboard':
-        return <DashboardOverview stats={stats} functions={functions} loading={loading} onViewActivities={handleViewActivities} />;
+        return (
+          <DashboardOverview
+            stats={stats}
+            functions={functions}
+            loading={loading}
+            onViewActivities={handleViewActivities}
+            onViewVolunteers={handleViewVolunteers}
+          />
+        );
       case 'members':
         return (
           <MemberManagement
@@ -231,6 +269,15 @@ function EventManagementDashboard() {
             onUploadImage={handleUploadImage}
             onDelete={handleDeleteFunction}
             onViewActivities={handleViewActivities}
+            onViewVolunteers={handleViewVolunteers}
+          />
+        );
+      case 'eventRequests':
+        return (
+          <EventRequestsPage
+            requests={registrationRequests}
+            loading={loading}
+            onReview={handleReviewRegistrationRequest}
           />
         );
       case 'activities':
@@ -239,12 +286,55 @@ function EventManagementDashboard() {
             <EventActivitiesPage
               eventId={selectedEventId}
               onBack={handleBackToEvents}
+              onManageVolunteers={handleViewVolunteers}
             />
           );
         }
-        return null;
+        return (
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl font-bold text-foreground">Activity Management</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Select an event to manage activities and configure solo or group workflows.
+              </p>
+            </div>
+
+            {functions.length === 0 ? (
+              <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">
+                No events found. Create an event first.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {functions.map((event) => (
+                  <div key={event.id} className="rounded-xl border border-border bg-card p-4 hover:shadow-md transition-shadow">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {new Date(event.eventDate).toLocaleDateString()}
+                    </div>
+                    <p className="font-semibold text-foreground">{event.name}</p>
+                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{event.venue}</p>
+                    <button
+                      className="mt-3 inline-flex items-center text-sm font-medium text-violet-700 hover:text-violet-800"
+                      onClick={() => handleViewActivities(event.id)}
+                    >
+                      Manage Activities
+                      <ArrowRight className="h-4 w-4 ml-1" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
       case 'volunteers':
-        return <VolunteersPage events={functions} />;
+        return (
+          <VolunteersPage
+            events={functions}
+            selectedEventId={selectedEventId}
+            onSelectEvent={handleSelectVolunteersEvent}
+            onManageActivities={handleViewActivities}
+          />
+        );
       default:
         return null;
     }
@@ -260,12 +350,9 @@ function EventManagementDashboard() {
       {/* Sidebar — desktop */}
       <div className="hidden md:flex">
         <EventManagementSidebar
-          activeItem={activeItem === 'activities' ? 'events' : activeItem}
+          activeItem={activeItem}
           onItemClick={(id) => {
             setActiveItem(id as PageKey);
-            if (id !== 'activities') {
-              setSelectedEventId(null);
-            }
           }}
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((c) => !c)}
@@ -278,12 +365,9 @@ function EventManagementDashboard() {
         mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <EventManagementSidebar
-          activeItem={activeItem === 'activities' ? 'events' : activeItem}
+          activeItem={activeItem}
           onItemClick={(id) => {
             setActiveItem(id as PageKey);
-            if (id !== 'activities') {
-              setSelectedEventId(null);
-            }
             setMobileSidebarOpen(false);
           }}
           collapsed={false}

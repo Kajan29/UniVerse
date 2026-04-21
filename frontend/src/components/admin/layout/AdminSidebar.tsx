@@ -11,7 +11,6 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  GraduationCap,
   Building2,
   LifeBuoy,
   Home,
@@ -20,6 +19,7 @@ import {
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import BrandLogo from "../../common/BrandLogo";
 
 interface SidebarProps {
   activeItem: string;
@@ -64,15 +64,14 @@ export const AdminSidebar = ({ activeItem, onItemClick, collapsed, onToggle }: S
       {/* Logo */}
       <div className="flex items-center justify-between px-4 py-5 border-b border-sidebar-border">
         <div className={cn("flex items-center gap-3 overflow-hidden", collapsed && "justify-center")}>
-          <div className="w-9 h-9 rounded-xl gradient-red flex items-center justify-center flex-shrink-0 shadow-lg">
-            <GraduationCap size={20} className="text-white" />
-          </div>
-          {!collapsed && (
-            <div>
-              <span className="font-extrabold text-lg leading-none" style={{ background: 'linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>UniVerse</span>
-              <p className="text-gray-400 text-[10px] leading-tight mt-0.5">Management System</p>
-            </div>
-          )}
+          <BrandLogo
+            to="/admin/dashboard"
+            compact={collapsed}
+            showText={!collapsed}
+            showTagline={!collapsed}
+            textClassName="text-white"
+            taglineClassName="text-gray-400"
+          />
         </div>
         <button
           onClick={onToggle}

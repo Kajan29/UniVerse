@@ -4,6 +4,7 @@ namespace UniVerse.Api.Models;
 
 public static class StudySeatBookingStatus
 {
+    public const string Pending = "pending";
     public const string Confirmed = "confirmed";
     public const string Cancelled = "cancelled";
 }
@@ -40,7 +41,7 @@ public class StudySeatBooking
     public string ChairLabel { get; set; } = string.Empty;
     public DateTime StartTimeUtc { get; set; }
     public DateTime EndTimeUtc { get; set; }
-    public string Status { get; set; } = StudySeatBookingStatus.Confirmed;
+    public string Status { get; set; } = StudySeatBookingStatus.Pending;
     public DateTime CreatedAtUtc { get; set; }
 
     public ICollection<StudySeatBookingReport> Reports { get; set; } = new List<StudySeatBookingReport>();

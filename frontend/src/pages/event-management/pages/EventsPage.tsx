@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import {
   Plus, Calendar, MapPin, Users, Star, Globe, Clock, Eye, Trash2,
   Search, Filter, X, Upload, Image as ImageIcon, Loader2, PartyPopper,
-  ChevronRight, CalendarDays, MoreVertical, Edit2, AlertTriangle, Check
+  ChevronRight, CalendarDays, MoreVertical, Edit2, AlertTriangle, Check, HandHeart
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ interface EventsPageProps {
   onDelete: (eventId: number) => Promise<void>;
   onEdit?: (eventId: number, payload: CreateEventFunctionPayload) => Promise<EventFunctionDetail>;
   onViewActivities: (eventId: number) => void;
+  onViewVolunteers: (eventId: number) => void;
 }
 
 const statusColors: Record<string, string> = {
@@ -53,6 +54,7 @@ export const EventsPage = ({
   onDelete,
   onEdit,
   onViewActivities,
+  onViewVolunteers,
 }: EventsPageProps) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -80,7 +82,7 @@ export const EventsPage = ({
         <div>
           <h2 className="text-2xl font-bold text-foreground">Events</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage your events and view activities
+            Manage event registrations, activities, and volunteer workflows
           </p>
         </div>
         <Button
@@ -161,6 +163,7 @@ export const EventsPage = ({
               key={event.id}
               event={event}
               onViewActivities={() => onViewActivities(event.id)}
+              onViewVolunteers={() => onViewVolunteers(event.id)}
               onEdit={() => {
                 setSelectedEvent(event);
                 setShowEditModal(true);
@@ -229,12 +232,29 @@ export const EventsPage = ({
 interface EventCardProps {
   event: EventFunctionListItem;
   onViewActivities: () => void;
+  onViewVolunteers: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-const EventCard = ({ event, onViewActivities, onEdit, onDelete }: EventCardProps) => {
+const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete }: EventCardProps) => {
   const [showMenu, setShowMenu] = useState(false);
+
+  const eventSetupLabel = event.registrationRequired
+    ? event.activitiesCount > 0
+      ? "Registration + Activities"
+      : "Registration Only"
+    : event.activitiesCount > 0
+      ? "Activities Only"
+      : "No Registration / No Activities";
+
+  const eventSetupClassName = event.registrationRequired
+    ? event.activitiesCount > 0
+      ? "bg-indigo-100 text-indigo-700 border-indigo-200"
+      : "bg-blue-100 text-blue-700 border-blue-200"
+    : event.activitiesCount > 0
+      ? "bg-violet-100 text-violet-700 border-violet-200"
+      : "bg-gray-100 text-gray-700 border-gray-200";
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
@@ -326,7 +346,18 @@ const EventCard = ({ event, onViewActivities, onEdit, onDelete }: EventCardProps
                   className="w-full px-3 py-2 text-left text-sm hover:bg-muted flex items-center gap-2"
                 >
                   <Eye className="h-4 w-4" />
-                  View Activities
+                  Manage Activities
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onViewVolunteers();
+                    setShowMenu(false);
+                  }}
+                  className="w-full px-3 py-2 text-left text-sm hover:bg-muted flex items-center gap-2"
+                >
+                  <HandHeart className="h-4 w-4" />
+                  Manage Volunteers
                 </button>
                 <button
                   onClick={(e) => {
@@ -374,23 +405,28 @@ const EventCard = ({ event, onViewActivities, onEdit, onDelete }: EventCardProps
         {/* Stats row */}
         <div className="flex items-center justify-between pt-3 border-t border-border">
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5 text-sm">
-              <Users className="h-4 w-4 text-muted-foreground" />
-              <span className="font-semibold text-foreground">
-                {event.currentAttendees}
-              </span>
-              {event.maxAttendees > 0 && (
-                <span className="text-muted-foreground">
-                  /{event.maxAttendees}
+            {event.registrationRequired && (
+              <div className="flex items-center gap-1.5 text-sm">
+                <Users className="h-4 w-4 text-violet-500" />
+                <span className="font-semibold text-foreground">
+                  {event.currentAttendees}
                 </span>
-              )}
-            </div>
+                {event.maxAttendees > 0 && (
+                  <span className="text-muted-foreground">
+                    /{event.maxAttendees}
+                  </span>
+                )}
+                <span className="text-xs text-muted-foreground">registered</span>
+              </div>
+            )}
             <div className="flex items-center gap-1.5 text-sm">
-              <CalendarDays className="h-4 w-4 text-muted-foreground" />
+              <CalendarDays className="h-4 w-4 text-violet-500" />
               <span className="font-semibold text-foreground">
                 {event.activitiesCount}
               </span>
-              <span className="text-muted-foreground">activities</span>
+              <span className="text-muted-foreground text-xs">
+                {event.activitiesCount === 1 ? "activity" : "activities"}
+              </span>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -400,16 +436,54 @@ const EventCard = ({ event, onViewActivities, onEdit, onDelete }: EventCardProps
           </div>
         </div>
 
-        {/* View Activities Button */}
-        <Button
-          onClick={onViewActivities}
-          variant="outline"
-          className="w-full group/btn hover:bg-violet-50 hover:border-violet-300 hover:text-violet-700"
-        >
-          <Eye className="h-4 w-4 mr-2" />
-          Manage Activities
-          <ChevronRight className="h-4 w-4 ml-auto group-hover/btn:translate-x-1 transition-transform" />
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Badge className={cn("text-xs", eventSetupClassName)}>{eventSetupLabel}</Badge>
+          {event.registrationRequired && event.maxAttendees > 0 && (
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-xs",
+                event.currentAttendees >= event.maxAttendees
+                  ? "border-red-200 text-red-700 bg-red-50"
+                  : event.currentAttendees >= event.maxAttendees * 0.8
+                  ? "border-orange-200 text-orange-700 bg-orange-50"
+                  : "border-gray-200 text-gray-600"
+              )}
+            >
+              <Users className="h-3 w-3 mr-1" />
+              {event.currentAttendees >= event.maxAttendees
+                ? "Full"
+                : `${event.maxAttendees - event.currentAttendees} seats left`}
+            </Badge>
+          )}
+        </div>
+
+        {/* Management Actions */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <Button
+            onClick={onViewActivities}
+            variant="outline"
+            className="group/btn hover:bg-violet-50 hover:border-violet-300 hover:text-violet-700 text-sm"
+          >
+            <Eye className="h-3.5 w-3.5 mr-2" />
+            Activities
+            {event.activitiesCount > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 text-xs bg-violet-100 text-violet-700 rounded-full">
+                {event.activitiesCount}
+              </span>
+            )}
+            <ChevronRight className="h-4 w-4 ml-auto group-hover/btn:translate-x-1 transition-transform" />
+          </Button>
+          <Button
+            onClick={onViewVolunteers}
+            variant="outline"
+            className="group/btn border-green-200 text-green-700 hover:bg-green-50 hover:border-green-300 text-sm"
+          >
+            <HandHeart className="h-3.5 w-3.5 mr-2" />
+            Volunteers
+            <ChevronRight className="h-4 w-4 ml-auto group-hover/btn:translate-x-1 transition-transform" />
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

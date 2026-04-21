@@ -9,6 +9,7 @@ import {
   CalendarDays,
   HandHeart,
   Sparkles,
+  ClipboardList,
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
@@ -24,6 +25,8 @@ interface SidebarProps {
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "events", label: "Events", icon: CalendarDays },
+  { id: "activities", label: "Activities", icon: Sparkles },
+  { id: "eventRequests", label: "Event Requests", icon: ClipboardList },
   { id: "volunteers", label: "Volunteers", icon: HandHeart },
   { id: "members", label: "Members", icon: Users },
 ];

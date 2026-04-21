@@ -27,6 +27,8 @@ public interface IEventManagementService
     Task<ServiceResult<EventRegistrationResponseDto>> RegisterForEventAsync(int eventId, int userId, string? notes = null);
     Task<ServiceResult> CancelRegistrationAsync(int eventId, int userId);
     Task<ServiceResult<bool>> IsUserRegisteredAsync(int eventId, int userId);
+    Task<ServiceResult<List<EventRegistrationRequestItemDto>>> GetPendingRegistrationRequestsAsync();
+    Task<ServiceResult> ReviewRegistrationRequestAsync(int registrationId, bool approve, int reviewedByUserId);
     Task<ServiceResult<List<EventRegistrationDto>>> GetEventRegistrationsAsync(int eventId);
     Task<ServiceResult> MarkAttendanceAsync(int registrationId, bool attended, int markedByUserId);
 
@@ -63,6 +65,9 @@ public interface IEventManagementService
 
     // Volunteer Management
     Task<ServiceResult<List<VolunteerOpportunityListDto>>> GetAllVolunteerOpportunitiesAsync();
+    Task<ServiceResult<EventVolunteerOpportunityDto>> AddVolunteerOpportunityAsync(int activityId, CreateVolunteerOpportunityDto dto);
+    Task<ServiceResult> DeleteVolunteerOpportunityAsync(int opportunityId);
+    Task<ServiceResult<List<PublicVolunteerOpportunityDto>>> GetPublicVolunteerOpportunitiesAsync(int eventId);
     Task<ServiceResult> ApplyForVolunteerAsync(int opportunityId, int userId, string? notes = null);
     Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, bool approve, int reviewedByUserId);
 }

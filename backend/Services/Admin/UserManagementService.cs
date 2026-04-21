@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.Admin;
 using UniVerse.Api.Models;
@@ -190,7 +191,28 @@ public class UserManagementService : IUserManagementService
         if (user == null)
             return ServiceResult.Fail("User not found.");
 
-        await _userRepo.DeleteAsync(userId);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            await RemoveUserRelatedDataAsync(userId);
+
+            _context.Users.Remove(user);
+            await _context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Failed to fully delete user {UserId} due to database constraints.", userId);
+            return ServiceResult.Fail("Failed to delete user because related records still exist.");
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Unexpected error while fully deleting user {UserId}.", userId);
+            return ServiceResult.Fail("Failed to delete user due to an unexpected error.");
+        }
 
         await _activityLogRepo.CreateAsync(new ActivityLog
         {
@@ -199,10 +221,180 @@ public class UserManagementService : IUserManagementService
             Action = "UserDeleted",
             EntityType = "User",
             EntityId = userId,
-            Details = $"User {user.Email} deleted by admin"
+            Details = $"User {user.Email} and related records deleted by admin"
         });
 
-        return ServiceResult.Ok("User deleted successfully.");
+        return ServiceResult.Ok("User and related records deleted successfully.");
+    }
+
+    private async Task RemoveUserRelatedDataAsync(int userId)
+    {
+        var eventMemberRequests = await _context.EventMemberRequests
+            .Where(x => x.UserId == userId || x.RequestedByUserId == userId || x.ReviewedByUserId == userId)
+            .ToListAsync();
+        if (eventMemberRequests.Count > 0)
+            _context.EventMemberRequests.RemoveRange(eventMemberRequests);
+
+        var mediaMemberRequests = await _context.MediaMemberRequests
+            .Where(x => x.UserId == userId || x.RequestedByUserId == userId || x.ReviewedByUserId == userId)
+            .ToListAsync();
+        if (mediaMemberRequests.Count > 0)
+            _context.MediaMemberRequests.RemoveRange(mediaMemberRequests);
+
+        var studySeatReports = await _context.StudySeatBookingReports
+            .Where(x => x.ReportedByUserId == userId)
+            .ToListAsync();
+        if (studySeatReports.Count > 0)
+            _context.StudySeatBookingReports.RemoveRange(studySeatReports);
+
+        var eventFunctions = await _context.EventFunctions
+            .Where(x => x.CreatedByUserId == userId)
+            .ToListAsync();
+        if (eventFunctions.Count > 0)
+            _context.EventFunctions.RemoveRange(eventFunctions);
+
+        var eventRegistrations = await _context.EventRegistrations
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (eventRegistrations.Count > 0)
+            _context.EventRegistrations.RemoveRange(eventRegistrations);
+
+        var volunteerApplications = await _context.EventVolunteerApplications
+            .Where(x => x.UserId == userId || x.ReviewedByUserId == userId)
+            .ToListAsync();
+        if (volunteerApplications.Count > 0)
+            _context.EventVolunteerApplications.RemoveRange(volunteerApplications);
+
+        var activityParticipants = await _context.ActivityParticipants
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (activityParticipants.Count > 0)
+            _context.ActivityParticipants.RemoveRange(activityParticipants);
+
+        var studySeatBookings = await _context.StudySeatBookings
+            .Where(x => x.BookedByUserId == userId)
+            .ToListAsync();
+        if (studySeatBookings.Count > 0)
+            _context.StudySeatBookings.RemoveRange(studySeatBookings);
+
+        var bookings = await _context.Bookings
+            .Where(x => x.StudentId == userId)
+            .ToListAsync();
+        if (bookings.Count > 0)
+            _context.Bookings.RemoveRange(bookings);
+
+        var sportsBookings = await _context.SportsBookings
+            .Where(x => x.StudentId == userId)
+            .ToListAsync();
+        if (sportsBookings.Count > 0)
+            _context.SportsBookings.RemoveRange(sportsBookings);
+
+        var supportTickets = await _context.SupportTickets
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (supportTickets.Count > 0)
+            _context.SupportTickets.RemoveRange(supportTickets);
+
+        var teamMemberships = await _context.TeamManagementMemberships
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (teamMemberships.Count > 0)
+            _context.TeamManagementMemberships.RemoveRange(teamMemberships);
+
+        var teamBookings = await _context.TeamFacilityBookings
+            .Where(x => x.UserId == userId || x.CreatedByUserId == userId)
+            .ToListAsync();
+        if (teamBookings.Count > 0)
+            _context.TeamFacilityBookings.RemoveRange(teamBookings);
+
+        var teamMatches = await _context.TeamMatches
+            .Where(x => x.CreatedByUserId == userId)
+            .ToListAsync();
+        if (teamMatches.Count > 0)
+            _context.TeamMatches.RemoveRange(teamMatches);
+
+        var teamPoints = await _context.TeamPoints
+            .Where(x => x.UserId == userId || x.UpdatedByUserId == userId)
+            .ToListAsync();
+        if (teamPoints.Count > 0)
+            _context.TeamPoints.RemoveRange(teamPoints);
+
+        var teamNotifications = await _context.TeamNotifications
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (teamNotifications.Count > 0)
+            _context.TeamNotifications.RemoveRange(teamNotifications);
+
+        var joinRequests = await _context.JoinRequests
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (joinRequests.Count > 0)
+            _context.JoinRequests.RemoveRange(joinRequests);
+
+        var sportsCouncilAttendance = await _context.AttendanceRecords
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (sportsCouncilAttendance.Count > 0)
+            _context.AttendanceRecords.RemoveRange(sportsCouncilAttendance);
+
+        var sportsCouncilPointsLogs = await _context.PointsLogs
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (sportsCouncilPointsLogs.Count > 0)
+            _context.PointsLogs.RemoveRange(sportsCouncilPointsLogs);
+
+        var sportsCouncilTeamMembers = await _context.TeamMembers
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (sportsCouncilTeamMembers.Count > 0)
+            _context.TeamMembers.RemoveRange(sportsCouncilTeamMembers);
+
+        var sportsCouncilEventParticipants = await _context.EventParticipants
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (sportsCouncilEventParticipants.Count > 0)
+            _context.EventParticipants.RemoveRange(sportsCouncilEventParticipants);
+
+        var studentMonthlyPoints = await _context.StudentMonthlyPoints
+            .Where(x => x.StudentId == userId)
+            .ToListAsync();
+        if (studentMonthlyPoints.Count > 0)
+            _context.StudentMonthlyPoints.RemoveRange(studentMonthlyPoints);
+
+        var studentSportPoints = await _context.StudentSportPoints
+            .Where(x => x.StudentId == userId)
+            .ToListAsync();
+        if (studentSportPoints.Count > 0)
+            _context.StudentSportPoints.RemoveRange(studentSportPoints);
+
+        var clubMemberships = await _context.ClubMemberships
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (clubMemberships.Count > 0)
+            _context.ClubMemberships.RemoveRange(clubMemberships);
+
+        var refreshTokens = await _context.RefreshTokens
+            .Where(x => x.UserType == "User" && x.UserId == userId)
+            .ToListAsync();
+        if (refreshTokens.Count > 0)
+            _context.RefreshTokens.RemoveRange(refreshTokens);
+
+        var loginLogs = await _context.LoginLogs
+            .Where(x => x.UserType == "User" && x.UserId == userId)
+            .ToListAsync();
+        if (loginLogs.Count > 0)
+            _context.LoginLogs.RemoveRange(loginLogs);
+
+        var teamsToSanitize = await _context.TeamManagementTeams
+            .Where(x => x.CaptainUserId == userId || x.CoachUserId == userId)
+            .ToListAsync();
+        foreach (var team in teamsToSanitize)
+        {
+            if (team.CaptainUserId == userId)
+                team.CaptainUserId = null;
+            if (team.CoachUserId == userId)
+                team.CoachUserId = null;
+        }
     }
 
     public async Task<ServiceResult<DashboardStatsDto>> GetDashboardStatsAsync()

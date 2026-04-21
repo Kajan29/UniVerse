@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 const statusStyle: Record<string, { className: string; icon: React.ElementType; label: string }> = {
+  pending: { className: "bg-amber-500/10 text-amber-600 border-amber-500/20", icon: Clock, label: "Pending" },
   confirmed: { className: "bg-green-500/10 text-green-500 border-green-500/20", icon: CheckCircle2, label: "Confirmed" },
   cancelled: { className: "bg-red-500/10 text-red-500 border-red-500/20", icon: XCircle, label: "Cancelled" },
 };
@@ -292,7 +293,7 @@ export const BookingsPage = () => {
             <div className="px-5 py-8 text-sm text-center text-muted-foreground">No bookings yet.</div>
           )}
           {bookingRows.map((booking) => {
-            const mappedStatus = statusStyle[booking.status] ?? statusStyle.confirmed;
+            const mappedStatus = statusStyle[booking.status] ?? statusStyle.pending;
             const Icon = mappedStatus.icon;
             const start = new Date(booking.startTimeUtc);
             const end = new Date(booking.endTimeUtc);
@@ -355,7 +356,7 @@ export const BookingsPage = () => {
               )}
 
               {bookingRows.map((booking, index) => {
-                const mappedStatus = statusStyle[booking.status] ?? statusStyle.confirmed;
+                const mappedStatus = statusStyle[booking.status] ?? statusStyle.pending;
                 const Icon = mappedStatus.icon;
                 const start = new Date(booking.startTimeUtc);
                 const end = new Date(booking.endTimeUtc);

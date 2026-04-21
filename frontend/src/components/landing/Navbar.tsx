@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, GraduationCap, User, Bell } from "lucide-react";
+import { Menu, X, User, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { studyAreaBookingService } from "@/services/studyAreaBookingService";
 import { bookingNotificationService, type BookingNotificationItem } from "@/services/bookingNotificationService";
+import BrandLogo from "../common/BrandLogo";
 
 const navLinks = [
   { label: "Home", path: "/" },
@@ -201,12 +202,7 @@ const Navbar = () => {
     <nav className="fixed top-0 left-0 right-0 z-50 bg-navy">
       <div className="container mx-auto flex items-center h-16 px-4">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-2 shrink-0">
-          <GraduationCap className="h-7 w-7 text-primary" />
-          <span className="text-xl font-bold text-navy-foreground font-display">
-            <span className="text-primary">U</span>NIVERSE
-          </span>
-        </Link>
+        <BrandLogo to="/" className="shrink-0" compact showTagline={false} textClassName="text-navy-foreground" />
 
         {/* Desktop Nav - Centered */}
         <div className="hidden lg:flex items-center justify-center flex-1 gap-1">

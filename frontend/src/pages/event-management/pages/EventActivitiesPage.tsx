@@ -15,11 +15,11 @@ import type {
   EventActivity,
   ActivityParticipant,
 } from "../../../types/eventManagement";
-import { ACTIVITY_CATEGORIES } from "../../../types/eventManagement";
 
 interface EventActivitiesPageProps {
   eventId: number;
   onBack: () => void;
+  onManageVolunteers: (eventId: number) => void;
 }
 
 const activityTypeConfig = {
@@ -56,7 +56,7 @@ const VOLUNTEER_PRESETS = [
   { label: "Technical", icon: Settings2, color: "text-violet-600" },
 ];
 
-export const EventActivitiesPage = ({ eventId, onBack }: EventActivitiesPageProps) => {
+export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: EventActivitiesPageProps) => {
   const [event, setEvent] = useState<EventFunctionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -178,15 +178,25 @@ export const EventActivitiesPage = ({ eventId, onBack }: EventActivitiesPageProp
           </Button>
           <div>
             <h2 className="text-2xl font-bold text-foreground">{event.name}</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">Activities & Volunteer Management</p>
+            <p className="text-sm text-muted-foreground mt-0.5">Activities Management</p>
+            <p className="text-xs text-muted-foreground mt-1">Volunteer approvals and role-level review are available in the dedicated Volunteers page.</p>
           </div>
         </div>
-        <Button
-          onClick={() => setShowAddModal(true)}
-          className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-lg"
-        >
-          <Plus className="h-4 w-4 mr-2" /> Add Activity
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => onManageVolunteers(event.id)}
+            variant="outline"
+            className="border-green-200 text-green-700 hover:bg-green-50 hover:border-green-300"
+          >
+            <HandHeart className="h-4 w-4 mr-2" /> Manage Volunteers
+          </Button>
+          <Button
+            onClick={() => setShowAddModal(true)}
+            className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-lg"
+          >
+            <Plus className="h-4 w-4 mr-2" /> Add Activity
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -243,11 +253,22 @@ export const EventActivitiesPage = ({ eventId, onBack }: EventActivitiesPageProp
               <Play className="h-12 w-12 mx-auto text-muted-foreground/40 mb-4" />
               <h4 className="font-semibold text-foreground mb-2">No Activities Yet</h4>
               <p className="text-sm text-muted-foreground mb-4">
-                Add activities like Group Song, Dance, Decoration setup, etc.
+                {event.registrationRequired
+                  ? "This event currently has registration enabled but no activities. Add the first activity to start volunteer planning."
+                  : "Add activities like Group Song, Dance, Decoration setup, etc."}
               </p>
-              <Button onClick={() => setShowAddModal(true)} variant="outline">
-                <Plus className="h-4 w-4 mr-2" /> Add First Activity
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button onClick={() => setShowAddModal(true)} variant="outline">
+                  <Plus className="h-4 w-4 mr-2" /> Add First Activity
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => onManageVolunteers(event.id)}
+                  className="border-green-200 text-green-700 hover:bg-green-50"
+                >
+                  <HandHeart className="h-4 w-4 mr-2" /> Open Volunteers Page
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ) : (
@@ -484,6 +505,8 @@ export const EventActivitiesPage = ({ eventId, onBack }: EventActivitiesPageProp
       {showAddModal && (
         <AddActivityModal
           eventId={eventId}
+          eventDate={event.eventDate}
+          eventEndDate={event.endDate}
           onClose={() => setShowAddModal(false)}
           onCreated={() => { setShowAddModal(false); loadEvent(); }}
         />
@@ -506,60 +529,68 @@ export const EventActivitiesPage = ({ eventId, onBack }: EventActivitiesPageProp
 // ─────────────────────────────────────────────────────────────────────────────
 interface AddActivityModalProps {
   eventId: number;
+  eventDate: string;
+  eventEndDate?: string;
   onClose: () => void;
   onCreated: () => void;
 }
 
-const AddActivityModal = ({ eventId, onClose, onCreated }: AddActivityModalProps) => {
+const AddActivityModal = ({ eventId, eventDate, eventEndDate, onClose, onCreated }: AddActivityModalProps) => {
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("Performance");
   const [description, setDescription] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
   const [activityType, setActivityType] = useState<"Group" | "Single">("Group");
   const [maxParticipants, setMaxParticipants] = useState("0");
-
-  const [volunteerRole, setVolunteerRole] = useState("");
-  const [volunteerNotes, setVolunteerNotes] = useState("");
-  const [volunteerCount, setVolunteerCount] = useState("1");
-  const [volunteers, setVolunteers] = useState<{ roleName: string; notes: string; neededCount: number }[]>([]);
 
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
-  const addVolunteer = () => {
-    if (!volunteerRole.trim()) return;
-    setVolunteers((prev) => [
-      ...prev,
-      { roleName: volunteerRole.trim(), notes: volunteerNotes.trim(), neededCount: parseInt(volunteerCount) || 1 },
-    ]);
-    setVolunteerRole("");
-    setVolunteerNotes("");
-    setVolunteerCount("1");
+  const toLocalDateTimePayload = (value: Date) => {
+    const pad = (num: number) => String(num).padStart(2, "0");
+    return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`;
   };
 
-  const addPreset = (preset: string) => {
-    if (volunteers.find((v) => v.roleName === preset)) return;
-    setVolunteers((prev) => [...prev, { roleName: preset, notes: "", neededCount: 1 }]);
-  };
+  const hasTimezoneInfo = (value: string) => /z$|[+-]\d{2}:\d{2}$/i.test(value);
 
   const handleCreate = async () => {
-    if (!name || !startTime || !endTime) {
-      setError("Activity name, start time and end time are required.");
+    if (!name.trim()) {
+      setError("Activity name is required.");
       return;
     }
+
+    const startDate = new Date(eventDate);
+    if (Number.isNaN(startDate.getTime())) {
+      setError("Invalid event schedule. Please refresh and try again.");
+      return;
+    }
+
+    let endDate = eventEndDate ? new Date(eventEndDate) : new Date(startDate.getTime() + 60 * 60 * 1000);
+    if (Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+      endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+    }
+
+    const useTimezonePayload = hasTimezoneInfo(eventDate) || (eventEndDate ? hasTimezoneInfo(eventEndDate) : false);
+    const startTimePayload = useTimezonePayload ? startDate.toISOString() : toLocalDateTimePayload(startDate);
+    const endTimePayload = useTimezonePayload ? endDate.toISOString() : toLocalDateTimePayload(endDate);
+
+    const parsedMaxParticipants = parseInt(maxParticipants, 10);
+    const computedMaxParticipants = activityType === "Group"
+      ? Number.isNaN(parsedMaxParticipants)
+        ? 0
+        : Math.max(0, parsedMaxParticipants)
+      : 0;
+
     setCreating(true);
     setError("");
     try {
       await eventManagementService.createActivity(eventId, {
-        name,
-        category,
+        name: name.trim(),
+        category: "Other",
         description,
-        startTime: new Date(startTime).toISOString(),
-        endTime: new Date(endTime).toISOString(),
+        startTime: startTimePayload,
+        endTime: endTimePayload,
         activityType,
-        maxParticipants: parseInt(maxParticipants) || 0,
-        volunteerOpportunities: volunteers,
+        maxParticipants: computedMaxParticipants,
+        volunteerOpportunities: [],
       });
       onCreated();
     } catch (err: any) {
@@ -634,47 +665,19 @@ const AddActivityModal = ({ eventId, onClose, onCreated }: AddActivityModalProps
                 className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
               />
             </div>
-            <div>
-              <label className="text-sm font-medium text-foreground">Category</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
-              >
-                {ACTIVITY_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground">Max Participants</label>
-              <input
-                type="number"
-                value={maxParticipants}
-                onChange={(e) => setMaxParticipants(e.target.value)}
-                min="0"
-                placeholder="0 = unlimited"
-                className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground">Start Time *</label>
-              <input
-                type="datetime-local"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground">End Time *</label>
-              <input
-                type="datetime-local"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
-              />
-            </div>
+            {activityType === "Group" && (
+              <div>
+                <label className="text-sm font-medium text-foreground">Max Participants</label>
+                <input
+                  type="number"
+                  value={maxParticipants}
+                  onChange={(e) => setMaxParticipants(e.target.value)}
+                  min="0"
+                  placeholder="0 = unlimited"
+                  className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
+                />
+              </div>
+            )}
             <div className="md:col-span-2">
               <label className="text-sm font-medium text-foreground">Description</label>
               <textarea
@@ -686,88 +689,6 @@ const AddActivityModal = ({ eventId, onClose, onCreated }: AddActivityModalProps
               />
             </div>
           </div>
-
-          {/* Volunteer Opportunities */}
-          <div className="border border-green-200 rounded-xl p-4 bg-green-50/50">
-            <h4 className="font-semibold text-foreground mb-3 text-sm flex items-center gap-2">
-              <HandHeart className="h-4 w-4 text-green-600" />
-              Volunteer Roles Needed
-            </h4>
-
-            {/* Quick presets */}
-            <div className="flex flex-wrap gap-2 mb-3">
-              {VOLUNTEER_PRESETS.map((p) => {
-                const Icon = p.icon;
-                const already = volunteers.find((v) => v.roleName === p.label);
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => addPreset(p.label)}
-                    disabled={!!already}
-                    className={cn(
-                      "flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-all",
-                      already
-                        ? "bg-green-200 text-green-800 border-green-300 cursor-default"
-                        : "bg-white border-gray-200 hover:border-green-400 hover:bg-green-50 cursor-pointer"
-                    )}
-                  >
-                    <Icon className={cn("h-3.5 w-3.5", already ? "text-green-700" : p.color)} />
-                    {p.label}
-                    {already && <CheckCircle2 className="h-3 w-3 text-green-700" />}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Custom role input */}
-            <div className="grid grid-cols-[1fr_80px_auto] gap-2">
-              <input
-                value={volunteerRole}
-                onChange={(e) => setVolunteerRole(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addVolunteer()}
-                placeholder="Custom role name..."
-                className="h-9 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-              />
-              <input
-                type="number"
-                value={volunteerCount}
-                onChange={(e) => setVolunteerCount(e.target.value)}
-                min="1"
-                placeholder="Count"
-                className="h-9 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-              />
-              <Button onClick={addVolunteer} variant="outline" size="sm" className="h-9 border-green-300 text-green-700 hover:bg-green-50">
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-
-            {/* Added roles */}
-            {volunteers.length > 0 && (
-              <div className="mt-3 space-y-2">
-                {volunteers.map((vol, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between p-2.5 bg-white rounded-lg border border-green-200"
-                  >
-                    <div className="flex items-center gap-2">
-                      <HandHeart className="h-4 w-4 text-green-600" />
-                      <span className="text-sm text-green-800 font-medium">{vol.roleName}</span>
-                      <span className="text-xs text-green-600 bg-green-100 px-2 py-0.5 rounded-full">
-                        {vol.neededCount} needed
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => setVolunteers((prev) => prev.filter((_, i) => i !== index))}
-                      className="text-red-400 hover:text-red-600 transition-colors"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Footer */}
@@ -775,7 +696,7 @@ const AddActivityModal = ({ eventId, onClose, onCreated }: AddActivityModalProps
           <Button variant="outline" onClick={onClose} disabled={creating}>Cancel</Button>
           <Button
             onClick={handleCreate}
-            disabled={creating || !name || !startTime || !endTime}
+            disabled={creating || !name.trim()}
             className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white"
           >
             {creating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}

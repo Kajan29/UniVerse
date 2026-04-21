@@ -12,12 +12,15 @@ import type {
   UpdateEventFunctionPayload,
   PublicEvent,
   EventRegistration,
+  EventRegistrationRequest,
   EventRegistrationResponse,
+  EventRegistrationStatusResponse,
   EventActivity,
   CreateEventActivityPayload,
   UpdateEventActivityPayload,
   ActivityParticipant,
   MyJoinRequestStatus,
+  PublicVolunteerOpportunity,
 } from '../types/eventManagement';
 
 const BASE_URL = '/event-management';
@@ -75,6 +78,16 @@ export const eventManagementService = {
     return response.data;
   },
 
+  getRegistrationRequests: async (): Promise<EventRegistrationRequest[]> => {
+    const response = await api.get(`${BASE_URL}/registration-requests`);
+    return response.data;
+  },
+
+  reviewRegistrationRequest: async (registrationId: number, approve: boolean): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/registrations/${registrationId}/review`, { approve });
+    return response.data;
+  },
+
   markAttendance: async (registrationId: number, attended: boolean): Promise<{ message: string }> => {
     const response = await api.post(`${BASE_URL}/registrations/${registrationId}/attendance`, { attended });
     return response.data;
@@ -125,9 +138,14 @@ export const eventManagementService = {
     return response.data;
   },
 
-  checkRegistrationStatus: async (eventId: number): Promise<boolean> => {
+  checkRegistrationStatus: async (eventId: number): Promise<EventRegistrationStatusResponse> => {
     const response = await api.get(`${BASE_URL}/events/${eventId}/registration-status`);
-    return response.data.isRegistered;
+    return response.data;
+  },
+
+  getPublicVolunteerOpportunities: async (eventId: number): Promise<PublicVolunteerOpportunity[]> => {
+    const response = await api.get(`${BASE_URL}/public/events/${eventId}/volunteer-opportunities`);
+    return response.data;
   },
 
   // Members Management

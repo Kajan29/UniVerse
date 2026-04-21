@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../common/BrandLogo';
 
 // Club dashboard paths mapping
 const clubDashboardPaths: Record<string, { path: string; label: string; icon: string }> = {
@@ -80,10 +81,11 @@ function DashboardLayout({ children }: DashboardLayoutProps) {
       <aside className="dashboard-sidebar">
         {/* Brand */}
         <div className="sidebar-brand">
-          <div className="sidebar-brand-icon" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', borderRadius: '12px', padding: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ fontSize: '1.5rem' }}>🎓</span>
-          </div>
-          <span className="sidebar-brand-text" style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', fontWeight: 800, letterSpacing: '-0.02em' }}>UniVerse</span>
+          <BrandLogo
+            to="/"
+            compact
+            textClassName="text-white"
+          />
         </div>
 
         {/* User Card */}

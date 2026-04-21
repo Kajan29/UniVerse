@@ -29,7 +29,7 @@ public class EventManagementService : IEventManagementService
             TotalActivities = await _context.EventActivities.CountAsync(),
             OpenVolunteerRoles = await _context.EventVolunteerOpportunities.CountAsync(v => v.Status == VolunteerOpportunityStatus.Open),
             PendingMemberRequests = await _context.EventMemberRequests.CountAsync(r => r.Status == EventMemberRequestStatus.Pending),
-            TotalRegistrations = await _context.EventRegistrations.CountAsync(r => r.Status == "Registered"),
+            TotalRegistrations = await _context.EventRegistrations.CountAsync(r => r.Status == EventRegistrationStatus.Registered),
             FeaturedEvents = await _context.EventFunctions.CountAsync(e => e.IsFeatured && e.EventDate >= now)
         };
 
@@ -60,7 +60,7 @@ public class EventManagementService : IEventManagementService
                 ImageUrl = f.ImageUrl,
                 ThumbnailUrl = f.ThumbnailUrl,
                 MaxAttendees = f.MaxAttendees,
-                CurrentAttendees = f.Registrations.Count(r => r.Status == "Registered"),
+                CurrentAttendees = f.Registrations.Count(r => r.Status == EventRegistrationStatus.Registered),
                 RegistrationRequired = f.RegistrationRequired,
                 RegistrationDeadline = f.RegistrationDeadline,
                 IsFeatured = f.IsFeatured,
@@ -335,18 +335,22 @@ public class EventManagementService : IEventManagementService
         if (function.RegistrationDeadline.HasValue && now > function.RegistrationDeadline.Value)
             return ServiceResult<EventRegistrationResponseDto>.Fail("Registration deadline has passed.");
 
-        if (function.MaxAttendees > 0 && function.Registrations.Count(r => r.Status == "Registered") >= function.MaxAttendees)
+        if (function.MaxAttendees > 0 && function.Registrations.Count(r => r.Status == EventRegistrationStatus.Registered) >= function.MaxAttendees)
             return ServiceResult<EventRegistrationResponseDto>.Fail("This event is full.");
 
         var existingReg = await _context.EventRegistrations.FirstOrDefaultAsync(r => r.EventFunctionId == eventId && r.UserId == userId);
         if (existingReg != null)
         {
-            if (existingReg.Status == "Registered")
-                return ServiceResult<EventRegistrationResponseDto>.Fail("You are already registered for this event.");
+            if (existingReg.Status == EventRegistrationStatus.Pending)
+                return ServiceResult<EventRegistrationResponseDto>.Fail("You already have a pending request for this event.");
 
-            existingReg.Status = "Registered";
+            if (existingReg.Status == EventRegistrationStatus.Registered || existingReg.Status == EventRegistrationStatus.Attended)
+                return ServiceResult<EventRegistrationResponseDto>.Fail("You are already approved for this event.");
+
+            existingReg.Status = EventRegistrationStatus.Pending;
             existingReg.RegisteredAt = now;
             existingReg.Notes = notes;
+            existingReg.AttendedAt = null;
         }
         else
         {
@@ -355,7 +359,7 @@ public class EventManagementService : IEventManagementService
                 EventFunctionId = eventId,
                 UserId = userId,
                 RegisteredAt = now,
-                Status = "Registered",
+                Status = EventRegistrationStatus.Pending,
                 Notes = notes
             };
             _context.EventRegistrations.Add(existingReg);
@@ -368,7 +372,7 @@ public class EventManagementService : IEventManagementService
             RegistrationId = existingReg.Id,
             EventId = eventId,
             EventName = function.Name,
-            Status = "Registered",
+            Status = EventRegistrationStatus.Pending,
             RegisteredAt = existingReg.RegisteredAt
         });
     }
@@ -379,7 +383,11 @@ public class EventManagementService : IEventManagementService
         if (registration == null)
             return ServiceResult.Fail("Registration not found.");
 
-        registration.Status = "Cancelled";
+        if (registration.Status == EventRegistrationStatus.Cancelled)
+            return ServiceResult.Fail("Registration is already cancelled.");
+
+        registration.Status = EventRegistrationStatus.Cancelled;
+        registration.AttendedAt = null;
         await _context.SaveChangesAsync();
 
         return ServiceResult.Ok("Registration cancelled successfully.");
@@ -387,24 +395,96 @@ public class EventManagementService : IEventManagementService
 
     public async Task<ServiceResult<bool>> IsUserRegisteredAsync(int eventId, int userId)
     {
-        var isRegistered = await _context.EventRegistrations.AnyAsync(r => r.EventFunctionId == eventId && r.UserId == userId && r.Status == "Registered");
+        var isRegistered = await _context.EventRegistrations.AnyAsync(r =>
+            r.EventFunctionId == eventId &&
+            r.UserId == userId &&
+            r.Status == EventRegistrationStatus.Registered);
         return ServiceResult<bool>.Ok(isRegistered);
+    }
+
+    public async Task<ServiceResult<List<EventRegistrationRequestItemDto>>> GetPendingRegistrationRequestsAsync()
+    {
+        var requests = await _context.EventRegistrations
+            .AsNoTracking()
+            .Include(r => r.EventFunction)
+            .Include(r => r.User)
+            .Where(r => r.Status == EventRegistrationStatus.Pending)
+            .OrderByDescending(r => r.RegisteredAt)
+            .Select(r => new EventRegistrationRequestItemDto
+            {
+                RegistrationId = r.Id,
+                EventId = r.EventFunctionId,
+                EventName = r.EventFunction != null ? r.EventFunction.Name : "Unknown Event",
+                UserId = r.UserId,
+                UserName = r.User != null ? $"{r.User.FirstName} {r.User.LastName}".Trim() : "Unknown",
+                UserEmail = r.User != null ? r.User.Email : string.Empty,
+                StudentId = r.User != null ? r.User.StudentId : null,
+                Notes = r.Notes,
+                RequestedAt = r.RegisteredAt,
+                Status = r.Status
+            })
+            .ToListAsync();
+
+        return ServiceResult<List<EventRegistrationRequestItemDto>>.Ok(requests);
+    }
+
+    public async Task<ServiceResult> ReviewRegistrationRequestAsync(int registrationId, bool approve, int reviewedByUserId)
+    {
+        var registration = await _context.EventRegistrations
+            .Include(r => r.EventFunction)
+            .FirstOrDefaultAsync(r => r.Id == registrationId);
+
+        if (registration == null)
+            return ServiceResult.Fail("Registration request not found.");
+
+        if (registration.Status != EventRegistrationStatus.Pending)
+            return ServiceResult.Fail("Only pending registration requests can be reviewed.");
+
+        var eventFunction = registration.EventFunction;
+        if (eventFunction == null)
+            return ServiceResult.Fail("Event not found for this request.");
+
+        if (approve)
+        {
+            if (eventFunction.MaxAttendees > 0)
+            {
+                var confirmedCount = await _context.EventRegistrations.CountAsync(r =>
+                    r.EventFunctionId == eventFunction.Id && r.Status == EventRegistrationStatus.Registered);
+
+                if (confirmedCount >= eventFunction.MaxAttendees)
+                    return ServiceResult.Fail("Cannot approve. Event has reached max attendee limit.");
+            }
+
+            registration.Status = EventRegistrationStatus.Registered;
+        }
+        else
+        {
+            registration.Status = EventRegistrationStatus.Rejected;
+        }
+
+        registration.AttendedAt = null;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Ok(approve ? "Event request approved." : "Event request rejected.");
     }
 
     public async Task<ServiceResult<List<EventRegistrationDto>>> GetEventRegistrationsAsync(int eventId)
     {
         var registrations = await _context.EventRegistrations
             .AsNoTracking()
+            .Include(r => r.EventFunction)
             .Include(r => r.User)
             .Where(r => r.EventFunctionId == eventId)
             .OrderByDescending(r => r.RegisteredAt)
             .Select(r => new EventRegistrationDto
             {
                 Id = r.Id,
+                EventId = r.EventFunctionId,
+                EventName = r.EventFunction != null ? r.EventFunction.Name : string.Empty,
                 UserId = r.UserId,
                 UserName = (r.User!.FirstName + " " + r.User.LastName).Trim(),
                 UserEmail = r.User!.Email,
                 StudentId = r.User.StudentId,
+                Notes = r.Notes,
                 RegisteredAt = r.RegisteredAt,
                 Status = r.Status,
                 AttendedAt = r.AttendedAt
@@ -420,7 +500,10 @@ public class EventManagementService : IEventManagementService
         if (registration == null)
             return ServiceResult.Fail("Registration not found.");
 
-        registration.Status = attended ? "Attended" : "NoShow";
+        if (registration.Status != EventRegistrationStatus.Registered && registration.Status != EventRegistrationStatus.Attended)
+            return ServiceResult.Fail("Only approved registrations can be marked for attendance.");
+
+        registration.Status = attended ? EventRegistrationStatus.Attended : EventRegistrationStatus.NoShow;
         registration.AttendedAt = attended ? DateTime.UtcNow : null;
 
         await _context.SaveChangesAsync();
@@ -796,11 +879,43 @@ public class EventManagementService : IEventManagementService
         if (function == null)
             return ServiceResult<EventActivityDto>.Fail("Event not found.");
 
+        var normalizedCategory = string.IsNullOrWhiteSpace(dto.Category)
+            ? EventCategory.Other
+            : dto.Category.Trim();
+
+        var normalizedStartTime = dto.StartTime == default
+            ? function.EventDate
+            : dto.StartTime;
+
+        var normalizedEndTime = dto.EndTime == default
+            ? (function.EndDate.HasValue && function.EndDate.Value > function.EventDate
+                ? function.EndDate.Value
+                : function.EventDate.AddHours(1))
+            : dto.EndTime;
+
+        // Handle common frontend timezone serialization drift without rejecting a valid activity.
+        if (normalizedStartTime < function.EventDate && function.EventDate - normalizedStartTime <= TimeSpan.FromHours(18))
+        {
+            normalizedStartTime = function.EventDate;
+        }
+
+        if (function.EndDate.HasValue && normalizedEndTime > function.EndDate.Value && normalizedEndTime - function.EndDate.Value <= TimeSpan.FromHours(18))
+        {
+            normalizedEndTime = function.EndDate.Value;
+        }
+
+        if (normalizedEndTime <= normalizedStartTime)
+        {
+            normalizedEndTime = function.EndDate.HasValue && function.EndDate.Value > normalizedStartTime
+                ? function.EndDate.Value
+                : normalizedStartTime.AddHours(1);
+        }
+
         var activityValidation = ValidateActivity(
             dto.Name,
-            dto.Category,
-            dto.StartTime,
-            dto.EndTime,
+            normalizedCategory,
+            normalizedStartTime,
+            normalizedEndTime,
             dto.ActivityType,
             dto.MaxParticipants,
             dto.VolunteerOpportunities,
@@ -815,10 +930,10 @@ public class EventManagementService : IEventManagementService
         {
             EventFunctionId = functionId,
             Name = dto.Name.Trim(),
-            Category = dto.Category.Trim(),
+            Category = normalizedCategory,
             Description = dto.Description?.Trim() ?? string.Empty,
-            StartTime = dto.StartTime,
-            EndTime = dto.EndTime,
+            StartTime = normalizedStartTime,
+            EndTime = normalizedEndTime,
             ActivityType = dto.ActivityType ?? Models.ActivityType.Group,
             MaxParticipants = dto.MaxParticipants,
             Status = "Planning",
@@ -998,6 +1113,7 @@ public class EventManagementService : IEventManagementService
         var opportunities = await _context.EventVolunteerOpportunities
             .AsNoTracking()
             .Include(v => v.EventActivity).ThenInclude(a => a!.EventFunction)
+            .Include(v => v.Applications).ThenInclude(a => a.User)
             .OrderByDescending(v => v.EventActivity!.EventFunction!.EventDate)
             .ThenBy(v => v.EventActivity!.StartTime)
             .ToListAsync();
@@ -1014,15 +1130,126 @@ public class EventManagementService : IEventManagementService
             NeededCount = v.NeededCount,
             ConfirmedCount = v.ConfirmedCount,
             Status = v.Status,
-            Applications = new List<VolunteerApplicationDto>()
+            Applications = v.Applications
+                .OrderByDescending(a => a.AppliedAt)
+                .Select(a => new VolunteerApplicationDto
+                {
+                    Id = a.Id,
+                    UserId = a.UserId,
+                    UserName = a.User != null ? $"{a.User.FirstName} {a.User.LastName}".Trim() : "Unknown",
+                    UserEmail = a.User != null ? a.User.Email : string.Empty,
+                    StudentId = a.User?.StudentId,
+                    Notes = a.Notes,
+                    AppliedAt = a.AppliedAt,
+                    Status = a.Status
+                })
+                .ToList()
         }).ToList();
 
         return ServiceResult<List<VolunteerOpportunityListDto>>.Ok(result);
     }
 
+    public async Task<ServiceResult<EventVolunteerOpportunityDto>> AddVolunteerOpportunityAsync(int activityId, CreateVolunteerOpportunityDto dto)
+    {
+        var activity = await _context.EventActivities
+            .Include(a => a.VolunteerOpportunities)
+            .FirstOrDefaultAsync(a => a.Id == activityId);
+
+        if (activity == null)
+            return ServiceResult<EventVolunteerOpportunityDto>.Fail("Activity not found.");
+
+        if (string.IsNullOrWhiteSpace(dto.RoleName))
+            return ServiceResult<EventVolunteerOpportunityDto>.Fail("Volunteer role name is required.");
+
+        if (dto.NeededCount < 1 || dto.NeededCount > 200)
+            return ServiceResult<EventVolunteerOpportunityDto>.Fail("Needed count must be between 1 and 200.");
+
+        var exists = activity.VolunteerOpportunities.Any(v =>
+            v.RoleName.ToLower() == dto.RoleName.Trim().ToLower() &&
+            v.Status != VolunteerOpportunityStatus.Closed);
+
+        if (exists)
+            return ServiceResult<EventVolunteerOpportunityDto>.Fail("A similar open volunteer role already exists for this activity.");
+
+        var opportunity = new EventVolunteerOpportunity
+        {
+            EventActivityId = activityId,
+            RoleName = dto.RoleName.Trim(),
+            Notes = dto.Notes?.Trim() ?? string.Empty,
+            NeededCount = dto.NeededCount,
+            ConfirmedCount = 0,
+            Status = VolunteerOpportunityStatus.Open
+        };
+
+        _context.EventVolunteerOpportunities.Add(opportunity);
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<EventVolunteerOpportunityDto>.Ok(new EventVolunteerOpportunityDto
+        {
+            Id = opportunity.Id,
+            RoleName = opportunity.RoleName,
+            Notes = opportunity.Notes,
+            NeededCount = opportunity.NeededCount,
+            ConfirmedCount = opportunity.ConfirmedCount,
+            Status = opportunity.Status
+        });
+    }
+
+    public async Task<ServiceResult> DeleteVolunteerOpportunityAsync(int opportunityId)
+    {
+        var opportunity = await _context.EventVolunteerOpportunities
+            .FirstOrDefaultAsync(v => v.Id == opportunityId);
+
+        if (opportunity == null)
+            return ServiceResult.Fail("Volunteer opportunity not found.");
+
+        _context.EventVolunteerOpportunities.Remove(opportunity);
+        await _context.SaveChangesAsync();
+        return ServiceResult.Ok("Volunteer role deleted successfully.");
+    }
+
+    public async Task<ServiceResult<List<PublicVolunteerOpportunityDto>>> GetPublicVolunteerOpportunitiesAsync(int eventId)
+    {
+        var eventExists = await _context.EventFunctions
+            .AsNoTracking()
+            .AnyAsync(f => f.Id == eventId && f.IsPublic && f.Status != EventFunctionStatus.Cancelled);
+
+        if (!eventExists)
+            return ServiceResult<List<PublicVolunteerOpportunityDto>>.Fail("Event not found.");
+
+        var opportunities = await _context.EventVolunteerOpportunities
+            .AsNoTracking()
+            .Include(v => v.EventActivity)
+            .Where(v =>
+                v.EventActivity != null &&
+                v.EventActivity.EventFunctionId == eventId &&
+                v.Status == VolunteerOpportunityStatus.Open &&
+                v.ConfirmedCount < v.NeededCount)
+            .OrderBy(v => v.EventActivity!.StartTime)
+            .ThenBy(v => v.RoleName)
+            .Select(v => new PublicVolunteerOpportunityDto
+            {
+                Id = v.Id,
+                ActivityId = v.EventActivityId,
+                ActivityName = v.EventActivity != null ? v.EventActivity.Name : "Activity",
+                RoleName = v.RoleName,
+                Notes = v.Notes,
+                NeededCount = v.NeededCount,
+                ConfirmedCount = v.ConfirmedCount,
+                AvailableSlots = Math.Max(0, v.NeededCount - v.ConfirmedCount),
+                Status = v.Status
+            })
+            .ToListAsync();
+
+        return ServiceResult<List<PublicVolunteerOpportunityDto>>.Ok(opportunities);
+    }
+
     public async Task<ServiceResult> ApplyForVolunteerAsync(int opportunityId, int userId, string? notes = null)
     {
-        var opportunity = await _context.EventVolunteerOpportunities.FindAsync(opportunityId);
+        var opportunity = await _context.EventVolunteerOpportunities
+            .Include(v => v.Applications)
+            .FirstOrDefaultAsync(v => v.Id == opportunityId);
+
         if (opportunity == null)
             return ServiceResult.Fail("Volunteer opportunity not found.");
 
@@ -1032,17 +1259,80 @@ public class EventManagementService : IEventManagementService
         if (opportunity.ConfirmedCount >= opportunity.NeededCount)
             return ServiceResult.Fail("This volunteer opportunity is full.");
 
-        opportunity.ConfirmedCount++;
-        if (opportunity.ConfirmedCount >= opportunity.NeededCount)
-            opportunity.Status = VolunteerOpportunityStatus.Closed;
+        var existingApplication = opportunity.Applications.FirstOrDefault(a => a.UserId == userId);
+
+        if (existingApplication != null)
+        {
+            if (existingApplication.Status == EventVolunteerApplicationStatus.Pending)
+                return ServiceResult.Fail("You already have a pending volunteer request for this role.");
+
+            if (existingApplication.Status == EventVolunteerApplicationStatus.Approved)
+                return ServiceResult.Fail("You are already approved for this volunteer role.");
+
+            existingApplication.Status = EventVolunteerApplicationStatus.Pending;
+            existingApplication.Notes = notes?.Trim();
+            existingApplication.AppliedAt = DateTime.UtcNow;
+            existingApplication.ReviewedByUserId = null;
+            existingApplication.ReviewedAt = null;
+        }
+        else
+        {
+            var application = new EventVolunteerApplication
+            {
+                EventVolunteerOpportunityId = opportunityId,
+                UserId = userId,
+                Notes = notes?.Trim(),
+                Status = EventVolunteerApplicationStatus.Pending,
+                AppliedAt = DateTime.UtcNow
+            };
+            _context.EventVolunteerApplications.Add(application);
+        }
+
+        if (opportunity.ConfirmedCount < opportunity.NeededCount)
+            opportunity.Status = VolunteerOpportunityStatus.Open;
 
         await _context.SaveChangesAsync();
-        return ServiceResult.Ok("Successfully applied for volunteer opportunity.");
+        return ServiceResult.Ok("Volunteer request submitted successfully. Awaiting review.");
     }
 
-    public Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, bool approve, int reviewedByUserId)
+    public async Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, bool approve, int reviewedByUserId)
     {
-        return Task.FromResult(ServiceResult.Ok("Application reviewed."));
+        var application = await _context.EventVolunteerApplications
+            .Include(a => a.EventVolunteerOpportunity)
+            .FirstOrDefaultAsync(a => a.Id == applicationId);
+
+        if (application == null)
+            return ServiceResult.Fail("Volunteer request not found.");
+
+        if (application.Status != EventVolunteerApplicationStatus.Pending)
+            return ServiceResult.Fail("Only pending volunteer requests can be reviewed.");
+
+        var opportunity = application.EventVolunteerOpportunity;
+        if (opportunity == null)
+            return ServiceResult.Fail("Volunteer role not found.");
+
+        if (approve)
+        {
+            if (opportunity.ConfirmedCount >= opportunity.NeededCount)
+                return ServiceResult.Fail("Cannot approve request. Volunteer role is already full.");
+
+            application.Status = EventVolunteerApplicationStatus.Approved;
+            opportunity.ConfirmedCount++;
+            if (opportunity.ConfirmedCount >= opportunity.NeededCount)
+            {
+                opportunity.Status = VolunteerOpportunityStatus.Closed;
+            }
+        }
+        else
+        {
+            application.Status = EventVolunteerApplicationStatus.Rejected;
+        }
+
+        application.ReviewedByUserId = reviewedByUserId;
+        application.ReviewedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return ServiceResult.Ok(approve ? "Volunteer request approved." : "Volunteer request rejected.");
     }
 
     #endregion
@@ -1229,7 +1519,7 @@ public class EventManagementService : IEventManagementService
 
     private static PublicEventDto MapToPublicEvent(EventFunction f, DateTime now)
     {
-        var currentAttendees = f.Registrations?.Count(r => r.Status == "Registered") ?? 0;
+        var currentAttendees = f.Registrations?.Count(r => r.Status == EventRegistrationStatus.Registered) ?? 0;
         var registrationOpen = f.Status == EventFunctionStatus.Open ||
             (f.Status == EventFunctionStatus.Planning && f.RegistrationRequired &&
              (!f.RegistrationDeadline.HasValue || f.RegistrationDeadline.Value > now) &&
@@ -1272,7 +1562,7 @@ public class EventManagementService : IEventManagementService
             ThumbnailUrl = function.ThumbnailUrl,
             CloudinaryPublicId = function.CloudinaryPublicId,
             MaxAttendees = function.MaxAttendees,
-            CurrentAttendees = function.Registrations?.Count(r => r.Status == "Registered") ?? 0,
+            CurrentAttendees = function.Registrations?.Count(r => r.Status == EventRegistrationStatus.Registered) ?? 0,
             RegistrationRequired = function.RegistrationRequired,
             RegistrationDeadline = function.RegistrationDeadline,
             IsFeatured = function.IsFeatured,
@@ -1316,10 +1606,13 @@ public class EventManagementService : IEventManagementService
             Registrations = function.Registrations?.OrderByDescending(r => r.RegisteredAt).Select(r => new EventRegistrationDto
             {
                 Id = r.Id,
+                EventId = function.Id,
+                EventName = function.Name,
                 UserId = r.UserId,
                 UserName = r.User != null ? $"{r.User.FirstName} {r.User.LastName}".Trim() : "Unknown",
                 UserEmail = r.User?.Email ?? "",
                 StudentId = r.User?.StudentId,
+                Notes = r.Notes,
                 RegisteredAt = r.RegisteredAt,
                 Status = r.Status,
                 AttendedAt = r.AttendedAt

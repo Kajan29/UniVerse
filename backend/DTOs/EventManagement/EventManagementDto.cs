@@ -123,13 +123,30 @@ public class EventFunctionDetailDto
 public class EventRegistrationDto
 {
     public int Id { get; set; }
+    public int EventId { get; set; }
+    public string EventName { get; set; } = string.Empty;
     public int UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string UserEmail { get; set; } = string.Empty;
     public string? StudentId { get; set; }
+    public string? Notes { get; set; }
     public DateTime RegisteredAt { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTime? AttendedAt { get; set; }
+}
+
+public class EventRegistrationRequestItemDto
+{
+    public int RegistrationId { get; set; }
+    public int EventId { get; set; }
+    public string EventName { get; set; } = string.Empty;
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string UserEmail { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
+    public string? Notes { get; set; }
+    public DateTime RequestedAt { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
 
 public class CreateEventFunctionDto
@@ -389,6 +406,12 @@ public class MarkAttendanceDto
     public bool Attended { get; set; } = true;
 }
 
+public class ReviewEventRegistrationRequestDto
+{
+    [Required]
+    public bool Approve { get; set; }
+}
+
 // Categories response
 public class EventCategoriesDto
 {
@@ -420,6 +443,19 @@ public class VolunteerApplicationDto
     public string? StudentId { get; set; }
     public string? Notes { get; set; }
     public DateTime AppliedAt { get; set; }
+    public string Status { get; set; } = string.Empty;
+}
+
+public class PublicVolunteerOpportunityDto
+{
+    public int Id { get; set; }
+    public int ActivityId { get; set; }
+    public string ActivityName { get; set; } = string.Empty;
+    public string RoleName { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public int NeededCount { get; set; }
+    public int ConfirmedCount { get; set; }
+    public int AvailableSlots { get; set; }
     public string Status { get; set; } = string.Empty;
 }
 

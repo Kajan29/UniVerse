@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
     public DbSet<EventFunction> EventFunctions { get; set; }
     public DbSet<EventActivity> EventActivities { get; set; }
     public DbSet<EventVolunteerOpportunity> EventVolunteerOpportunities { get; set; }
+    public DbSet<EventVolunteerApplication> EventVolunteerApplications { get; set; }
     public DbSet<EventMemberRequest> EventMemberRequests { get; set; }
     public DbSet<EventRegistration> EventRegistrations { get; set; }
     public DbSet<ActivityParticipant> ActivityParticipants { get; set; }
@@ -266,7 +267,7 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.EventFunctionId, e.UserId }).IsUnique();
             entity.HasIndex(e => e.RegisteredAt);
-            entity.Property(e => e.Status).IsRequired().HasMaxLength(30).HasDefaultValue("Registered");
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30).HasDefaultValue(EventRegistrationStatus.Pending);
             entity.Property(e => e.Notes).HasMaxLength(500);
 
             entity.HasOne(e => e.User)
@@ -323,6 +324,30 @@ public class AppDbContext : DbContext
                 .WithMany(a => a.VolunteerOpportunities)
                 .HasForeignKey(e => e.EventActivityId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EventVolunteerApplication>(entity =>
+        {
+            entity.ToTable("eventvolunteerapplications");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.EventVolunteerOpportunityId, e.UserId }).IsUnique();
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(30).HasDefaultValue(EventVolunteerApplicationStatus.Pending);
+            entity.Property(e => e.Notes).HasMaxLength(500);
+
+            entity.HasOne(e => e.EventVolunteerOpportunity)
+                .WithMany(v => v.Applications)
+                .HasForeignKey(e => e.EventVolunteerOpportunityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<EventMemberRequest>(entity =>

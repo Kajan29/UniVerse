@@ -66,13 +66,29 @@ export interface EventFunctionListItem {
 
 export interface EventRegistration {
   id: number;
+  eventId: number;
+  eventName: string;
   userId: number;
   userName: string;
   userEmail: string;
   studentId?: string;
+  notes?: string;
   registeredAt: string;
   status: string;
   attendedAt?: string;
+}
+
+export interface EventRegistrationRequest {
+  registrationId: number;
+  eventId: number;
+  eventName: string;
+  userId: number;
+  userName: string;
+  userEmail: string;
+  studentId?: string;
+  notes?: string;
+  requestedAt: string;
+  status: string;
 }
 
 export interface EventFunctionDetail {
@@ -244,6 +260,24 @@ export interface EventRegistrationResponse {
   eventName: string;
   status: string;
   registeredAt: string;
+}
+
+export interface EventRegistrationStatusResponse {
+  isRegistered: boolean;
+  hasPendingRequest: boolean;
+  status?: string;
+}
+
+export interface PublicVolunteerOpportunity {
+  id: number;
+  activityId: number;
+  activityName: string;
+  roleName: string;
+  notes: string;
+  neededCount: number;
+  confirmedCount: number;
+  availableSlots: number;
+  status: string;
 }
 
 export const EVENT_CATEGORIES = [

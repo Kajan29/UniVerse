@@ -1,6 +1,6 @@
-// TODO: Implement Navbar component
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../common/BrandLogo';
 
 function Navbar() {
   const { user, logout } = useAuth();
@@ -8,9 +8,7 @@ function Navbar() {
   return (
     <nav style={{ background: '#4a90d9', padding: '10px 20px', color: 'white' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Link to="/" style={{ textDecoration: 'none', fontSize: '24px', fontWeight: 800, background: 'linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-          UniVerse
-        </Link>
+        <BrandLogo to="/" compact textClassName="text-white" />
         <div style={{ display: 'flex', gap: '15px' }}>
           <Link to="/students" style={{ color: 'white', textDecoration: 'none' }}>Students</Link>
           <Link to="/faculty" style={{ color: 'white', textDecoration: 'none' }}>Faculty</Link>

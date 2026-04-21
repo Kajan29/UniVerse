@@ -102,8 +102,31 @@ public class StudyAreaBookingsController : ControllerBase
             return NotFound(new { message = "Booking not found." });
         }
 
+        var previousStatus = booking.Status;
+        if (string.Equals(previousStatus, normalizedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = "Booking already has this status." });
+        }
+
+        if (string.Equals(previousStatus, StudySeatBookingStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = "Cancelled bookings cannot be modified." });
+        }
+
         booking.Status = normalizedStatus;
         await _context.SaveChangesAsync();
+
+        if (booking.BookedByUser != null)
+        {
+            if (string.Equals(normalizedStatus, StudySeatBookingStatus.Confirmed, StringComparison.OrdinalIgnoreCase))
+            {
+                await SendBookingConfirmedNotificationsAsync(booking);
+            }
+            else if (string.Equals(normalizedStatus, StudySeatBookingStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
+            {
+                await SendBookingCancelledNotificationsAsync(booking);
+            }
+        }
 
         return Ok(new StudySeatBookingDto
         {
@@ -408,5 +431,101 @@ public class StudyAreaBookingsController : ControllerBase
             ?? User.FindFirst("userId")?.Value;
 
         return int.TryParse(sub, out var adminId) ? adminId : 0;
+    }
+
+    private async Task SendBookingConfirmedNotificationsAsync(StudySeatBooking booking)
+    {
+        var user = booking.BookedByUser;
+        if (user == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _notificationService.NotifyUserAsync(user.Id, new NotificationMessageDto
+            {
+                Type = "study-area-booking-confirmed",
+                Title = "Booking Confirmed",
+                Message = $"Your booking for {booking.ChairLabel} in {booking.StudyRoomLayout?.Name ?? "study room"} is confirmed.",
+                Data = new
+                {
+                    bookingId = booking.Id,
+                    roomName = booking.StudyRoomLayout?.Name,
+                    chairLabel = booking.ChairLabel,
+                    startTimeUtc = booking.StartTimeUtc,
+                    endTimeUtc = booking.EndTimeUtc,
+                    status = booking.Status,
+                },
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send study area booking confirmation notification to user {UserId}", user.Id);
+        }
+
+        if (string.IsNullOrWhiteSpace(user.Email))
+        {
+            return;
+        }
+
+        try
+        {
+            var roomName = booking.StudyRoomLayout?.Name ?? "Study Room";
+            var startText = booking.StartTimeUtc.ToString("MMMM dd, yyyy 'at' HH:mm 'UTC'");
+            var endText = booking.EndTimeUtc.ToString("HH:mm 'UTC'");
+            var firstName = string.IsNullOrWhiteSpace(user.FirstName) ? "Student" : user.FirstName;
+
+            var body = $@"
+                <p>Hello <strong>{firstName}</strong>,</p>
+                <p>Your study area booking has been <strong>confirmed</strong> by the admin team.</p>
+                <p>
+                    <strong>Room:</strong> {roomName}<br/>
+                    <strong>Chair:</strong> {booking.ChairLabel}<br/>
+                    <strong>Date & Time:</strong> {startText} - {endText}
+                </p>
+                <p>Thank you for using UniVerse.</p>";
+
+            await _emailService.SendNotificationEmailAsync(
+                user.Email,
+                "UniVerse - Your Booking Is Confirmed",
+                body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send study area booking confirmation email to user {UserId}", user.Id);
+        }
+    }
+
+    private async Task SendBookingCancelledNotificationsAsync(StudySeatBooking booking)
+    {
+        var user = booking.BookedByUser;
+        if (user == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _notificationService.NotifyUserAsync(user.Id, new NotificationMessageDto
+            {
+                Type = "study-area-booking-cancelled",
+                Title = "Booking Cancelled",
+                Message = $"Your booking for {booking.ChairLabel} in {booking.StudyRoomLayout?.Name ?? "study room"} was cancelled by admin.",
+                Data = new
+                {
+                    bookingId = booking.Id,
+                    roomName = booking.StudyRoomLayout?.Name,
+                    chairLabel = booking.ChairLabel,
+                    startTimeUtc = booking.StartTimeUtc,
+                    endTimeUtc = booking.EndTimeUtc,
+                    status = booking.Status,
+                },
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send study area booking cancellation notification to user {UserId}", user.Id);
+        }
     }
 }

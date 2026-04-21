@@ -16,7 +16,6 @@ import {
 import { SectionLabel, SectionHeading } from "@/components/landing/SectionComponents";
 import { useAuth } from "@/context/AuthContext";
 import { studyAreaBookingService, type StudyAreaChairAvailability, type StudyAreaRoom, type StudySeatBooking, type StudySeatReportReason } from "@/services/studyAreaBookingService";
-import { bookingNotificationService } from "@/services/bookingNotificationService";
 import { RoomBookingCanvas } from "@/components/landing/RoomBookingCanvas";
 
 type UiChairStatus = "available" | "booked" | "in-use";
@@ -327,9 +326,9 @@ const StudyPlaceBooking = () => {
       return null;
     }
 
-    const confirmed = myBookings
+    const activeOrPending = myBookings
       .filter((booking) => {
-        if (booking.status !== "confirmed") {
+        if (booking.status !== "confirmed" && booking.status !== "pending") {
           return false;
         }
 
@@ -343,7 +342,7 @@ const StudyPlaceBooking = () => {
       })
       .sort((a, b) => Date.parse(a.startTimeUtc) - Date.parse(b.startTimeUtc));
 
-    return confirmed[0] ?? null;
+    return activeOrPending[0] ?? null;
   }, [myBookings, selectedSlotUtc]);
 
   const overlapBookingMessage = useMemo(() => {
@@ -351,13 +350,13 @@ const StudyPlaceBooking = () => {
       return "";
     }
 
-    return `You already booked ${existingMyBooking.chairLabel} (${existingMyBooking.roomName}) for this time slot: ${formatUtcDateTime(existingMyBooking.startTimeUtc)} - ${formatUtcTimeOnly(existingMyBooking.endTimeUtc)}. Please choose another slot or cancel this booking first.`;
+    return `You already have a ${existingMyBooking.status} booking for ${existingMyBooking.chairLabel} (${existingMyBooking.roomName}) in this time slot: ${formatUtcDateTime(existingMyBooking.startTimeUtc)} - ${formatUtcTimeOnly(existingMyBooking.endTimeUtc)}. Please choose another slot or cancel this booking first.`;
   }, [existingMyBooking]);
 
   const myBookingIds = useMemo(() => {
     return new Set(
       myBookings
-        .filter((booking) => booking.status === "confirmed")
+        .filter((booking) => booking.status === "confirmed" || booking.status === "pending")
         .map((booking) => booking.id)
     );
   }, [myBookings]);
@@ -440,13 +439,9 @@ const StudyPlaceBooking = () => {
         endTimeUtc: selectedSlotUtc.endUtc,
       });
 
-      if (user?.id) {
-        bookingNotificationService.addBookingConfirmed(user.id, createdBooking);
-      }
-
       setBanner({
         type: "success",
-        message: `Booking confirmed for ${selectedChair.label} in ${selectedRoom.name}.`,
+        message: `Booking request sent for ${selectedChair.label} in ${selectedRoom.name}. Waiting for admin confirmation.`,
       });
       setSelectedChairId("");
       setIsBookingDialogOpen(false);
@@ -607,7 +602,7 @@ const StudyPlaceBooking = () => {
           <SectionLabel label="Study Area" />
           <SectionHeading>Book A Chair In Study Rooms</SectionHeading>
           <p className="text-muted-foreground mt-3 max-w-2xl mx-auto text-sm">
-            Admin-created study rooms are shown here. Pick date and time, choose a chair, and confirm your booking.
+            Admin-created study rooms are shown here. Pick date and time, choose a chair, and send your booking request for admin approval.
           </p>
         </div>
 
@@ -827,9 +822,17 @@ const StudyPlaceBooking = () => {
                         </div>
 
                         <div className="mt-2 space-y-2">
-                          {myBookings.filter((item) => item.status === "confirmed").slice(0, 5).map((booking) => (
+                          {myBookings.filter((item) => item.status === "confirmed" || item.status === "pending").slice(0, 5).map((booking) => (
                             <div key={booking.id} className="rounded-lg border border-border p-2">
                               <p className="text-xs text-foreground font-semibold">{booking.roomName} - {booking.chairLabel}</p>
+                              <p className="text-[11px] mt-0.5">
+                                <span className={cn(
+                                  "inline-flex rounded-full px-2 py-0.5 font-semibold",
+                                  booking.status === "pending" ? "bg-amber-500/10 text-amber-700" : "bg-green-500/10 text-green-700"
+                                )}>
+                                  {booking.status === "pending" ? "Pending" : "Confirmed"}
+                                </span>
+                              </p>
                               <p className="text-[11px] text-muted-foreground mt-0.5">
                                 {formatUtcDateTime(booking.startTimeUtc)} - {formatUtcTimeOnly(booking.endTimeUtc)}
                               </p>
@@ -872,13 +875,13 @@ const StudyPlaceBooking = () => {
                                 variant="outline"
                                 className="mt-2"
                               >
-                                {cancellingBookingId === booking.id ? "Cancelling..." : "Cancel"}
+                                {cancellingBookingId === booking.id ? "Cancelling..." : "Cancel Request"}
                               </Button>
                             </div>
                           ))}
 
-                          {myBookings.filter((item) => item.status === "confirmed").length === 0 && !loadingMyBookings && (
-                            <p className="text-xs text-muted-foreground">No active bookings to cancel.</p>
+                          {myBookings.filter((item) => item.status === "confirmed" || item.status === "pending").length === 0 && !loadingMyBookings && (
+                            <p className="text-xs text-muted-foreground">No pending or confirmed bookings to cancel.</p>
                           )}
                         </div>
                       </div>

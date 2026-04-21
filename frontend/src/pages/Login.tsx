@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { GraduationCap, ArrowRight, ArrowLeft, Eye, EyeOff, Mail, Lock, AlertCircle, Loader2, Home } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Eye, EyeOff, Mail, Lock, AlertCircle, Loader2, Home } from 'lucide-react';
 import { isValidEmail } from '../utils/helpers';
 import { getTeamDashboardPath } from '../utils/teamDashboard';
+import BrandLogo from '../components/common/BrandLogo';
 
 function Login() {
   const [step, setStep] = useState<1 | 2>(1);
@@ -165,15 +166,13 @@ function Login() {
         {/* Content - Animated from left */}
         <div className="relative z-10 max-w-lg animate-slide-in-left rounded-3xl bg-black/20 backdrop-blur-[2px] p-8 border border-white/10 shadow-2xl">
           {/* Logo */}
-          <div className="flex items-center gap-4 mb-10 animate-fade-in" style={{animationDelay: '0.2s'}}>
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-primary shadow-lg animate-soft-bounce">
-              <GraduationCap className="w-9 h-9 text-white" />
-            </div>
-            <div>
-              <h1 className="text-4xl font-extrabold tracking-tight text-white [text-shadow:0_2px_20px_rgba(0,0,0,0.45)]"><span className="text-primary">U</span>NIVERSE</h1>
-              <p className="text-white/80 text-sm font-medium tracking-widest uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.4)]">Management System</p>
-            </div>
-          </div>
+          <BrandLogo
+            to="/"
+            showTagline
+            className="mb-10 animate-fade-in"
+            textClassName="text-white text-4xl"
+            taglineClassName="text-white/75"
+          />
 
           {/* Tagline */}
           <h2 className="text-4xl font-semibold text-white leading-tight mb-6 animate-fade-in [text-shadow:0_3px_18px_rgba(0,0,0,0.42)]" style={{animationDelay: '0.4s'}}>
@@ -215,12 +214,12 @@ function Login() {
         <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center gap-3 mb-10 justify-center">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-primary">
-              <GraduationCap className="w-7 h-7 text-white" />
-            </div>
-            <span className="text-2xl font-extrabold text-navy"><span className="text-primary">U</span>NIVERSE</span>
-          </div>
+          <BrandLogo
+            to="/"
+            compact
+            className="lg:hidden mb-10 justify-center"
+            textClassName="text-navy text-2xl"
+          />
 
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10 animate-slide-up">
             {/* Header */}

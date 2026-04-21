@@ -415,62 +415,8 @@ public class DatabaseSeederService : IDatabaseSeederService
             _logger.LogWarning(ex, "Failed to ensure sports council tables exist.");
         }
 
-        // Seed clubs first
-        try
-        {
-            await SeedClubsAsync();
-            await SeedSportsCouncilSampleDataAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[Seeder] Club seeding failed");
-        }
-
-        // Seed admin account
-        try
-        {
-            await SeedAdminAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[Seeder] Admin seeding failed - admin may already exist");
-        }
-
-        // Seed media gallery sample data
-        try
-        {
-            await SeedMediaGalleryAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[Seeder] Media gallery seeding failed");
-        }
-
-        // Seed event management sample data
-        try
-        {
-            await SeedEventFunctionsAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[Seeder] Event function seeding failed");
-        }
-
-        try
-        {
-            await EnsureTeamManagementTablesAsync();
-            await SeedTeamManagementSampleDataAsync();
-            await SeedRequestedSportsDashboardUsersAsync();
-            await EnsureSportsHubTablesAsync();
-            await SeedSportsHubSampleDataAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "[Seeder] Team management seeding failed");
-        }
-
         _logger.LogInformation("========================================");
-        _logger.LogInformation("  Database Seeding Complete!");
+        _logger.LogInformation("  Seed data generation skipped (database schema only)");
         _logger.LogInformation("========================================");
     }
     

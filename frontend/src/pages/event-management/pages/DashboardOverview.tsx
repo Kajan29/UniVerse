@@ -56,9 +56,10 @@ const categoryDot: Record<string, string> = {
 interface EventDetailPanelProps {
   event: EventFunctionListItem;
   onViewActivities: (eventId: number) => void;
+  onViewVolunteers: (eventId: number) => void;
 }
 
-const EventDetailPanel = ({ event, onViewActivities }: EventDetailPanelProps) => {
+const EventDetailPanel = ({ event, onViewActivities, onViewVolunteers }: EventDetailPanelProps) => {
   const [detail, setDetail] = useState<EventFunctionDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -92,6 +93,22 @@ const EventDetailPanel = ({ event, onViewActivities }: EventDetailPanelProps) =>
   const totalVolConfirmed = detail?.activities.reduce(
     (sum, a) => sum + a.volunteerOpportunities.reduce((s, v) => s + v.confirmedCount, 0), 0
   ) ?? 0;
+
+  const setupLabel = event.registrationRequired
+    ? event.activitiesCount > 0
+      ? "Registration + Activities"
+      : "Registration Only"
+    : event.activitiesCount > 0
+      ? "Activities Only"
+      : "No Registration / No Activities";
+
+  const setupClassName = event.registrationRequired
+    ? event.activitiesCount > 0
+      ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+      : "bg-blue-50 text-blue-700 border-blue-200"
+    : event.activitiesCount > 0
+      ? "bg-violet-50 text-violet-700 border-violet-200"
+      : "bg-gray-100 text-gray-600 border-gray-200";
 
   return (
     <div className="border border-border rounded-xl overflow-hidden bg-card hover:shadow-md transition-shadow duration-200">
@@ -157,6 +174,9 @@ const EventDetailPanel = ({ event, onViewActivities }: EventDetailPanelProps) =>
                     Private
                   </span>
                 )}
+                <span className={cn("text-xs border px-2.5 py-1 rounded-full", setupClassName)}>
+                  {setupLabel}
+                </span>
               </div>
             </div>
 
@@ -169,6 +189,14 @@ const EventDetailPanel = ({ event, onViewActivities }: EventDetailPanelProps) =>
                 className="text-xs h-8"
               >
                 <Play size={12} className="mr-1" /> Manage Activities
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onViewVolunteers(event.id)}
+                className="text-xs h-8 border-green-200 text-green-700 hover:bg-green-50"
+              >
+                <HandHeart size={12} className="mr-1" /> Manage Volunteers
               </Button>
               <Button
                 size="sm"
@@ -303,9 +331,10 @@ interface DashboardOverviewProps {
   functions: EventFunctionListItem[];
   loading: boolean;
   onViewActivities: (eventId: number) => void;
+  onViewVolunteers: (eventId: number) => void;
 }
 
-export const DashboardOverview = ({ stats, functions, loading, onViewActivities }: DashboardOverviewProps) => {
+export const DashboardOverview = ({ stats, functions, loading, onViewActivities, onViewVolunteers }: DashboardOverviewProps) => {
   if (loading) {
     return (
       <Card>
@@ -388,6 +417,7 @@ export const DashboardOverview = ({ stats, functions, loading, onViewActivities 
                   key={item.id}
                   event={item}
                   onViewActivities={onViewActivities}
+                  onViewVolunteers={onViewVolunteers}
                 />
               ))}
             </div>

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
-  UserPlus, Search, Eye, Trash2,
+  UserPlus, Search, Eye,
   ChevronLeft, ChevronRight, X, CheckCircle2, XCircle, Clock,
   GraduationCap, Briefcase, Users, Upload, FileSpreadsheet,
   Download, Mail, AlertCircle, Loader2, FileText, Check, Copy, RefreshCw, Lock, LockOpen, Crown, Award, Shield, Plus
@@ -930,7 +930,6 @@ interface UserDetailModalProps {
   onClose: () => void;
   onStatusToggle: (userId: number, isActive: boolean) => void;
   onUnlock: (userId: number) => void;
-  onDelete: (userId: number) => void;
   getUserStatus: (user: UserData) => string;
   getInitials: (user: UserData) => string;
   formatDate: (dateStr?: string) => string;
@@ -941,7 +940,6 @@ const UserDetailModal = ({
   onClose,
   onStatusToggle,
   onUnlock,
-  onDelete,
   getUserStatus,
   getInitials,
   formatDate,
@@ -1011,12 +1009,6 @@ const UserDetailModal = ({
               {user.isActive ? <><Lock size={13} /> Deactivate</> : <><CheckCircle2 size={13} /> Activate</>}
             </button>
           )}
-          <button
-            onClick={() => onDelete(user.id)}
-            className="flex-1 px-3 py-2 rounded-xl bg-red-500/10 text-red-500 text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-red-500 hover:text-white transition-all"
-          >
-            <Trash2 size={13} /> Delete
-          </button>
         </div>
       </div>
     </div>
@@ -1253,48 +1245,6 @@ export const UserManagementPage = () => {
         toast({
           title: "Error",
           description: data.message || "Failed to unlock user",
-          type: "error"
-        });
-      }
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to connect to server",
-        type: "error"
-      });
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  // Handle delete user
-  const handleDeleteUser = async (userId: number) => {
-    if (!confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
-      return;
-    }
-
-    setActionLoading(userId);
-    try {
-      const response = await fetch(`${API_BASE}/users/${userId}`, {
-        method: "DELETE",
-        headers: {
-          "Authorization": `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      });
-
-      if (response.ok) {
-        toast({
-          title: "Success",
-          description: "User deleted successfully",
-          type: "success"
-        });
-        setSelectedUser(null);
-        fetchUsers();
-      } else {
-        const data = await response.json();
-        toast({
-          title: "Error",
-          description: data.message || "Failed to delete user",
           type: "error"
         });
       }
@@ -1640,14 +1590,6 @@ export const UserManagementPage = () => {
                               {isActionLoading ? <Loader2 size={13} className="animate-spin" /> : user.isActive ? <Lock size={13} /> : <CheckCircle2 size={13} />}
                             </button>
                           )}
-                          <button
-                            onClick={() => handleDeleteUser(user.id)}
-                            disabled={isActionLoading}
-                            className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-500 hover:bg-red-500 hover:text-white transition-all disabled:opacity-50"
-                            title="Delete User"
-                          >
-                            {isActionLoading ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1708,9 +1650,6 @@ export const UserManagementPage = () => {
           onUnlock={(userId) => {
             handleUnlockUser(userId);
             setSelectedUser(null);
-          }}
-          onDelete={(userId) => {
-            handleDeleteUser(userId);
           }}
           getUserStatus={getUserStatus}
           getInitials={getInitials}

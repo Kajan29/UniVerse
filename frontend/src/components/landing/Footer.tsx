@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { GraduationCap, Facebook, Instagram, Linkedin, Youtube } from "lucide-react";
+import { Facebook, Instagram, Linkedin, Youtube } from "lucide-react";
+import BrandLogo from "../common/BrandLogo";
 
 const Footer = () => {
   return (
@@ -8,12 +9,7 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Col 1: Logo */}
           <div>
-            <div className="flex items-center gap-2 mb-4">
-              <GraduationCap className="h-7 w-7 text-primary" />
-              <span className="text-xl font-bold font-display">
-                <span className="text-primary">U</span>NIVERSE
-              </span>
-            </div>
+            <BrandLogo to="/" className="mb-4" showTagline compact textClassName="text-navy-foreground" taglineClassName="text-navy-foreground/50" />
             <p className="text-navy-foreground/70 text-sm leading-relaxed">
               Empowering Minds, Building Futures. Your complete university management platform for sports, events, gallery, and beyond.
             </p>

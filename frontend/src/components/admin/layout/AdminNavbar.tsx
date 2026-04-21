@@ -5,6 +5,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { supportTicketService } from "@/services/supportTicketService";
 import { adminSearchService, SearchResult } from "@/services/adminSearchService";
+import BrandLogo from "../../common/BrandLogo";
 
 interface NavbarProps {
   darkMode: boolean;
@@ -181,6 +182,14 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
       "h-16 flex items-center justify-between px-4 md:px-6 gap-4 relative z-40",
       "bg-card border-b border-border"
     )}>
+      <BrandLogo
+        to="/admin/dashboard"
+        compact
+        className="hidden xl:flex shrink-0"
+        textClassName="text-foreground"
+        taglineClassName="text-muted-foreground"
+      />
+
       {/* Search */}
       <div ref={searchRef} className="relative max-w-md w-full">
         <div

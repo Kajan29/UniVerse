@@ -69,7 +69,7 @@ public class StudyAreaController : ControllerBase
             .AsNoTracking()
             .Include(item => item.BookedByUser)
             .Where(item => item.StudyRoomLayoutId == roomId
-                && item.Status == StudySeatBookingStatus.Confirmed
+                && (item.Status == StudySeatBookingStatus.Confirmed || item.Status == StudySeatBookingStatus.Pending)
                 && item.StartTimeUtc < slotEndUtc
                 && slotStartUtc < item.EndTimeUtc)
             .ToListAsync();
@@ -162,7 +162,7 @@ public class StudyAreaController : ControllerBase
         // Reject overlapping reservations for the same chair before creating the booking.
         var hasConflict = await _context.StudySeatBookings
             .AnyAsync(item => item.StudyRoomLayoutId == dto.RoomId
-                && item.Status == StudySeatBookingStatus.Confirmed
+                && (item.Status == StudySeatBookingStatus.Confirmed || item.Status == StudySeatBookingStatus.Pending)
                 && item.ChairId == chair.ChairId
                 && item.StartTimeUtc < dto.EndTimeUtc
                 && dto.StartTimeUtc < item.EndTimeUtc);
@@ -200,7 +200,7 @@ public class StudyAreaController : ControllerBase
 
         var userAlreadyHasBooking = await _context.StudySeatBookings
             .AnyAsync(item => item.BookedByUserId == currentUserId
-                && item.Status == StudySeatBookingStatus.Confirmed
+                && (item.Status == StudySeatBookingStatus.Confirmed || item.Status == StudySeatBookingStatus.Pending)
                 && item.StartTimeUtc < dto.EndTimeUtc
                 && dto.StartTimeUtc < item.EndTimeUtc);
 
@@ -218,7 +218,7 @@ public class StudyAreaController : ControllerBase
             StartTimeUtc = dto.StartTimeUtc,
             EndTimeUtc = dto.EndTimeUtc,
             BookedByUserId = currentUserId,
-            Status = StudySeatBookingStatus.Confirmed,
+            Status = StudySeatBookingStatus.Pending,
             CreatedAtUtc = DateTime.UtcNow,
         };
 
@@ -410,7 +410,8 @@ public class StudyAreaController : ControllerBase
             return NotFound(new { message = "Booking not found." });
         }
 
-        if (!string.Equals(booking.Status, StudySeatBookingStatus.Confirmed, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(booking.Status, StudySeatBookingStatus.Confirmed, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(booking.Status, StudySeatBookingStatus.Pending, StringComparison.OrdinalIgnoreCase))
         {
             return BadRequest(new { message = "This booking is already cancelled." });
         }

@@ -19,6 +19,27 @@ public static class VolunteerOpportunityStatus
     public static readonly string[] All = { Open, Closed };
 }
 
+public static class EventVolunteerApplicationStatus
+{
+    public const string Pending = "Pending";
+    public const string Approved = "Approved";
+    public const string Rejected = "Rejected";
+
+    public static readonly string[] All = { Pending, Approved, Rejected };
+}
+
+public static class EventRegistrationStatus
+{
+    public const string Pending = "Pending";
+    public const string Registered = "Registered";
+    public const string Attended = "Attended";
+    public const string NoShow = "NoShow";
+    public const string Rejected = "Rejected";
+    public const string Cancelled = "Cancelled";
+
+    public static readonly string[] All = { Pending, Registered, Attended, NoShow, Rejected, Cancelled };
+}
+
 public static class EventFunctionStatus
 {
     public const string Planning = "Planning";
@@ -83,7 +104,7 @@ public class EventRegistration
     public int EventFunctionId { get; set; }
     public int UserId { get; set; }
     public DateTime RegisteredAt { get; set; } = DateTime.UtcNow;
-    public string Status { get; set; } = "Registered"; // Registered, Attended, NoShow, Cancelled
+    public string Status { get; set; } = EventRegistrationStatus.Pending;
     public DateTime? AttendedAt { get; set; }
     public string? Notes { get; set; }
 
@@ -147,6 +168,23 @@ public class EventVolunteerOpportunity
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public EventActivity? EventActivity { get; set; }
+    public ICollection<EventVolunteerApplication> Applications { get; set; } = new List<EventVolunteerApplication>();
+}
+
+public class EventVolunteerApplication
+{
+    public int Id { get; set; }
+    public int EventVolunteerOpportunityId { get; set; }
+    public int UserId { get; set; }
+    public string? Notes { get; set; }
+    public string Status { get; set; } = EventVolunteerApplicationStatus.Pending;
+    public DateTime AppliedAt { get; set; } = DateTime.UtcNow;
+    public int? ReviewedByUserId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+
+    public EventVolunteerOpportunity? EventVolunteerOpportunity { get; set; }
+    public User? User { get; set; }
+    public User? ReviewedByUser { get; set; }
 }
 
 public class EventMemberRequest
