@@ -4,7 +4,11 @@
   "scripts": {
     "dev": "concurrently -n backend,frontend -c cyan,green \"dotnet run --project backend/UniVerse.Api.csproj\" \"npm --prefix frontend run dev\"",
     "dev:backend": "dotnet run --project backend/UniVerse.Api.csproj",
-    "dev:frontend": "npm --prefix frontend run dev"
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test:e2e": "npm --prefix test run test",
+    "test:e2e:ui": "npm --prefix test run test:ui",
+    "test:e2e:headed": "npm --prefix test run test:headed",
+    "test:e2e:debug": "npm --prefix test run test:debug"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

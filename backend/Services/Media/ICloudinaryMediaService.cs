@@ -8,6 +8,7 @@ public interface ICloudinaryMediaService
     Task<CloudinaryUploadResult> UploadBase64ImageAsync(string imageBase64, CancellationToken cancellationToken = default);
     Task<CloudinaryUploadResult> UploadProfileImageAsync(IFormFile file, int userId, CancellationToken cancellationToken = default);
     Task<CloudinaryUploadResult> UploadEventImageAsync(IFormFile file, int eventId, CancellationToken cancellationToken = default);
+    Task<CloudinaryUploadResult> UploadSupportTicketImageAsync(IFormFile file, CancellationToken cancellationToken = default);
     Task DeleteImageAsync(string publicId, CancellationToken cancellationToken = default);
 }
 

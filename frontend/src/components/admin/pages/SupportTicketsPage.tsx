@@ -17,6 +17,7 @@ import {
   supportTicketPriorityOptions,
   supportTicketStatusOptions,
   type SupportTicket,
+  type SupportTicketAnalytics,
   type SupportTicketAdminSummary,
   type SupportTicketCategory,
   type SupportTicketPriority,
@@ -28,6 +29,7 @@ const statusClasses: Record<string, string> = {
   "in-progress": "bg-amber-50 text-amber-700 border-amber-200",
   resolved: "bg-emerald-50 text-emerald-700 border-emerald-200",
   closed: "bg-slate-100 text-slate-700 border-slate-200",
+  escalated: "bg-red-100 text-red-700 border-red-300",
 };
 
 const priorityClasses: Record<string, string> = {
@@ -39,6 +41,7 @@ const priorityClasses: Record<string, string> = {
 
 export const SupportTicketsPage = () => {
   const [summary, setSummary] = useState<SupportTicketAdminSummary | null>(null);
+  const [analytics, setAnalytics] = useState<SupportTicketAnalytics | null>(null);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,6 +53,7 @@ export const SupportTicketsPage = () => {
     status: "all",
     priority: "all",
     category: "all",
+    tag: "",
     search: "",
   });
   const [actionForm, setActionForm] = useState({
@@ -57,8 +61,10 @@ export const SupportTicketsPage = () => {
     priority: "medium" as SupportTicketPriority,
     adminResponse: "",
     resolutionSummary: "",
+    tagsCsv: "",
     assignToMe: true,
   });
+  const [chatDraft, setChatDraft] = useState("");
   const [isDirty, setIsDirty] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
 
@@ -77,17 +83,20 @@ export const SupportTicketsPage = () => {
       setLoading(true);
       setError("");
 
-      const [summaryData, ticketsData] = await Promise.all([
+      const [summaryData, analyticsData, ticketsData] = await Promise.all([
         supportTicketService.getAdminSummary(),
+        supportTicketService.getAdminAnalytics(),
         supportTicketService.getAdminTickets({
           status: filters.status === "all" ? undefined : (filters.status as SupportTicketStatus),
           priority: filters.priority === "all" ? undefined : (filters.priority as SupportTicketPriority),
           category: filters.category === "all" ? undefined : (filters.category as SupportTicketCategory),
+          tag: filters.tag.trim() || undefined,
           search: filters.search.trim() || undefined,
         }),
       ]);
 
       setSummary(summaryData);
+      setAnalytics(analyticsData);
       setTickets(ticketsData);
       setLastSyncedAt(new Date());
       setSelectedId((current) => {
@@ -104,7 +113,7 @@ export const SupportTicketsPage = () => {
 
   useEffect(() => {
     void loadData();
-  }, [filters.status, filters.priority, filters.category]);
+  }, [filters.status, filters.priority, filters.category, filters.tag]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -124,7 +133,7 @@ export const SupportTicketsPage = () => {
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [filters.status, filters.priority, filters.category, isDirty]);
+  }, [filters.status, filters.priority, filters.category, filters.tag, isDirty]);
 
   useEffect(() => {
     if (!selectedTicket) return;
@@ -134,8 +143,10 @@ export const SupportTicketsPage = () => {
       priority: selectedTicket.priority,
       adminResponse: selectedTicket.adminResponse || "",
       resolutionSummary: selectedTicket.resolutionSummary || "",
+      tagsCsv: selectedTicket.tags?.join(",") || "",
       assignToMe: !selectedTicket.assignedAdminId,
     });
+    setChatDraft("");
     setIsDirty(false);
   }, [selectedTicket?.id]);
 
@@ -157,6 +168,7 @@ export const SupportTicketsPage = () => {
         priority: actionForm.priority,
         adminResponse: actionForm.adminResponse.trim() || undefined,
         resolutionSummary: actionForm.resolutionSummary.trim() || undefined,
+        tagsCsv: actionForm.tagsCsv.trim() || undefined,
         assignToMe: actionForm.assignToMe,
       });
 
@@ -168,6 +180,7 @@ export const SupportTicketsPage = () => {
         priority: updated.priority,
         adminResponse: updated.adminResponse || "",
         resolutionSummary: updated.resolutionSummary || "",
+        tagsCsv: updated.tags?.join(",") || "",
         assignToMe: !updated.assignedAdminId,
       });
       setIsDirty(false);
@@ -202,6 +215,22 @@ export const SupportTicketsPage = () => {
       setError(err instanceof Error ? err.message : "Failed to generate AI response.");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleSendChatMessage = async () => {
+    if (!selectedTicket) return;
+    const message = chatDraft.trim();
+    if (!message) return;
+
+    try {
+      const created = await supportTicketService.addAdminTicketMessage(selectedTicket.id, { message, isInternalNote: false });
+      setTickets((prev) => prev.map((ticket) => ticket.id === selectedTicket.id
+        ? { ...ticket, messages: [...(ticket.messages || []), created], updatedAtUtc: created.createdAtUtc }
+        : ticket));
+      setChatDraft("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send chat message.");
     }
   };
 
@@ -260,8 +289,34 @@ export const SupportTicketsPage = () => {
         ))}
       </div>
 
+      {analytics && (
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
+          <div className="grid gap-3 md:grid-cols-3">
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Today</p>
+              <p className="text-2xl font-bold text-foreground">{analytics.totalToday}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Resolved Today</p>
+              <p className="text-2xl font-bold text-emerald-700">{analytics.resolvedToday}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Pending Now</p>
+              <p className="text-2xl font-bold text-amber-700">{analytics.pendingNow}</p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {analytics.commonIssueTypes.map((item) => (
+              <span key={item.category} className="rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-foreground">
+                {formatSupportTicketLabel(item.category)}: {item.count}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-        <form onSubmit={handleSearchSubmit} className="grid gap-3 lg:grid-cols-[1.2fr,repeat(3,minmax(0,0.75fr)),auto]">
+        <form onSubmit={handleSearchSubmit} className="grid gap-3 lg:grid-cols-[1.2fr,repeat(4,minmax(0,0.75fr)),auto]">
           <input
             value={filters.search}
             onChange={(event) => setFilters((prev) => ({ ...prev, search: event.target.value }))}
@@ -307,6 +362,13 @@ export const SupportTicketsPage = () => {
               </option>
             ))}
           </select>
+
+          <input
+            value={filters.tag}
+            onChange={(event) => setFilters((prev) => ({ ...prev, tag: event.target.value }))}
+            placeholder="Tag (#payment, bug)"
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+          />
 
           <button
             type="submit"
@@ -355,6 +417,11 @@ export const SupportTicketsPage = () => {
                 </div>
                 <h3 className="mt-3 text-sm font-semibold text-foreground">{ticket.subject}</h3>
                 <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{ticket.description}</p>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {(ticket.tags || []).slice(0, 3).map((tag) => (
+                    <span key={`${ticket.id}-${tag}`} className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">#{tag}</span>
+                  ))}
+                </div>
                 <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                   <span>{ticket.requesterName}</span>
                   <span>{format(new Date(ticket.updatedAtUtc), "MMM d, p")}</span>
@@ -388,6 +455,10 @@ export const SupportTicketsPage = () => {
                   Submitted by <span className="font-medium text-foreground">{selectedTicket.requesterName}</span> on{" "}
                   {format(new Date(selectedTicket.createdAtUtc), "PPP 'at' p")}
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  SLA: {selectedTicket.slaDueAtUtc ? format(new Date(selectedTicket.slaDueAtUtc), "PPP p") : "N/A"}
+                  {selectedTicket.isEscalated ? " • Escalated" : ""}
+                </p>
               </div>
 
               <div className="grid gap-5 p-6 lg:grid-cols-[1fr,0.95fr]">
@@ -400,6 +471,7 @@ export const SupportTicketsPage = () => {
                       <p><span className="font-medium text-foreground">Phone:</span> {selectedTicket.requesterPhoneNumber || "Not provided"}</p>
                       <p><span className="font-medium text-foreground">Category:</span> {formatSupportTicketLabel(selectedTicket.category)}</p>
                       <p><span className="font-medium text-foreground">Assigned:</span> {selectedTicket.assignedAdminName || "Not assigned yet"}</p>
+                      <p><span className="font-medium text-foreground">Tags:</span> {(selectedTicket.tags || []).join(", ") || "None"}</p>
                     </div>
                   </div>
 
@@ -422,6 +494,38 @@ export const SupportTicketsPage = () => {
                       <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">
                         {selectedTicket.resolutionSummary || "No final resolution recorded yet."}
                       </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-border p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Conversation</p>
+                    <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
+                      {(selectedTicket.messages || []).length === 0 ? (
+                        <p className="text-sm text-muted-foreground">No chat messages yet.</p>
+                      ) : (
+                        (selectedTicket.messages || []).map((msg) => (
+                          <div key={msg.id} className={`rounded-xl px-3 py-2 text-sm ${msg.senderType === "admin" ? "bg-emerald-50 text-emerald-900" : msg.senderType === "student" ? "bg-blue-50 text-blue-900" : "bg-slate-100 text-slate-700"}`}>
+                            <p className="font-semibold">{msg.senderName}</p>
+                            <p className="whitespace-pre-line">{msg.message}</p>
+                            <p className="mt-1 text-xs opacity-70">{format(new Date(msg.createdAtUtc), "MMM d, p")}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <input
+                        value={chatDraft}
+                        onChange={(event) => setChatDraft(event.target.value)}
+                        placeholder="Send chat reply"
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSendChatMessage()}
+                        className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted/30"
+                      >
+                        Send
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -505,6 +609,18 @@ export const SupportTicketsPage = () => {
                       rows={5}
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                       placeholder="Record the final fix, outcome, or policy decision."
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                      Tags (comma separated)
+                    </label>
+                    <input
+                      value={actionForm.tagsCsv}
+                      onChange={(event) => updateActionForm((prev) => ({ ...prev, tagsCsv: event.target.value }))}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                      placeholder="urgent, bug, payment"
                     />
                   </div>
 

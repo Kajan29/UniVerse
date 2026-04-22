@@ -34,6 +34,7 @@ public class AppDbContext : DbContext
     public DbSet<StudySeatBooking> StudySeatBookings { get; set; }
     public DbSet<StudySeatBookingReport> StudySeatBookingReports { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
+    public DbSet<SupportTicketMessage> SupportTicketMessages { get; set; }
     public DbSet<MediaGalleryImage> MediaGalleryImages { get; set; }
     public DbSet<AiPosterDesign> AiPosterDesigns { get; set; }
     public DbSet<HeroLayout> HeroLayouts { get; set; }
@@ -483,6 +484,8 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.TicketCode).IsUnique();
             entity.HasIndex(e => new { e.Status, e.Priority, e.CreatedAtUtc });
             entity.HasIndex(e => new { e.UserId, e.CreatedAtUtc });
+            entity.HasIndex(e => e.SlaDueAtUtc);
+            entity.HasIndex(e => e.IsEscalated);
             entity.Property(e => e.TicketCode).IsRequired().HasMaxLength(30);
             entity.Property(e => e.RequesterName).IsRequired().HasMaxLength(120);
             entity.Property(e => e.RequesterEmail).IsRequired().HasMaxLength(120);
@@ -491,8 +494,12 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Category).IsRequired().HasMaxLength(40);
             entity.Property(e => e.Priority).IsRequired().HasMaxLength(20);
             entity.Property(e => e.Description).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.AttachmentImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.AttachmentImagePublicId).HasMaxLength(255);
             entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue(SupportTicketStatuses.Open);
             entity.Property(e => e.Source).IsRequired().HasMaxLength(40).HasDefaultValue("contact-page");
+            entity.Property(e => e.TriageReason).HasMaxLength(200);
+            entity.Property(e => e.TagsCsv).HasMaxLength(400);
             entity.Property(e => e.AdminResponse).HasMaxLength(2000);
             entity.Property(e => e.ResolutionSummary).HasMaxLength(2000);
 
@@ -509,6 +516,33 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.UpdatedByAdmin)
                 .WithMany()
                 .HasForeignKey(e => e.UpdatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasMany(e => e.Messages)
+                .WithOne(e => e.Ticket)
+                .HasForeignKey(e => e.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SupportTicketMessage>(entity =>
+        {
+            entity.ToTable("SupportTicketMessages");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.TicketId, e.CreatedAtUtc });
+            entity.Property(e => e.SenderType).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.SenderName).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Message).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.AttachmentImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.AttachmentImagePublicId).HasMaxLength(255);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.Admin)
+                .WithMany()
+                .HasForeignKey(e => e.AdminId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -912,6 +946,8 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.TicketCode).IsUnique();
             entity.HasIndex(e => new { e.Status, e.Priority, e.CreatedAtUtc });
             entity.HasIndex(e => new { e.UserId, e.CreatedAtUtc });
+            entity.HasIndex(e => e.SlaDueAtUtc);
+            entity.HasIndex(e => e.IsEscalated);
             entity.Property(e => e.TicketCode).IsRequired().HasMaxLength(30);
             entity.Property(e => e.RequesterName).IsRequired().HasMaxLength(120);
             entity.Property(e => e.RequesterEmail).IsRequired().HasMaxLength(120);
@@ -920,8 +956,12 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Category).IsRequired().HasMaxLength(40);
             entity.Property(e => e.Priority).IsRequired().HasMaxLength(20);
             entity.Property(e => e.Description).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.AttachmentImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.AttachmentImagePublicId).HasMaxLength(255);
             entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue(SupportTicketStatuses.Open);
             entity.Property(e => e.Source).IsRequired().HasMaxLength(40).HasDefaultValue("contact-page");
+            entity.Property(e => e.TriageReason).HasMaxLength(200);
+            entity.Property(e => e.TagsCsv).HasMaxLength(400);
             entity.Property(e => e.AdminResponse).HasMaxLength(2000);
             entity.Property(e => e.ResolutionSummary).HasMaxLength(2000);
 
@@ -938,6 +978,33 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.UpdatedByAdmin)
                 .WithMany()
                 .HasForeignKey(e => e.UpdatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasMany(e => e.Messages)
+                .WithOne(e => e.Ticket)
+                .HasForeignKey(e => e.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SupportTicketMessage>(entity =>
+        {
+            entity.ToTable("SupportTicketMessages");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.TicketId, e.CreatedAtUtc });
+            entity.Property(e => e.SenderType).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.SenderName).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.Message).IsRequired().HasColumnType("longtext");
+            entity.Property(e => e.AttachmentImageUrl).HasMaxLength(1000);
+            entity.Property(e => e.AttachmentImagePublicId).HasMaxLength(255);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.Admin)
+                .WithMany()
+                .HasForeignKey(e => e.AdminId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
     }

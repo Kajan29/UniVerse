@@ -1,12 +1,19 @@
 import { isAxiosError } from "axios";
 import api from "./api";
 import type {
+  AddSupportTicketMessagePayload,
+  SupportTicketAiIntakePayload,
+  SupportTicketAiIntakeSuggestion,
   CreateSupportTicketPayload,
   GenerateSupportTicketAiResponsePayload,
+  ReopenSupportTicketPayload,
+  SupportTicketAnalytics,
   SupportTicket,
   SupportTicketAiResponse,
   SupportTicketAdminSummary,
   SupportTicketCategory,
+  SupportTicketFaqSuggestion,
+  SupportTicketMessage,
   SupportTicketPriority,
   SupportTicketStatus,
   UpdateSupportTicketAdminPayload,
@@ -93,11 +100,21 @@ export const supportTicketService = {
     }
   },
 
+  async getAdminAnalytics(): Promise<SupportTicketAnalytics> {
+    try {
+      const response = await api.get<SupportTicketAnalytics>("/admin/support-tickets/analytics");
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to load support ticket analytics."));
+    }
+  },
+
   async getAdminTickets(filters?: {
     status?: SupportTicketStatus;
     priority?: SupportTicketPriority;
     category?: SupportTicketCategory;
     search?: string;
+    tag?: string;
   }): Promise<SupportTicket[]> {
     try {
       const response = await api.get<SupportTicket[]>("/admin/support-tickets", {
@@ -106,6 +123,72 @@ export const supportTicketService = {
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error, "Failed to load support tickets."));
+    }
+  },
+
+  async getFaqSuggestions(text: string, category?: string): Promise<SupportTicketFaqSuggestion[]> {
+    try {
+      const response = await api.post<SupportTicketFaqSuggestion[]>("/support-tickets/faq-suggestions", {
+        text,
+        category,
+      });
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to load FAQ suggestions."));
+    }
+  },
+
+  async getAiIntakeSuggestion(payload: SupportTicketAiIntakePayload): Promise<SupportTicketAiIntakeSuggestion> {
+    try {
+      const response = await api.post<SupportTicketAiIntakeSuggestion>("/support-tickets/ai-intake", payload);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to prepare AI form suggestion."));
+    }
+  },
+
+  async getMyTicketMessages(ticketId: number): Promise<SupportTicketMessage[]> {
+    try {
+      const response = await api.get<SupportTicketMessage[]>(`/support-tickets/${ticketId}/messages`);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to load ticket messages."));
+    }
+  },
+
+  async addMyTicketMessage(ticketId: number, payload: AddSupportTicketMessagePayload): Promise<SupportTicketMessage> {
+    try {
+      const response = await api.post<SupportTicketMessage>(`/support-tickets/${ticketId}/messages`, payload);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to send ticket message."));
+    }
+  },
+
+  async reopenMyTicket(ticketId: number, payload: ReopenSupportTicketPayload): Promise<SupportTicket> {
+    try {
+      const response = await api.post<SupportTicket>(`/support-tickets/${ticketId}/reopen`, payload);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to reopen support ticket."));
+    }
+  },
+
+  async getAdminTicketMessages(ticketId: number): Promise<SupportTicketMessage[]> {
+    try {
+      const response = await api.get<SupportTicketMessage[]>(`/admin/support-tickets/${ticketId}/messages`);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to load admin ticket messages."));
+    }
+  },
+
+  async addAdminTicketMessage(ticketId: number, payload: AddSupportTicketMessagePayload): Promise<SupportTicketMessage> {
+    try {
+      const response = await api.post<SupportTicketMessage>(`/admin/support-tickets/${ticketId}/messages`, payload);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to send admin ticket message."));
     }
   },
 

@@ -28,7 +28,7 @@ The platform provides a centralized foundation for university workflows such as 
 .
 |- backend/      ASP.NET Core API (controllers, services, repositories, EF migrations)
 |- frontend/     React + TypeScript client (Vite)
-|- docs/         Project documentation
+|- test/         Playwright end-to-end tests
 |- package.json  Workspace scripts for coordinated development
 ```
 
@@ -59,6 +59,14 @@ Frontend dependencies:
 ```bash
 cd ../frontend
 npm install
+```
+
+Playwright test dependencies:
+
+```bash
+cd ../test
+npm install
+npm run install:browsers
 ```
 
 ### 2. Configure backend environment
@@ -148,12 +156,23 @@ Supporting fallback files:
 - npm run dev: start backend and frontend concurrently
 - npm run dev:backend: start backend only
 - npm run dev:frontend: start frontend only
+- npm run test:e2e: run Playwright tests
+- npm run test:e2e:ui: run Playwright in UI mode
+- npm run test:e2e:headed: run Playwright in headed mode
+- npm run test:e2e:debug: run Playwright in debug mode
 
 ### Frontend scripts (frontend/package.json)
 - npm run dev: start Vite development server
 - npm run build: run TypeScript compile and production build
 - npm run preview: preview production output
 - npm run type-check: run TypeScript type checking only
+
+### Test scripts (test/package.json)
+- npm run test: run all e2e tests
+- npm run test:ui: open Playwright UI mode
+- npm run test:headed: run tests in headed browsers
+- npm run test:debug: run tests in debug mode
+- npm run report: open HTML report
 
 ## API Conventions
 Common controller route patterns include:

@@ -2081,13 +2081,22 @@ namespace UniVerse.Api.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<DateTime?>("EscalatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("FirstRespondedAtUtc")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsEscalated")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Priority")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("ReopenedAtUtc")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("RequesterEmail")
                         .IsRequired()
@@ -2110,6 +2119,9 @@ namespace UniVerse.Api.Migrations
                     b.Property<DateTime?>("ResolvedAtUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("SlaDueAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -2129,10 +2141,20 @@ namespace UniVerse.Api.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("varchar(160)");
 
+                    b.Property<string>("TagsCsv")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)");
+
                     b.Property<string>("TicketCode")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
+
+                    b.Property<string>("TriageReason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)");
@@ -2147,6 +2169,10 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("AssignedAdminId");
 
+                    b.HasIndex("IsEscalated");
+
+                    b.HasIndex("SlaDueAtUtc");
+
                     b.HasIndex("TicketCode")
                         .IsUnique();
 
@@ -2157,6 +2183,52 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("Status", "Priority", "CreatedAtUtc");
 
                     b.ToTable("SupportTickets", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SupportTicketMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AdminId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsInternalNote")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("SenderType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TicketId", "CreatedAtUtc");
+
+                    b.ToTable("SupportTicketMessages", (string)null);
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.SystemSettings", b =>
@@ -2981,6 +3053,31 @@ namespace UniVerse.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.SupportTicketMessage", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("UniVerse.Api.Models.SupportTicket", "Ticket")
+                        .WithMany("Messages")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("Ticket");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.User", b =>
                 {
                     b.Navigation("ClubMemberships");
@@ -3028,6 +3125,11 @@ namespace UniVerse.Api.Migrations
             modelBuilder.Entity("UniVerse.Api.Models.StudySeatBooking", b =>
                 {
                     b.Navigation("Reports");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.SupportTicket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

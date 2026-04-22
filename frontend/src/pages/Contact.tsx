@@ -12,8 +12,10 @@ import {
   Phone,
   ShieldCheck,
   Clock,
+  Loader2,
   MessageCircle,
   Send,
+  Sparkles,
   Zap,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -23,18 +25,68 @@ import HeroSection from "@/components/landing/HeroSection";
 import { SectionLabel, SectionHeading } from "@/components/landing/SectionComponents";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/AuthContext";
 import { supportTicketService } from "@/services/supportTicketService";
 import {
   supportTicketCategoryOptions,
-  supportTicketPriorityOptions,
   type SupportTicketCategory,
-  type SupportTicketPriority,
+  type SupportTicketFaqSuggestion,
 } from "@/types/supportTicket";
 
 const MIN_DESCRIPTION_LENGTH = 10;
+
+const inferSupportCategory = (text: string): SupportTicketCategory => {
+  const normalized = text.toLowerCase();
+
+  if (normalized.includes("study booking") || normalized.includes("study area") || normalized.includes("study") || normalized.includes("seat") || normalized.includes("library")) {
+    return "study-area";
+  }
+
+  if (normalized.includes("event") || normalized.includes("registration") || normalized.includes("volunteer") || normalized.includes("schedule")) {
+    return "event-management";
+  }
+
+  if (normalized.includes("payment") || normalized.includes("fee") || normalized.includes("refund") || normalized.includes("billing") || normalized.includes("invoice")) {
+    return "payment-issue";
+  }
+
+  if (normalized.includes("sports booking") || normalized.includes("facility") || normalized.includes("court") || normalized.includes("ground") || normalized.includes("reserve")) {
+    return "sports-booking";
+  }
+
+  if (normalized.includes("leaderboard") || normalized.includes("points") || normalized.includes("match result") || normalized.includes("player stat")) {
+    return "sports-city";
+  }
+
+  if (normalized.includes("council") || normalized.includes("attendance") || normalized.includes("task") || normalized.includes("role")) {
+    return "sports-council";
+  }
+
+  if (normalized.includes("team management") || normalized.includes("captain") || normalized.includes("join request") || normalized.includes("announcement")) {
+    return "team-management";
+  }
+
+  if (normalized.includes("media") || normalized.includes("poster") || normalized.includes("gallery") || normalized.includes("upload")) {
+    return "media-club";
+  }
+
+  if (normalized.includes("login") || normalized.includes("password") || normalized.includes("account") || normalized.includes("verification") || normalized.includes("otp") || normalized.includes("auth")) {
+    return "account-access";
+  }
+
+  if (normalized.includes("course") || normalized.includes("module") || normalized.includes("lecture") || normalized.includes("assignment") || normalized.includes("grade") || normalized.includes("exam")) {
+    return "course-issue";
+  }
+
+  if (normalized.includes("bug") || normalized.includes("error") || normalized.includes("crash") || normalized.includes("technical")) {
+    return "technical-issue";
+  }
+
+  return "general-inquiry";
+};
 
 const faqs = [
   { q: "How do I track the progress of my issue?", a: "If you are signed in, every ticket you submit is available in My Tickets. You can monitor status changes, assigned admin responses, and final resolution notes there." },
@@ -48,17 +100,53 @@ const Contact = () => {
   const { isAuthenticated, isAdmin, user } = useAuth();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
+  const [aiRawText, setAiRawText] = useState("");
+  const [aiError, setAiError] = useState("");
+  const [lastAiModel, setLastAiModel] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [faqSuggestions, setFaqSuggestions] = useState<SupportTicketFaqSuggestion[]>([]);
   const [form, setForm] = useState({
     name: "",
     email: "",
     phoneNumber: "",
     subject: "",
-    category: "technical-support" as SupportTicketCategory,
-    priority: "medium" as SupportTicketPriority,
+    category: "general-inquiry" as SupportTicketCategory,
     description: "",
   });
+
+  useEffect(() => {
+    const text = `${form.subject} ${form.description}`.trim();
+    if (text.length < 6) {
+      setFaqSuggestions([]);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const suggestions = await supportTicketService.getFaqSuggestions(text, form.category);
+        setFaqSuggestions(suggestions);
+      } catch {
+        setFaqSuggestions([]);
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [form.subject, form.description, form.category]);
+
+  useEffect(() => {
+    const text = `${form.subject} ${form.description}`.trim();
+    if (text.length < 3) {
+      return;
+    }
+
+    const inferredCategory = inferSupportCategory(text);
+    if (inferredCategory !== "general-inquiry" && inferredCategory !== form.category) {
+      setForm((prev) => ({ ...prev, category: inferredCategory }));
+    }
+  }, [form.subject, form.description]);
 
   useEffect(() => {
     if (!user) return;
@@ -70,6 +158,45 @@ const Contact = () => {
       phoneNumber: user.phoneNumber || prev.phoneNumber,
     }));
   }, [user]);
+
+  const handleAiAutofill = async () => {
+    const trimmedInput = aiRawText.trim();
+    if (trimmedInput.length < 6) {
+      setAiError("Please enter a bit more detail so AI can fill the form correctly.");
+      return;
+    }
+
+    try {
+      setAiLoading(true);
+      setAiError("");
+      setError("");
+
+      const suggestion = await supportTicketService.getAiIntakeSuggestion({ text: trimmedInput });
+      const suggestedDescription = suggestion.description?.trim()
+        || suggestion.translatedEnglishText?.trim();
+      const suggestedSubject = suggestion.subject?.trim();
+      const resolvedCategory = suggestion.category || inferSupportCategory(`${suggestedSubject ?? ""} ${suggestedDescription ?? ""}`);
+
+      setForm((prev) => ({
+        ...prev,
+        name: !isAuthenticated && suggestion.requesterName?.trim() ? suggestion.requesterName.trim() : prev.name,
+        email: !isAuthenticated && suggestion.requesterEmail?.trim() ? suggestion.requesterEmail.trim() : prev.email,
+        phoneNumber: !isAuthenticated && suggestion.requesterPhoneNumber?.trim() ? suggestion.requesterPhoneNumber.trim() : prev.phoneNumber,
+        subject: suggestedSubject || prev.subject,
+        category: resolvedCategory,
+        description: suggestedDescription || prev.description,
+      }));
+
+      setLastAiModel(suggestion.model || "gpt-4.1-mini");
+      setSuccess("AI translated your message to professional English and auto-filled the support form. Please review and submit.");
+      setIsAiDialogOpen(false);
+      setAiRawText("");
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "Failed to translate and autofill. Please try again.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -105,7 +232,6 @@ const Contact = () => {
         phoneNumber: form.phoneNumber.trim() || undefined,
         subject: trimmedSubject,
         category: form.category,
-        priority: form.priority,
         description: trimmedDescription,
         source: "contact-page",
       };
@@ -117,10 +243,10 @@ const Contact = () => {
         ...prev,
         phoneNumber: isAuthenticated ? prev.phoneNumber : "",
         subject: "",
-        category: "technical-support",
-        priority: "medium",
+        category: "general-inquiry",
         description: "",
       }));
+      setFaqSuggestions([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send ticket.");
     } finally {
@@ -224,7 +350,7 @@ const Contact = () => {
                 </p>
                 <div className="space-y-4">
                   {[
-                    { step: "01", title: "Submit Ticket", text: "Describe your issue with category and priority" },
+                    { step: "01", title: "Submit Ticket", text: "Describe your issue and key details" },
                     { step: "02", title: "Admin Review", text: "Team receives and assigns ticket ownership" },
                     { step: "03", title: "Resolve & Update", text: "Get a clear response with final outcome" },
                   ].map((item) => (
@@ -293,10 +419,71 @@ const Contact = () => {
                     We’ll send this to our admin support queue with full tracking.
                   </p>
                 </div>
-                <Badge variant="outline" className="w-fit">
-                  {isAuthenticated ? "✓ Signed-in" : "Guest"}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => {
+                      setAiError("");
+                      setIsAiDialogOpen(true);
+                    }}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    AI English Autofill
+                  </Button>
+                  <Badge variant="outline" className="w-fit">
+                    {isAuthenticated ? "✓ Signed-in" : "Guest"}
+                  </Badge>
+                </div>
               </div>
+
+              <Dialog
+                open={isAiDialogOpen}
+                onOpenChange={(open) => {
+                  setIsAiDialogOpen(open);
+                  if (!open) {
+                    setAiError("");
+                  }
+                }}
+              >
+                <DialogContent className="sm:max-w-xl">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <Sparkles className="h-5 w-5 text-primary" />
+                      AI English Support Assistant
+                    </DialogTitle>
+                    <DialogDescription>
+                      Enter your issue in any language. AI will translate it to professional English and fill the form fields.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="space-y-3">
+                    <Textarea
+                      value={aiRawText}
+                      onChange={(event) => setAiRawText(event.target.value)}
+                      rows={8}
+                      placeholder="Example: Naan study area seat book panna try panren, but error varuthu and booking confirm aagala..."
+                    />
+                    {aiError && (
+                      <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                        {aiError}
+                      </div>
+                    )}
+                  </div>
+
+                  <DialogFooter>
+                    <Button type="button" variant="outline" disabled={aiLoading} onClick={() => setIsAiDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="button" onClick={handleAiAutofill} disabled={aiLoading || aiRawText.trim().length < 6}>
+                      {aiLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {aiLoading ? "Translating..." : "Translate & Fill Form"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
 
               {error && (
                 <motion.div
@@ -306,6 +493,12 @@ const Contact = () => {
                 >
                   {error}
                 </motion.div>
+              )}
+
+              {lastAiModel && (
+                <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-700">
+                  AI model used for translation: {lastAiModel}
+                </div>
               )}
 
               {success && (
@@ -347,7 +540,11 @@ const Contact = () => {
 
                 <Input
                   value={form.subject}
-                  onChange={(event) => setForm((prev) => ({ ...prev, subject: event.target.value }))}
+                  onChange={(event) => setForm((prev) => ({
+                    ...prev,
+                    subject: event.target.value,
+                    category: inferSupportCategory(`${event.target.value} ${prev.description}`),
+                  }))}
                   placeholder="Ticket Subject (minimum 5 characters)"
                   minLength={5}
                   required
@@ -365,19 +562,24 @@ const Contact = () => {
                       </option>
                     ))}
                   </select>
-
-                  <select
-                    value={form.priority}
-                    onChange={(event) => setForm((prev) => ({ ...prev, priority: event.target.value as SupportTicketPriority }))}
-                    className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  >
-                    {supportTicketPriorityOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="h-10 rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground flex items-center">
+                    Smart Priority: Auto-assigned by AI-like keyword rules
+                  </div>
                 </div>
+
+                {faqSuggestions.length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">Before You Submit</p>
+                    <div className="mt-2 space-y-2 text-sm text-amber-900">
+                      {faqSuggestions.map((item) => (
+                        <div key={item.question}>
+                          <p className="font-semibold">{item.question}</p>
+                          <p>{item.answer}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <Textarea

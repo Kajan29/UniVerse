@@ -27,10 +27,8 @@ import { supportTicketService } from "@/services/supportTicketService";
 import {
   formatSupportTicketLabel,
   supportTicketCategoryOptions,
-  supportTicketPriorityOptions,
   type SupportTicket,
   type SupportTicketCategory,
-  type SupportTicketPriority,
 } from "@/types/supportTicket";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -50,6 +48,18 @@ const priorityClasses: Record<string, string> = {
   urgent: "bg-red-100 text-red-700 border-red-300",
 };
 
+const getSlaLabel = (ticket: SupportTicket): string => {
+  if (!ticket.slaDueAtUtc) return "No SLA";
+  const due = new Date(ticket.slaDueAtUtc).getTime();
+  const now = Date.now();
+  const diffMs = due - now;
+  if (diffMs <= 0) return "Overdue";
+
+  const hours = Math.floor(diffMs / (1000 * 60 * 60));
+  const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+  return `${hours}h ${mins}m left`;
+};
+
 const SupportTickets = () => {
   const { user } = useAuth();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -57,10 +67,11 @@ const SupportTickets = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [ticketReplyDrafts, setTicketReplyDrafts] = useState<Record<number, string>>({});
+  const [ticketReopenDrafts, setTicketReopenDrafts] = useState<Record<number, string>>({});
   const [form, setForm] = useState({
     subject: "",
-    category: "technical-support" as SupportTicketCategory,
-    priority: "medium" as SupportTicketPriority,
+    category: "general-inquiry" as SupportTicketCategory,
     description: "",
   });
 
@@ -112,7 +123,6 @@ const SupportTickets = () => {
         email: user.email,
         subject: form.subject,
         category: form.category,
-        priority: form.priority,
         description: form.description,
         source: "student-support-center",
       });
@@ -120,8 +130,7 @@ const SupportTickets = () => {
       setTickets((prev) => [created, ...prev]);
       setForm({
         subject: "",
-        category: "technical-support",
-        priority: "medium",
+        category: "general-inquiry",
         description: "",
       });
       setSuccessMessage(`Ticket ${created.ticketCode} was created successfully. We will notify you when the admin team updates it.`);
@@ -129,6 +138,38 @@ const SupportTickets = () => {
       setError(err instanceof Error ? err.message : "Failed to create ticket.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSendMessage = async (ticketId: number) => {
+    const draft = ticketReplyDrafts[ticketId]?.trim();
+    if (!draft) return;
+
+    try {
+      const message = await supportTicketService.addMyTicketMessage(ticketId, { message: draft });
+      setTickets((prev) => prev.map((ticket) => ticket.id === ticketId
+        ? { ...ticket, messages: [...(ticket.messages || []), message], updatedAtUtc: message.createdAtUtc, status: ticket.status === "resolved" || ticket.status === "closed" ? "in-progress" : ticket.status }
+        : ticket));
+      setTicketReplyDrafts((prev) => ({ ...prev, [ticketId]: "" }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send ticket message.");
+    }
+  };
+
+  const handleReopen = async (ticketId: number) => {
+    const reason = ticketReopenDrafts[ticketId]?.trim();
+    if (!reason || reason.length < 5) {
+      setError("Reopen reason must be at least 5 characters.");
+      return;
+    }
+
+    try {
+      const reopened = await supportTicketService.reopenMyTicket(ticketId, { reason });
+      setTickets((prev) => prev.map((ticket) => (ticket.id === ticketId ? reopened : ticket)));
+      setTicketReopenDrafts((prev) => ({ ...prev, [ticketId]: "" }));
+      setSuccessMessage(`Ticket ${reopened.ticketCode} was reopened.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to reopen ticket.");
     }
   };
 
@@ -236,18 +277,9 @@ const SupportTickets = () => {
                         </option>
                       ))}
                     </select>
-
-                    <select
-                      value={form.priority}
-                      onChange={(event) => setForm((prev) => ({ ...prev, priority: event.target.value as SupportTicketPriority }))}
-                      className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                    >
-                      {supportTicketPriorityOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="h-10 rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground flex items-center">
+                      Smart Priority: Auto-assigned from your message
+                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -347,6 +379,10 @@ const SupportTickets = () => {
                                 {formatSupportTicketLabel(ticket.priority)}
                               </Badge>
                               <Badge variant="outline">{formatSupportTicketLabel(ticket.category)}</Badge>
+                              {ticket.isEscalated && <Badge className="border border-red-300 bg-red-100 text-red-700">Escalated</Badge>}
+                              {ticket.tags?.slice(0, 3).map((tag) => (
+                                <Badge key={`${ticket.id}-${tag}`} variant="outline">#{tag}</Badge>
+                              ))}
                               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                                 {ticket.ticketCode}
                               </span>
@@ -379,6 +415,12 @@ const SupportTickets = () => {
                                 {ticket.assignedAdminName || "Pending assignment"}
                               </span>
                             </p>
+                            <p className="mt-1">
+                              SLA{" "}
+                              <span className={`font-medium ${getSlaLabel(ticket) === "Overdue" ? "text-red-700" : "text-foreground"}`}>
+                                {getSlaLabel(ticket)}
+                              </span>
+                            </p>
                           </div>
                         </div>
 
@@ -395,6 +437,46 @@ const SupportTickets = () => {
                               <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">
                                 {ticket.resolutionSummary || "Resolution will appear here once the ticket is closed."}
                               </p>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="mt-5 rounded-2xl border border-border bg-muted/20 p-4">
+                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Ticket Chat</p>
+                          <div className="mt-3 space-y-2 max-h-56 overflow-y-auto">
+                            {(ticket.messages || []).length === 0 ? (
+                              <p className="text-sm text-muted-foreground">No messages yet.</p>
+                            ) : (
+                              (ticket.messages || []).map((msg) => (
+                                <div key={msg.id} className={`rounded-xl px-3 py-2 text-sm ${msg.senderType === "student" ? "bg-blue-50 text-blue-900" : msg.senderType === "admin" ? "bg-emerald-50 text-emerald-900" : "bg-slate-100 text-slate-700"}`}>
+                                  <p className="font-semibold">{msg.senderName}</p>
+                                  <p className="whitespace-pre-line">{msg.message}</p>
+                                  <p className="mt-1 text-xs opacity-70">{formatDistanceToNowStrict(new Date(msg.createdAtUtc), { addSuffix: true })}</p>
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          <div className="mt-3 flex gap-2">
+                            <Input
+                              value={ticketReplyDrafts[ticket.id] || ""}
+                              onChange={(event) => setTicketReplyDrafts((prev) => ({ ...prev, [ticket.id]: event.target.value }))}
+                              placeholder="Send a follow-up message"
+                            />
+                            <Button type="button" onClick={() => void handleSendMessage(ticket.id)}>Send</Button>
+                          </div>
+                        </div>
+
+                        {(ticket.status === "resolved" || ticket.status === "closed") && (
+                          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                            <p className="text-sm font-semibold text-amber-900">Need more help? Reopen this ticket.</p>
+                            <div className="mt-2 flex gap-2">
+                              <Input
+                                value={ticketReopenDrafts[ticket.id] || ""}
+                                onChange={(event) => setTicketReopenDrafts((prev) => ({ ...prev, [ticket.id]: event.target.value }))}
+                                placeholder="Reason to reopen"
+                              />
+                              <Button type="button" variant="outline" onClick={() => void handleReopen(ticket.id)}>Reopen</Button>
                             </div>
                           </div>
                         )}

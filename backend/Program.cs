@@ -209,6 +209,7 @@ builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IDatabaseSeederService, DatabaseSeederService>();
 builder.Services.AddScoped<UniVerse.Api.Services.HeroBuilder.IHeroLayoutService, UniVerse.Api.Services.HeroBuilder.HeroLayoutService>();
 builder.Services.AddHttpClient<IStudyRoomTemplateService, StudyRoomTemplateService>();
+builder.Services.AddHttpClient<IAiSupportTicketIntakeService, AiSupportTicketIntakeService>();
 builder.Services.AddHttpClient<IAiSupportTicketResponseService, AiSupportTicketResponseService>();
 builder.Services.AddHttpClient<IAiPosterGenerationService, AiPosterGenerationService>();
 

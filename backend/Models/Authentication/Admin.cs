@@ -6,7 +6,7 @@ namespace UniVerse.Api.Models.Authentication;
 public class Admin : BaseUser
 {
     /// <summary>
-    /// Admin role: admin or superadmin
+    /// Admin role: admin, superadmin, or support-agent
     /// </summary>
     public string Role { get; set; } = "admin";
     

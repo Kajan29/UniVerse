@@ -152,6 +152,38 @@ public class CloudinaryMediaService : ICloudinaryMediaService
         };
     }
 
+    public async Task<CloudinaryUploadResult> UploadSupportTicketImageAsync(IFormFile file, CancellationToken cancellationToken = default)
+    {
+        await using var stream = file.OpenReadStream();
+        var uploadParams = new ImageUploadParams
+        {
+            File = new FileDescription(file.FileName, stream),
+            Folder = "universe/support-tickets",
+            UseFilename = true,
+            UniqueFilename = true,
+            Overwrite = false,
+            Transformation = new Transformation()
+                .Quality("auto")
+                .FetchFormat("auto")
+        };
+
+        var result = await _cloudinary.UploadAsync(uploadParams, cancellationToken);
+        if (result.Error != null)
+        {
+            throw new InvalidOperationException(result.Error.Message);
+        }
+
+        return new CloudinaryUploadResult
+        {
+            SecureUrl = result.SecureUrl?.ToString() ?? string.Empty,
+            PublicId = result.PublicId,
+            Width = result.Width,
+            Height = result.Height,
+            Bytes = result.Bytes,
+            Format = result.Format
+        };
+    }
+
     public async Task DeleteImageAsync(string publicId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(publicId)) return;

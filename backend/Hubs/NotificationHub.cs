@@ -22,7 +22,8 @@ public class NotificationHub : Hub
 
         var roles = principal?.FindAll(ClaimTypes.Role).Select(claim => claim.Value) ?? Enumerable.Empty<string>();
         if (roles.Any(role => string.Equals(role, "admin", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(role, "superadmin", StringComparison.OrdinalIgnoreCase)))
+            || string.Equals(role, "superadmin", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, "support-agent", StringComparison.OrdinalIgnoreCase)))
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, NotificationGroups.Admins);
         }
