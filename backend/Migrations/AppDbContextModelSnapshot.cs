@@ -2066,6 +2066,14 @@ namespace UniVerse.Api.Migrations
                     b.Property<DateTime?>("AssignedAtUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("AttachmentImagePublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("AttachmentImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -2087,8 +2095,15 @@ namespace UniVerse.Api.Migrations
                     b.Property<DateTime?>("FirstRespondedAtUtc")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("FollowUpReason")
+                        .HasMaxLength(1200)
+                        .HasColumnType("varchar(1200)");
+
                     b.Property<bool>("IsEscalated")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("ParentTicketId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -2171,6 +2186,8 @@ namespace UniVerse.Api.Migrations
 
                     b.HasIndex("IsEscalated");
 
+                    b.HasIndex("ParentTicketId");
+
                     b.HasIndex("SlaDueAtUtc");
 
                     b.HasIndex("TicketCode")
@@ -2193,6 +2210,14 @@ namespace UniVerse.Api.Migrations
 
                     b.Property<int?>("AdminId")
                         .HasColumnType("int");
+
+                    b.Property<string>("AttachmentImagePublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("AttachmentImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime(6)");
@@ -3036,6 +3061,11 @@ namespace UniVerse.Api.Migrations
                         .HasForeignKey("AssignedAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("UniVerse.Api.Models.SupportTicket", "ParentTicket")
+                        .WithMany("FollowUpTickets")
+                        .HasForeignKey("ParentTicketId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("UniVerse.Api.Models.Authentication.Admin", "UpdatedByAdmin")
                         .WithMany()
                         .HasForeignKey("UpdatedByAdminId")
@@ -3047,6 +3077,8 @@ namespace UniVerse.Api.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("AssignedAdmin");
+
+                    b.Navigation("ParentTicket");
 
                     b.Navigation("UpdatedByAdmin");
 
@@ -3129,6 +3161,8 @@ namespace UniVerse.Api.Migrations
 
             modelBuilder.Entity("UniVerse.Api.Models.SupportTicket", b =>
                 {
+                    b.Navigation("FollowUpTickets");
+
                     b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618

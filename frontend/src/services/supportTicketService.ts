@@ -75,7 +75,36 @@ const clampString = (value: string | undefined, maxLength: number): string | und
 export const supportTicketService = {
   async createTicket(payload: CreateSupportTicketPayload): Promise<SupportTicket> {
     try {
-      const response = await api.post<SupportTicket>("/support-tickets", payload);
+      // If there is an attachment, send as multipart/form-data for Cloudinary upload.
+      if (payload.attachment) {
+        const formData = new FormData();
+        if (payload.name) formData.append("name", payload.name);
+        if (payload.email) formData.append("email", payload.email);
+        if (payload.phoneNumber) formData.append("phoneNumber", payload.phoneNumber);
+        formData.append("subject", payload.subject);
+        if (payload.category) formData.append("category", payload.category);
+        if (payload.priority) formData.append("priority", payload.priority);
+        formData.append("description", payload.description);
+        if (payload.source) formData.append("source", payload.source);
+        formData.append("attachment", payload.attachment);
+
+        const response = await api.post<SupportTicket>("/support-tickets/with-attachment", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        return response.data;
+      }
+
+      // No attachment — send compact JSON.
+      const response = await api.post<SupportTicket>("/support-tickets", {
+        name: payload.name,
+        email: payload.email,
+        phoneNumber: payload.phoneNumber,
+        subject: payload.subject,
+        category: payload.category,
+        priority: payload.priority,
+        description: payload.description,
+        source: payload.source,
+      });
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error, "Failed to create support ticket."));
@@ -126,6 +155,15 @@ export const supportTicketService = {
     }
   },
 
+  async getAdminTicket(ticketId: number): Promise<SupportTicket> {
+    try {
+      const response = await api.get<SupportTicket>(`/admin/support-tickets/${ticketId}`);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to load support ticket."));
+    }
+  },
+
   async getFaqSuggestions(text: string, category?: string): Promise<SupportTicketFaqSuggestion[]> {
     try {
       const response = await api.post<SupportTicketFaqSuggestion[]>("/support-tickets/faq-suggestions", {
@@ -167,10 +205,19 @@ export const supportTicketService = {
 
   async reopenMyTicket(ticketId: number, payload: ReopenSupportTicketPayload): Promise<SupportTicket> {
     try {
-      const response = await api.post<SupportTicket>(`/support-tickets/${ticketId}/reopen`, payload);
+      const response = await api.post<SupportTicket>(`/support-tickets/${ticketId}/follow-up`, payload);
       return response.data;
     } catch (error) {
-      throw new Error(getErrorMessage(error, "Failed to reopen support ticket."));
+      throw new Error(getErrorMessage(error, "Failed to create linked follow-up ticket."));
+    }
+  },
+
+  async acknowledgeResolvedTicket(ticketId: number): Promise<SupportTicket> {
+    try {
+      const response = await api.post<SupportTicket>(`/support-tickets/${ticketId}/acknowledge-resolution`);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to close the resolved ticket."));
     }
   },
 
@@ -198,6 +245,15 @@ export const supportTicketService = {
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error, "Failed to update support ticket."));
+    }
+  },
+
+  async openAdminTicket(ticketId: number): Promise<SupportTicket> {
+    try {
+      const response = await api.post<SupportTicket>(`/admin/support-tickets/${ticketId}/open`);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "Failed to open support ticket."));
     }
   },
 

@@ -484,6 +484,7 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.TicketCode).IsUnique();
             entity.HasIndex(e => new { e.Status, e.Priority, e.CreatedAtUtc });
             entity.HasIndex(e => new { e.UserId, e.CreatedAtUtc });
+            entity.HasIndex(e => e.ParentTicketId);
             entity.HasIndex(e => e.SlaDueAtUtc);
             entity.HasIndex(e => e.IsEscalated);
             entity.Property(e => e.TicketCode).IsRequired().HasMaxLength(30);
@@ -502,10 +503,16 @@ public class AppDbContext : DbContext
             entity.Property(e => e.TagsCsv).HasMaxLength(400);
             entity.Property(e => e.AdminResponse).HasMaxLength(2000);
             entity.Property(e => e.ResolutionSummary).HasMaxLength(2000);
+            entity.Property(e => e.FollowUpReason).HasMaxLength(1200);
 
             entity.HasOne(e => e.User)
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ParentTicket)
+                .WithMany(e => e.FollowUpTickets)
+                .HasForeignKey(e => e.ParentTicketId)
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(e => e.AssignedAdmin)
@@ -946,6 +953,7 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.TicketCode).IsUnique();
             entity.HasIndex(e => new { e.Status, e.Priority, e.CreatedAtUtc });
             entity.HasIndex(e => new { e.UserId, e.CreatedAtUtc });
+            entity.HasIndex(e => e.ParentTicketId);
             entity.HasIndex(e => e.SlaDueAtUtc);
             entity.HasIndex(e => e.IsEscalated);
             entity.Property(e => e.TicketCode).IsRequired().HasMaxLength(30);
@@ -964,10 +972,16 @@ public class AppDbContext : DbContext
             entity.Property(e => e.TagsCsv).HasMaxLength(400);
             entity.Property(e => e.AdminResponse).HasMaxLength(2000);
             entity.Property(e => e.ResolutionSummary).HasMaxLength(2000);
+            entity.Property(e => e.FollowUpReason).HasMaxLength(1200);
 
             entity.HasOne(e => e.User)
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ParentTicket)
+                .WithMany(e => e.FollowUpTickets)
+                .HasForeignKey(e => e.ParentTicketId)
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(e => e.AssignedAdmin)

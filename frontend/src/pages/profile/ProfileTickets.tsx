@@ -159,7 +159,7 @@ export default function ProfileTickets() {
         <div>
           <h1 className="text-2xl font-bold">My Support Tickets</h1>
           <p className="text-muted-foreground">
-            View and track your support requests
+            Track active issues, review resolutions, and use reply tickets when an old case needs another round.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -194,7 +194,7 @@ export default function ProfileTickets() {
         <Card className="bg-yellow-50 border-yellow-200">
           <CardContent className="p-4 text-center">
             <p className="text-3xl font-bold text-yellow-600">{openTickets.length}</p>
-            <p className="text-sm text-yellow-600/80">Open</p>
+            <p className="text-sm text-yellow-600/80">Active</p>
           </CardContent>
         </Card>
         <Card className="bg-green-50 border-green-200">
@@ -244,6 +244,9 @@ export default function ProfileTickets() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground">
+            Each conversation now becomes its own ticket. If a resolved issue still is not fixed, open the old ticket from `My Tickets` and create a linked reply ticket instead of continuing the old thread.
+          </div>
           {filteredTickets.length > 0 ? (
             <div className="space-y-4">
               {filteredTickets.map((ticket) => {
@@ -287,6 +290,12 @@ export default function ProfileTickets() {
                           <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
                             {ticket.description}
                           </p>
+                        )}
+
+                        {ticket.parentTicket && (
+                          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                            Reply ticket linked to {ticket.parentTicket.ticketCode}
+                          </div>
                         )}
 
                         {ticket.adminResponse && (

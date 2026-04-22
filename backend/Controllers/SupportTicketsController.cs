@@ -29,84 +29,22 @@ public class SupportTicketsController : ControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("{ticketId:int}/admin-reply")]
     [Consumes("application/json")]
-    public async Task<ActionResult<SupportTicketMessageDto>> AddAdminReply(int ticketId, [FromBody] AddSupportTicketMessageDto dto)
+    public ActionResult<SupportTicketMessageDto> AddAdminReply(int ticketId, [FromBody] AddSupportTicketMessageDto dto)
     {
-        if (!ModelState.IsValid)
+        return BadRequest(new
         {
-            return BadRequest(new { message = "Validation failed" });
-        }
-
-        var ticket = await _context.SupportTickets.Include(t => t.Messages).FirstOrDefaultAsync(t => t.Id == ticketId);
-        if (ticket == null)
-        {
-            return NotFound(new { message = "Support ticket not found." });
-        }
-
-        var adminId = GetAdminIdOrDefault();
-        var adminName = GetAdminNameOrDefault();
-        var nowUtc = DateTime.UtcNow;
-
-        var message = new SupportTicketMessage
-        {
-            TicketId = ticket.Id,
-            AdminId = adminId,
-            SenderType = SupportTicketMessageSenders.Admin,
-            SenderName = adminName,
-            Message = dto.Message.Trim(),
-            IsInternalNote = false,
-            CreatedAtUtc = nowUtc,
-        };
-
-        ticket.UpdatedAtUtc = nowUtc;
-        if (ticket.Status == SupportTicketStatuses.Open)
-        {
-            ticket.Status = SupportTicketStatuses.InProgress;
-        }
-
-        _context.SupportTicketMessages.Add(message);
-        await _context.SaveChangesAsync();
-
-        await PublishTicketUpdatedNotificationAsync(ticket, $"Admin replied: {dto.Message}");
-        return Ok(MapMessage(message));
+            message = "Ticket chat is disabled. Use the admin ticket workflow so any further discussion becomes a linked follow-up ticket."
+        });
     }
 
     [Authorize(Roles = "Admin")]
     [HttpPost("{ticketId:int}/close")]
-    public async Task<ActionResult<SupportTicketDto>> CloseTicket(int ticketId, [FromBody] CloseSupportTicketDto dto)
+    public ActionResult<SupportTicketDto> CloseTicket(int ticketId, [FromBody] CloseSupportTicketDto dto)
     {
-        var ticket = await _context.SupportTickets.Include(t => t.Messages).FirstOrDefaultAsync(t => t.Id == ticketId);
-        if (ticket == null)
+        return BadRequest(new
         {
-            return NotFound(new { message = "Support ticket not found." });
-        }
-
-        if (ticket.Status == SupportTicketStatuses.Closed)
-        {
-            return BadRequest(new { message = "Ticket is already closed." });
-        }
-
-        var nowUtc = DateTime.UtcNow;
-        ticket.Status = SupportTicketStatuses.Closed;
-        ticket.ClosedAtUtc = nowUtc;
-        ticket.UpdatedAtUtc = nowUtc;
-        ticket.ResolutionSummary = dto.ResolutionSummary?.Trim();
-
-        _context.SupportTicketMessages.Add(new SupportTicketMessage
-        {
-            TicketId = ticket.Id,
-            AdminId = GetAdminIdOrDefault(),
-            SenderType = SupportTicketMessageSenders.Admin,
-            SenderName = GetAdminNameOrDefault(),
-            Message = $"Ticket closed: {dto.ResolutionSummary}",
-            IsInternalNote = false,
-            CreatedAtUtc = nowUtc,
+            message = "Tickets close automatically after the student views a resolved ticket. Admins should resolve the ticket instead of closing it manually."
         });
-
-        await _context.SaveChangesAsync();
-        await PublishTicketUpdatedNotificationAsync(ticket, "Ticket closed by admin.");
-
-        var hydrated = await GetHydratedTicketAsync(ticket.Id);
-        return Ok(MapTicket(hydrated ?? ticket, includeInternalMessages: false));
     }
 
     // Helpers to get admin info from claims
@@ -297,10 +235,10 @@ public class SupportTicketsController : ControllerBase
             dto.Description,
             dto.Source,
             null,
-            CancellationToken.None);
+            HttpContext.RequestAborted);
     }
 
-    [HttpPost]
+    [HttpPost("with-attachment")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<SupportTicketDto>> CreateTicketWithAttachment([FromForm] CreateSupportTicketFormDto dto, CancellationToken cancellationToken)
     {
@@ -415,15 +353,13 @@ public class SupportTicketsController : ControllerBase
             Source = string.IsNullOrWhiteSpace(source) ? "contact-page" : source.Trim().ToLowerInvariant(),
             TriageReason = smart.Reason,
             TagsCsv = string.Join(',', smart.Tags),
-            SlaDueAtUtc = nowUtc.Add(GetSlaDuration(smart.Priority)),
             AssignedAdminId = assignedAdminId,
             AssignedAtUtc = assignedAdminId.HasValue ? nowUtc : null,
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
         };
 
-        _context.SupportTickets.Add(ticket);
-        _context.SupportTicketMessages.Add(new SupportTicketMessage
+        var initialMessage = new SupportTicketMessage
         {
             Ticket = ticket,
             UserId = linkedUser?.Id,
@@ -434,16 +370,17 @@ public class SupportTicketsController : ControllerBase
             AttachmentImagePublicId = attachmentImagePublicId,
             IsInternalNote = false,
             CreatedAtUtc = nowUtc,
-        });
+        };
+
+        ticket.Messages.Add(initialMessage);
+
+        _context.SupportTickets.Add(ticket);
+        _context.SupportTicketMessages.Add(initialMessage);
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        await PublishTicketCreatedNotificationAsync(ticket);
-
-        QueueTicketNotifications(ticket);
-
-        var hydrated = await GetHydratedTicketAsync(ticket.Id);
-        return Ok(MapTicket(hydrated ?? ticket, includeInternalMessages: false));
+        QueueTicketCreatedWork(ticket);
+        return Ok(MapTicket(ticket, includeInternalMessages: false));
     }
 
     [Authorize]
@@ -473,10 +410,10 @@ public class SupportTicketsController : ControllerBase
 
         var normalizedUserEmail = userEmail.Trim().ToLowerInvariant();
 
-        await EscalateOverdueTicketsAsync();
-
         var tickets = await _context.SupportTickets
             .AsNoTracking()
+            .Include(item => item.ParentTicket)
+            .Include(item => item.FollowUpTickets)
             .Include(item => item.AssignedAdmin)
             .Include(item => item.UpdatedByAdmin)
             .Include(item => item.Messages.OrderBy(m => m.CreatedAtUtc))
@@ -499,6 +436,11 @@ public class SupportTicketsController : ControllerBase
         if (ticket == null)
         {
             return NotFound(new { message = "Support ticket not found." });
+        }
+
+        if (ticket.Status == SupportTicketStatuses.Resolved || ticket.Status == SupportTicketStatuses.Closed)
+        {
+            return BadRequest(new { message = "This ticket conversation is already completed. Create a linked follow-up ticket if the issue is still not fixed." });
         }
 
         var messages = await _context.SupportTicketMessages
@@ -528,78 +470,82 @@ public class SupportTicketsController : ControllerBase
 
     private async Task<ActionResult<SupportTicketMessageDto>> AddStudentMessageCoreAsync(int ticketId, string messageText, IFormFile? attachment, CancellationToken cancellationToken)
     {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(new { message = "Validation failed" });
-        }
-
-        if (attachment != null)
-        {
-            var attachmentValidationError = ValidateImageAttachment(attachment);
-            if (attachmentValidationError != null)
-            {
-                return BadRequest(new { message = attachmentValidationError });
-            }
-        }
-
         var ticket = await GetAuthorizedStudentTicketAsync(ticketId);
         if (ticket == null)
         {
             return NotFound(new { message = "Support ticket not found." });
         }
 
-        string? attachmentImageUrl = null;
-        string? attachmentImagePublicId = null;
+        var shouldCreateReplyTicket = ticket.Status == SupportTicketStatuses.Resolved
+            || ticket.Status == SupportTicketStatuses.Closed;
 
-        if (attachment != null)
+        return BadRequest(new
         {
-            try
-            {
-                var uploadResult = await _cloudinaryMediaService.UploadSupportTicketImageAsync(attachment, cancellationToken);
-                attachmentImageUrl = uploadResult.SecureUrl;
-                attachmentImagePublicId = uploadResult.PublicId;
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
-        }
+            message = shouldCreateReplyTicket
+                ? "This conversation is complete. Use Reply With New Ticket to create a linked follow-up ticket."
+                : "Ticket chat is disabled. If you need to continue the discussion later, create a new ticket so each conversation stays separate."
+        });
+    }
 
-        var userId = GetUserIdOrDefault();
-        var senderName = string.IsNullOrWhiteSpace(ticket.RequesterName) ? "Student" : ticket.RequesterName;
-        var nowUtc = DateTime.UtcNow;
-
-        var message = new SupportTicketMessage
-        {
-            TicketId = ticket.Id,
-            UserId = userId > 0 ? userId : ticket.UserId,
-            SenderType = SupportTicketMessageSenders.Student,
-            SenderName = senderName,
-            Message = messageText.Trim(),
-            AttachmentImageUrl = attachmentImageUrl,
-            AttachmentImagePublicId = attachmentImagePublicId,
-            IsInternalNote = false,
-            CreatedAtUtc = nowUtc,
-        };
-
-        ticket.UpdatedAtUtc = nowUtc;
-        if (ticket.Status == SupportTicketStatuses.Resolved || ticket.Status == SupportTicketStatuses.Closed)
-        {
-            ticket.Status = SupportTicketStatuses.InProgress;
-            ticket.ResolvedAtUtc = null;
-            ticket.ClosedAtUtc = null;
-        }
-
-        _context.SupportTicketMessages.Add(message);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        await PublishStudentMessageNotificationAsync(ticket, message);
-        return Ok(MapMessage(message));
+    [Authorize]
+    [HttpPost("{ticketId:int}/follow-up")]
+    public async Task<ActionResult<SupportTicketDto>> CreateFollowUpTicket(int ticketId, [FromBody] ReopenSupportTicketDto dto)
+    {
+        return await CreateFollowUpTicketCoreAsync(ticketId, dto);
     }
 
     [Authorize]
     [HttpPost("{ticketId:int}/reopen")]
     public async Task<ActionResult<SupportTicketDto>> ReopenTicket(int ticketId, [FromBody] ReopenSupportTicketDto dto)
+    {
+        return await CreateFollowUpTicketCoreAsync(ticketId, dto);
+    }
+
+    [Authorize]
+    [HttpPost("{ticketId:int}/acknowledge-resolution")]
+    public async Task<ActionResult<SupportTicketDto>> AcknowledgeResolution(int ticketId)
+    {
+        var ticket = await GetAuthorizedStudentTicketAsync(ticketId);
+        if (ticket == null)
+        {
+            return NotFound(new { message = "Support ticket not found." });
+        }
+
+        if (ticket.Status == SupportTicketStatuses.Closed)
+        {
+            var hydratedClosed = await GetHydratedTicketAsync(ticket.Id);
+            return Ok(MapTicket(hydratedClosed ?? ticket, includeInternalMessages: false));
+        }
+
+        if (ticket.Status != SupportTicketStatuses.Resolved)
+        {
+            return BadRequest(new { message = "Only resolved tickets can be closed after requester review." });
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        ticket.Status = SupportTicketStatuses.Closed;
+        ticket.ClosedAtUtc = nowUtc;
+        ticket.UpdatedAtUtc = nowUtc;
+
+        _context.SupportTicketMessages.Add(new SupportTicketMessage
+        {
+            TicketId = ticket.Id,
+            UserId = ticket.UserId,
+            SenderType = SupportTicketMessageSenders.System,
+            SenderName = "System",
+            Message = "Requester reviewed the resolution and the ticket was closed automatically.",
+            IsInternalNote = false,
+            CreatedAtUtc = nowUtc,
+        });
+
+        await _context.SaveChangesAsync();
+        await PublishTicketUpdatedNotificationAsync(ticket, "Requester reviewed the resolution and closed the ticket.");
+
+        var hydrated = await GetHydratedTicketAsync(ticket.Id);
+        return Ok(MapTicket(hydrated ?? ticket, includeInternalMessages: false));
+    }
+
+    private async Task<ActionResult<SupportTicketDto>> CreateFollowUpTicketCoreAsync(int ticketId, ReopenSupportTicketDto dto)
     {
         if (!ModelState.IsValid)
         {
@@ -614,35 +560,76 @@ public class SupportTicketsController : ControllerBase
 
         if (ticket.Status != SupportTicketStatuses.Resolved && ticket.Status != SupportTicketStatuses.Closed)
         {
-            return BadRequest(new { message = "Only resolved or closed tickets can be reopened." });
+            return BadRequest(new { message = "Only resolved or closed tickets can create a linked follow-up ticket." });
         }
 
+        var reason = dto.Reason.Trim();
         var nowUtc = DateTime.UtcNow;
-        ticket.Status = SupportTicketStatuses.Open;
-        ticket.ReopenedAtUtc = nowUtc;
-        ticket.ResolvedAtUtc = null;
-        ticket.ClosedAtUtc = null;
-        ticket.IsEscalated = false;
-        ticket.EscalatedAtUtc = null;
-        ticket.SlaDueAtUtc = nowUtc.Add(GetSlaDuration(ticket.Priority));
+        var smart = InferSmartTicketing(ticket.Subject, reason, ticket.Category);
+        var assignedAdminId = ticket.AssignedAdminId ?? await FindAutoAssigneeIdAsync(ticket.Category);
+
+        var followUpTicket = new SupportTicket
+        {
+            TicketCode = GenerateTicketCode(),
+            UserId = ticket.UserId,
+            ParentTicketId = ticket.Id,
+            RequesterName = ticket.RequesterName,
+            RequesterEmail = ticket.RequesterEmail,
+            RequesterPhoneNumber = ticket.RequesterPhoneNumber,
+            Subject = BuildFollowUpSubject(ticket.Subject, ticket.TicketCode),
+            Category = ticket.Category,
+            Priority = smart.Priority,
+            Description = reason,
+            Status = SupportTicketStatuses.Open,
+            Source = "ticket-follow-up",
+            TriageReason = $"Follow-up linked to {ticket.TicketCode}. {smart.Reason}",
+            TagsCsv = string.Join(',', smart.Tags
+                .Append("follow-up")
+                .Append(ticket.TicketCode.ToLowerInvariant())
+                .Distinct(StringComparer.OrdinalIgnoreCase)),
+            FollowUpReason = reason,
+            AssignedAdminId = assignedAdminId,
+            AssignedAtUtc = assignedAdminId.HasValue ? nowUtc : null,
+            CreatedAtUtc = nowUtc,
+            UpdatedAtUtc = nowUtc,
+        };
+
+        var initialMessage = new SupportTicketMessage
+        {
+            Ticket = followUpTicket,
+            UserId = followUpTicket.UserId,
+            SenderType = SupportTicketMessageSenders.Student,
+            SenderName = followUpTicket.RequesterName,
+            Message = reason,
+            IsInternalNote = false,
+            CreatedAtUtc = nowUtc,
+        };
+
+        followUpTicket.Messages.Add(initialMessage);
+
+        ticket.Status = SupportTicketStatuses.Closed;
+        ticket.ClosedAtUtc ??= nowUtc;
         ticket.UpdatedAtUtc = nowUtc;
 
+        _context.SupportTickets.Add(followUpTicket);
+        _context.SupportTicketMessages.Add(initialMessage);
         _context.SupportTicketMessages.Add(new SupportTicketMessage
         {
             TicketId = ticket.Id,
             UserId = ticket.UserId,
-            SenderType = SupportTicketMessageSenders.Student,
-            SenderName = ticket.RequesterName,
-            Message = $"Ticket reopened by student: {dto.Reason.Trim()}",
+            SenderType = SupportTicketMessageSenders.System,
+            SenderName = "System",
+            Message = $"Linked follow-up ticket created: {followUpTicket.TicketCode}",
             IsInternalNote = false,
             CreatedAtUtc = nowUtc,
         });
 
         await _context.SaveChangesAsync();
-        await PublishTicketUpdatedNotificationAsync(ticket, "Ticket reopened by student.");
+        await PublishTicketUpdatedNotificationAsync(ticket, $"Linked follow-up ticket {followUpTicket.TicketCode} was created.");
+        QueueTicketCreatedWork(followUpTicket);
 
-        var hydrated = await GetHydratedTicketAsync(ticket.Id);
-        return Ok(MapTicket(hydrated ?? ticket, includeInternalMessages: false));
+        var hydrated = await GetHydratedTicketAsync(followUpTicket.Id);
+        return Ok(MapTicket(hydrated ?? followUpTicket, includeInternalMessages: false));
     }
 
     private async Task<SupportTicket?> GetAuthorizedStudentTicketAsync(int ticketId)
@@ -656,6 +643,8 @@ public class SupportTicketsController : ControllerBase
         var userEmail = GetUserEmailOrDefault().Trim().ToLowerInvariant();
 
         return await _context.SupportTickets
+            .Include(item => item.ParentTicket)
+            .Include(item => item.FollowUpTickets)
             .Include(item => item.Messages.OrderBy(m => m.CreatedAtUtc))
             .Include(item => item.AssignedAdmin)
             .Include(item => item.UpdatedByAdmin)
@@ -667,6 +656,26 @@ public class SupportTicketsController : ControllerBase
     private static string GenerateTicketCode()
     {
         return $"SUP-{DateTime.UtcNow:yyyyMMddHHmmss}-{RandomNumberGenerator.GetInt32(1000, 9999)}";
+    }
+
+    private static string BuildFollowUpSubject(string subject, string ticketCode)
+    {
+        var prefix = "Follow-up: ";
+        var suffix = $" [{ticketCode}]";
+        var baseSubject = string.IsNullOrWhiteSpace(subject) ? "Support issue" : subject.Trim();
+        var maxBaseLength = 160 - prefix.Length - suffix.Length;
+
+        if (maxBaseLength <= 0)
+        {
+            return $"{prefix}{ticketCode}";
+        }
+
+        if (baseSubject.Length > maxBaseLength)
+        {
+            baseSubject = baseSubject[..maxBaseLength].TrimEnd();
+        }
+
+        return $"{prefix}{baseSubject}{suffix}";
     }
 
     private async Task NotifyRequesterCreatedAsync(SupportTicket ticket, IEmailService? emailService = null)
@@ -681,7 +690,6 @@ public class SupportTicketsController : ControllerBase
                 <strong>Subject:</strong> {WebUtility.HtmlEncode(ticket.Subject)}<br/>
                 <strong>Priority:</strong> {WebUtility.HtmlEncode(FormatLabel(ticket.Priority))}<br/>
                 <strong>Category:</strong> {WebUtility.HtmlEncode(FormatLabel(ticket.Category))}<br/>
-                <strong>SLA Target:</strong> {WebUtility.HtmlEncode(ticket.SlaDueAtUtc?.ToString("u") ?? "N/A")}<br/>
                 <strong>Status:</strong> Open</p>
                 <p>We will update you again when an admin responds or resolves the issue.</p>";
 
@@ -712,8 +720,7 @@ public class SupportTicketsController : ControllerBase
                 <strong>Requester:</strong> {WebUtility.HtmlEncode(ticket.RequesterName)} ({WebUtility.HtmlEncode(ticket.RequesterEmail)})<br/>
                 <strong>Category:</strong> {WebUtility.HtmlEncode(FormatLabel(ticket.Category))}<br/>
                 <strong>Priority:</strong> {WebUtility.HtmlEncode(FormatLabel(ticket.Priority))}<br/>
-                <strong>Triage:</strong> {WebUtility.HtmlEncode(ticket.TriageReason)}<br/>
-                <strong>SLA Due:</strong> {WebUtility.HtmlEncode(ticket.SlaDueAtUtc?.ToString("u") ?? "N/A")}</p>
+                <strong>Triage:</strong> {WebUtility.HtmlEncode(ticket.TriageReason)}</p>
                 <p><strong>Issue:</strong><br/>{WebUtility.HtmlEncode(ticket.Description).Replace("\n", "<br/>")}</p>";
 
             await (emailService ?? _emailService).SendNotificationEmailAsync(supportEmail, subject, body);
@@ -724,11 +731,15 @@ public class SupportTicketsController : ControllerBase
         }
     }
 
-    private async Task PublishTicketCreatedNotificationAsync(SupportTicket ticket)
+    private async Task PublishTicketCreatedNotificationAsync(
+        SupportTicket ticket,
+        INotificationService? notificationService = null)
     {
         try
         {
-            await _notificationService.NotifyAdminsAsync(new NotificationMessageDto
+            var notifier = notificationService ?? _notificationService;
+
+            await notifier.NotifyAdminsAsync(new NotificationMessageDto
             {
                 Type = "support-ticket-created",
                 Title = "New support ticket",
@@ -738,17 +749,16 @@ public class SupportTicketsController : ControllerBase
                     ticket.Id,
                     ticket.TicketCode,
                     ticket.Subject,
-                    ticket.Status,
+                    Status = NormalizeLifecycleStatus(ticket.Status),
                     ticket.Priority,
                     ticket.Category,
-                    ticket.SlaDueAtUtc,
                     ticket.CreatedAtUtc
                 }
             });
 
             if (ticket.UserId.HasValue)
             {
-                await _notificationService.NotifyUserAsync(ticket.UserId.Value, new NotificationMessageDto
+                await notifier.NotifyUserAsync(ticket.UserId.Value, new NotificationMessageDto
                 {
                     Type = "support-ticket-received",
                     Title = "Support request received",
@@ -757,8 +767,7 @@ public class SupportTicketsController : ControllerBase
                     {
                         ticket.Id,
                         ticket.TicketCode,
-                        ticket.Status,
-                        ticket.SlaDueAtUtc,
+                        Status = NormalizeLifecycleStatus(ticket.Status),
                         ticket.CreatedAtUtc
                     }
                 });
@@ -783,7 +792,7 @@ public class SupportTicketsController : ControllerBase
                 {
                     ticket.Id,
                     ticket.TicketCode,
-                    ticket.Status,
+                    Status = NormalizeLifecycleStatus(ticket.Status),
                     ticket.Priority,
                     MessageId = message.Id,
                     message.CreatedAtUtc
@@ -809,7 +818,7 @@ public class SupportTicketsController : ControllerBase
                 {
                     ticket.Id,
                     ticket.TicketCode,
-                    ticket.Status,
+                    Status = NormalizeLifecycleStatus(ticket.Status),
                     ticket.Priority,
                     ticket.UpdatedAtUtc
                 }
@@ -826,7 +835,7 @@ public class SupportTicketsController : ControllerBase
                     {
                         ticket.Id,
                         ticket.TicketCode,
-                        ticket.Status,
+                        Status = NormalizeLifecycleStatus(ticket.Status),
                         ticket.Priority,
                         ticket.UpdatedAtUtc
                     }
@@ -839,19 +848,24 @@ public class SupportTicketsController : ControllerBase
         }
     }
 
-    private void QueueTicketNotifications(SupportTicket ticket)
+    private void QueueTicketCreatedWork(SupportTicket ticket)
     {
         var snapshot = new SupportTicket
         {
+            Id = ticket.Id,
+            UserId = ticket.UserId,
             TicketCode = ticket.TicketCode,
             RequesterName = ticket.RequesterName,
             RequesterEmail = ticket.RequesterEmail,
+            RequesterPhoneNumber = ticket.RequesterPhoneNumber,
             Subject = ticket.Subject,
+            Status = NormalizeLifecycleStatus(ticket.Status),
             Priority = ticket.Priority,
             Category = ticket.Category,
             Description = ticket.Description,
             TriageReason = ticket.TriageReason,
-            SlaDueAtUtc = ticket.SlaDueAtUtc,
+            CreatedAtUtc = ticket.CreatedAtUtc,
+            UpdatedAtUtc = ticket.UpdatedAtUtc,
         };
 
         _ = Task.Run(async () =>
@@ -860,8 +874,10 @@ public class SupportTicketsController : ControllerBase
             {
                 using var scope = _scopeFactory.CreateScope();
                 var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+                var notificationService = scope.ServiceProvider.GetRequiredService<INotificationService>();
 
                 await Task.WhenAll(
+                    PublishTicketCreatedNotificationAsync(snapshot, notificationService),
                     NotifyRequesterCreatedAsync(snapshot, emailService),
                     NotifySupportTeamAsync(snapshot, emailService));
             }
@@ -876,47 +892,12 @@ public class SupportTicketsController : ControllerBase
     {
         return await _context.SupportTickets
             .AsNoTracking()
+            .Include(item => item.ParentTicket)
+            .Include(item => item.FollowUpTickets)
             .Include(item => item.AssignedAdmin)
             .Include(item => item.UpdatedByAdmin)
             .Include(item => item.Messages.OrderBy(m => m.CreatedAtUtc))
             .FirstOrDefaultAsync(item => item.Id == ticketId);
-    }
-
-    private async Task EscalateOverdueTicketsAsync()
-    {
-        var nowUtc = DateTime.UtcNow;
-        var overdue = await _context.SupportTickets
-            .Where(item => !item.IsEscalated
-                && item.SlaDueAtUtc.HasValue
-                && item.SlaDueAtUtc.Value < nowUtc
-                && item.Status != SupportTicketStatuses.Resolved
-                && item.Status != SupportTicketStatuses.Closed)
-            .ToListAsync();
-
-        if (overdue.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var ticket in overdue)
-        {
-            ticket.IsEscalated = true;
-            ticket.EscalatedAtUtc = nowUtc;
-            ticket.Status = SupportTicketStatuses.Escalated;
-            ticket.UpdatedAtUtc = nowUtc;
-
-            _context.SupportTicketMessages.Add(new SupportTicketMessage
-            {
-                TicketId = ticket.Id,
-                SenderType = SupportTicketMessageSenders.System,
-                SenderName = "System",
-                Message = "Ticket automatically escalated due to SLA breach.",
-                IsInternalNote = false,
-                CreatedAtUtc = nowUtc,
-            });
-        }
-
-        await _context.SaveChangesAsync();
     }
 
     private static string[] ParseTags(string? tagsCsv)
@@ -941,6 +922,14 @@ public class SupportTicketsController : ControllerBase
             .Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
     }
 
+    private static string NormalizeLifecycleStatus(string value)
+    {
+        var normalized = value.Trim().ToLowerInvariant();
+        return normalized == SupportTicketStatuses.Escalated
+            ? SupportTicketStatuses.InProgress
+            : normalized;
+    }
+
     private static string BuildUserName(string? firstName, string? lastName)
     {
         var fullName = string.Join(' ', new[] { firstName, lastName }.Where(value => !string.IsNullOrWhiteSpace(value)));
@@ -962,6 +951,30 @@ public class SupportTicketsController : ControllerBase
         };
     }
 
+    private static SupportTicketLinkedTicketDto? MapLinkedTicket(SupportTicket? ticket)
+    {
+        if (ticket == null)
+        {
+            return null;
+        }
+
+        return new SupportTicketLinkedTicketDto
+        {
+            Id = ticket.Id,
+            TicketCode = ticket.TicketCode,
+            Subject = ticket.Subject,
+            Category = ticket.Category,
+            Priority = ticket.Priority,
+            Status = NormalizeLifecycleStatus(ticket.Status),
+            Description = ticket.Description,
+            ResolutionSummary = ticket.ResolutionSummary,
+            CreatedAtUtc = ticket.CreatedAtUtc,
+            ResolvedAtUtc = ticket.ResolvedAtUtc,
+            ClosedAtUtc = ticket.ClosedAtUtc,
+            UpdatedAtUtc = ticket.UpdatedAtUtc,
+        };
+    }
+
     private static SupportTicketDto MapTicket(SupportTicket ticket, bool includeInternalMessages)
     {
         var messages = ticket.Messages ?? [];
@@ -970,6 +983,7 @@ public class SupportTicketsController : ControllerBase
             Id = ticket.Id,
             TicketCode = ticket.TicketCode,
             UserId = ticket.UserId,
+            ParentTicketId = ticket.ParentTicketId,
             RequesterName = ticket.RequesterName,
             RequesterEmail = ticket.RequesterEmail,
             RequesterPhoneNumber = ticket.RequesterPhoneNumber,
@@ -978,15 +992,13 @@ public class SupportTicketsController : ControllerBase
             Priority = ticket.Priority,
             Description = ticket.Description,
             AttachmentImageUrl = ticket.AttachmentImageUrl,
-            Status = ticket.Status,
+            Status = NormalizeLifecycleStatus(ticket.Status),
             Source = ticket.Source,
             TriageReason = ticket.TriageReason,
-            SlaDueAtUtc = ticket.SlaDueAtUtc,
-            IsEscalated = ticket.IsEscalated,
-            EscalatedAtUtc = ticket.EscalatedAtUtc,
             Tags = ParseTags(ticket.TagsCsv),
             AdminResponse = ticket.AdminResponse,
             ResolutionSummary = ticket.ResolutionSummary,
+            FollowUpReason = ticket.FollowUpReason,
             AssignedAdminId = ticket.AssignedAdminId,
             AssignedAdminName = BuildUserName(ticket.AssignedAdmin?.FirstName, ticket.AssignedAdmin?.LastName),
             UpdatedByAdminId = ticket.UpdatedByAdminId,
@@ -996,6 +1008,8 @@ public class SupportTicketsController : ControllerBase
             ResolvedAtUtc = ticket.ResolvedAtUtc,
             ClosedAtUtc = ticket.ClosedAtUtc,
             ReopenedAtUtc = ticket.ReopenedAtUtc,
+            FollowUpCount = ticket.FollowUpTickets?.Count ?? 0,
+            ParentTicket = MapLinkedTicket(ticket.ParentTicket),
             CreatedAtUtc = ticket.CreatedAtUtc,
             UpdatedAtUtc = ticket.UpdatedAtUtc,
             Messages = messages
@@ -1031,18 +1045,6 @@ public class SupportTicketsController : ControllerBase
         }
 
         return null;
-    }
-
-    private static TimeSpan GetSlaDuration(string priority)
-    {
-        return priority switch
-        {
-            SupportTicketPriorities.High => TimeSpan.FromHours(2),
-            SupportTicketPriorities.Medium => TimeSpan.FromHours(6),
-            SupportTicketPriorities.Low => TimeSpan.FromHours(24),
-            SupportTicketPriorities.Urgent => TimeSpan.FromHours(1),
-            _ => TimeSpan.FromHours(6)
-        };
     }
 
     private static (string Priority, string Category, string Reason, string[] Tags) InferSmartTicketing(string subject, string description, string? requestedCategory)

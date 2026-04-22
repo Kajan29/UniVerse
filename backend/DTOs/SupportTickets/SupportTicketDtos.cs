@@ -33,11 +33,28 @@ public class CreateSupportTicketDto
     public string? Source { get; set; }
 }
 
+public class SupportTicketLinkedTicketDto
+{
+    public int Id { get; set; }
+    public string TicketCode { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string Priority { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string? ResolutionSummary { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? ResolvedAtUtc { get; set; }
+    public DateTime? ClosedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
 public class SupportTicketDto
 {
     public int Id { get; set; }
     public string TicketCode { get; set; } = string.Empty;
     public int? UserId { get; set; }
+    public int? ParentTicketId { get; set; }
     public string RequesterName { get; set; } = string.Empty;
     public string RequesterEmail { get; set; } = string.Empty;
     public string? RequesterPhoneNumber { get; set; }
@@ -49,12 +66,10 @@ public class SupportTicketDto
     public string Status { get; set; } = string.Empty;
     public string Source { get; set; } = string.Empty;
     public string TriageReason { get; set; } = string.Empty;
-    public DateTime? SlaDueAtUtc { get; set; }
-    public bool IsEscalated { get; set; }
-    public DateTime? EscalatedAtUtc { get; set; }
     public string[] Tags { get; set; } = [];
     public string? AdminResponse { get; set; }
     public string? ResolutionSummary { get; set; }
+    public string? FollowUpReason { get; set; }
     public int? AssignedAdminId { get; set; }
     public string? AssignedAdminName { get; set; }
     public int? UpdatedByAdminId { get; set; }
@@ -64,6 +79,8 @@ public class SupportTicketDto
     public DateTime? ResolvedAtUtc { get; set; }
     public DateTime? ClosedAtUtc { get; set; }
     public DateTime? ReopenedAtUtc { get; set; }
+    public int FollowUpCount { get; set; }
+    public SupportTicketLinkedTicketDto? ParentTicket { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public List<SupportTicketMessageDto> Messages { get; set; } = [];

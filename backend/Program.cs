@@ -50,73 +50,11 @@ var jwtRefreshDays = int.Parse(
     ?? "7");
 
 // ---- Database ----
-var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
-var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
-var dbName = Environment.GetEnvironmentVariable("DB_NAME");
-var dbUser = Environment.GetEnvironmentVariable("DB_USER");
-var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
-
-var mySqlDbHost = Environment.GetEnvironmentVariable("MYSQL_DB_HOST");
-var mySqlDbPort = Environment.GetEnvironmentVariable("MYSQL_DB_PORT");
-var mySqlDbName = Environment.GetEnvironmentVariable("MYSQL_DB_NAME");
-var mySqlDbUser = Environment.GetEnvironmentVariable("MYSQL_DB_USER");
-var mySqlDbPassword = Environment.GetEnvironmentVariable("MYSQL_DB_PASSWORD");
-
-var postgresDbHost = Environment.GetEnvironmentVariable("POSTGRES_DB_HOST");
-var postgresDbPort = Environment.GetEnvironmentVariable("POSTGRES_DB_PORT");
-var postgresDbName = Environment.GetEnvironmentVariable("POSTGRES_DB_NAME");
-var postgresDbUser = Environment.GetEnvironmentVariable("POSTGRES_DB_USER");
-var postgresDbPassword = Environment.GetEnvironmentVariable("POSTGRES_DB_PASSWORD");
-
-static bool IsTrue(string? value)
-{
-    return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
-        || value == "1"
-        || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(value, "on", StringComparison.OrdinalIgnoreCase);
-}
-
-var mysqlEnabled = IsTrue(Environment.GetEnvironmentVariable("MYSQL"))
-    || IsTrue(Environment.GetEnvironmentVariable("DB_USE_MYSQL"));
-var postgresEnabled = IsTrue(Environment.GetEnvironmentVariable("POSTGRES"))
-    || IsTrue(Environment.GetEnvironmentVariable("POSTGRAS"))
-    || IsTrue(Environment.GetEnvironmentVariable("DB_USE_POSTGRESQL"));
-
-if (mysqlEnabled == postgresEnabled)
-{
-    throw new InvalidOperationException(
-        "Exactly one database provider must be enabled. Set MYSQL=true and POSTGRES=false for MySQL, or MYSQL=false and POSTGRES=true for PostgreSQL.");
-}
-
-string connectionString;
-var explicitConnectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING");
-
-if (!string.IsNullOrWhiteSpace(explicitConnectionString))
-{
-    connectionString = explicitConnectionString;
-}
-else
-{
-    if (mysqlEnabled)
-    {
-        connectionString = $"Server={mySqlDbHost ?? dbHost ?? "localhost"};Port={mySqlDbPort ?? dbPort ?? "3306"};Database={mySqlDbName ?? dbName ?? "universe_db"};User={mySqlDbUser ?? dbUser ?? "root"};Password={mySqlDbPassword ?? dbPassword ?? "root"};";
-    }
-    else
-    {
-        connectionString = $"Host={postgresDbHost ?? dbHost ?? "localhost"};Port={postgresDbPort ?? dbPort ?? "5432"};Database={postgresDbName ?? dbName ?? "universe_db"};Username={postgresDbUser ?? dbUser ?? "postgres"};Password={postgresDbPassword ?? dbPassword ?? "postgres"};";
-    }
-}
+var databaseConfiguration = DatabaseConfiguration.Load(builder.Configuration);
 
 builder.Services.AddDbContextPool<AppDbContext>(options =>
 {
-    if (mysqlEnabled)
-    {
-        options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
-    }
-    else
-    {
-        options.UseNpgsql(connectionString);
-    }
+    databaseConfiguration.Configure(options);
 });
 
 // ---- JWT Helper ----

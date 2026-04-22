@@ -98,6 +98,9 @@ public class SupportTicket
     public int? UserId { get; set; }
     public User? User { get; set; }
 
+    public int? ParentTicketId { get; set; }
+    public SupportTicket? ParentTicket { get; set; }
+
     public string RequesterName { get; set; } = string.Empty;
     public string RequesterEmail { get; set; } = string.Empty;
     public string? RequesterPhoneNumber { get; set; }
@@ -118,6 +121,7 @@ public class SupportTicket
 
     public string? AdminResponse { get; set; }
     public string? ResolutionSummary { get; set; }
+    public string? FollowUpReason { get; set; }
 
     public int? AssignedAdminId { get; set; }
     public Admin? AssignedAdmin { get; set; }
@@ -134,6 +138,7 @@ public class SupportTicket
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 
     public ICollection<SupportTicketMessage> Messages { get; set; } = new List<SupportTicketMessage>();
+    public ICollection<SupportTicket> FollowUpTickets { get; set; } = new List<SupportTicket>();
 }
 
 public class SupportTicketMessage

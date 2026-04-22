@@ -19,7 +19,7 @@ export type SupportTicketCategory =
   | "general-inquiry";
 
 export type SupportTicketPriority = "low" | "medium" | "high" | "urgent";
-export type SupportTicketStatus = "open" | "in-progress" | "resolved" | "closed" | "escalated";
+export type SupportTicketStatus = "open" | "in-progress" | "resolved" | "closed";
 
 export interface SupportTicketMessage {
   id: number;
@@ -27,14 +27,31 @@ export interface SupportTicketMessage {
   senderType: "student" | "admin" | "system";
   senderName: string;
   message: string;
+  attachmentImageUrl?: string | null;
   isInternalNote: boolean;
   createdAtUtc: string;
+}
+
+export interface SupportTicketLinkedTicket {
+  id: number;
+  ticketCode: string;
+  subject: string;
+  category: SupportTicketCategory;
+  priority: SupportTicketPriority;
+  status: SupportTicketStatus;
+  description: string;
+  resolutionSummary?: string | null;
+  createdAtUtc: string;
+  resolvedAtUtc?: string | null;
+  closedAtUtc?: string | null;
+  updatedAtUtc: string;
 }
 
 export interface SupportTicket {
   id: number;
   ticketCode: string;
   userId?: number | null;
+  parentTicketId?: number | null;
   requesterName: string;
   requesterEmail: string;
   requesterPhoneNumber?: string | null;
@@ -42,15 +59,14 @@ export interface SupportTicket {
   category: SupportTicketCategory;
   priority: SupportTicketPriority;
   description: string;
+  attachmentImageUrl?: string | null;
   status: SupportTicketStatus;
   source: string;
   triageReason: string;
-  slaDueAtUtc?: string | null;
-  isEscalated: boolean;
-  escalatedAtUtc?: string | null;
   tags: string[];
   adminResponse?: string | null;
   resolutionSummary?: string | null;
+  followUpReason?: string | null;
   assignedAdminId?: number | null;
   assignedAdminName?: string | null;
   updatedByAdminId?: number | null;
@@ -60,6 +76,8 @@ export interface SupportTicket {
   resolvedAtUtc?: string | null;
   closedAtUtc?: string | null;
   reopenedAtUtc?: string | null;
+  followUpCount: number;
+  parentTicket?: SupportTicketLinkedTicket | null;
   createdAtUtc: string;
   updatedAtUtc: string;
   messages: SupportTicketMessage[];
@@ -74,6 +92,7 @@ export interface CreateSupportTicketPayload {
   priority?: SupportTicketPriority;
   description: string;
   source?: string;
+  attachment?: File | null;
 }
 
 export interface SupportTicketAdminSummary {
@@ -89,7 +108,6 @@ export interface SupportTicketAdminSummary {
 }
 
 export interface UpdateSupportTicketAdminPayload {
-  status?: SupportTicketStatus;
   priority?: SupportTicketPriority;
   adminResponse?: string;
   resolutionSummary?: string;
@@ -186,7 +204,6 @@ export const supportTicketStatusOptions: Array<{ value: SupportTicketStatus; lab
   { value: "in-progress", label: "In Progress" },
   { value: "resolved", label: "Resolved" },
   { value: "closed", label: "Closed" },
-  { value: "escalated", label: "Escalated" },
 ];
 
 export const formatSupportTicketLabel = (value: string): string =>

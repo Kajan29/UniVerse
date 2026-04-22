@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight,
   AlertCircle,
+  ArrowRight,
   BadgeCheck,
   Clock3,
+  ImageIcon,
   LifeBuoy,
   MessageSquareText,
+  Paperclip,
   RefreshCcw,
   Send,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/landing/Navbar";
@@ -21,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/AuthContext";
 import { supportTicketService } from "@/services/supportTicketService";
@@ -30,7 +34,6 @@ import {
   type SupportTicket,
   type SupportTicketCategory,
 } from "@/types/supportTicket";
-import { Skeleton } from "@/components/ui/skeleton";
 
 const MIN_DESCRIPTION_LENGTH = 10;
 
@@ -48,17 +51,8 @@ const priorityClasses: Record<string, string> = {
   urgent: "bg-red-100 text-red-700 border-red-300",
 };
 
-const getSlaLabel = (ticket: SupportTicket): string => {
-  if (!ticket.slaDueAtUtc) return "No SLA";
-  const due = new Date(ticket.slaDueAtUtc).getTime();
-  const now = Date.now();
-  const diffMs = due - now;
-  if (diffMs <= 0) return "Overdue";
-
-  const hours = Math.floor(diffMs / (1000 * 60 * 60));
-  const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-  return `${hours}h ${mins}m left`;
-};
+const isActiveTicket = (ticket: SupportTicket): boolean =>
+  ticket.status === "open" || ticket.status === "in-progress";
 
 const SupportTickets = () => {
   const { user } = useAuth();
@@ -67,47 +61,111 @@ const SupportTickets = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [ticketReplyDrafts, setTicketReplyDrafts] = useState<Record<number, string>>({});
-  const [ticketReopenDrafts, setTicketReopenDrafts] = useState<Record<number, string>>({});
+  const [ticketFollowUpDrafts, setTicketFollowUpDrafts] = useState<Record<number, string>>({});
+  const [expandedTicketId, setExpandedTicketId] = useState<number | null>(null);
   const [form, setForm] = useState({
     subject: "",
     category: "general-inquiry" as SupportTicketCategory,
     description: "",
   });
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachmentPreview, setAttachmentPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastSeenTicketStateRef = useRef<Record<number, string>>({});
 
-  const loadTickets = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const data = await supportTicketService.getMyTickets();
-      setTickets(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load tickets.");
-    } finally {
-      setLoading(false);
+  const handleFileChange = (file: File | null) => {
+    if (!file) {
+      setAttachment(null);
+      setAttachmentPreview(null);
+      return;
+    }
+
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowed.includes(file.type)) {
+      setError("Only JPG, PNG, WEBP, or GIF images are allowed.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Attachment must be under 10 MB.");
+      return;
+    }
+
+    setAttachment(file);
+    setAttachmentPreview(URL.createObjectURL(file));
+  };
+
+  const clearAttachment = () => {
+    setAttachment(null);
+    setAttachmentPreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   };
 
-  useEffect(() => {
-    void loadTickets();
+  const loadTickets = useCallback(async (options?: { silent?: boolean }) => {
+    try {
+      if (!options?.silent) {
+        setLoading(true);
+      }
+
+      setError("");
+      const data = await supportTicketService.getMyTickets();
+      const previousStates = lastSeenTicketStateRef.current;
+
+      if (Object.keys(previousStates).length > 0) {
+        const changedTicket = data.find(
+          (ticket) => previousStates[ticket.id] && previousStates[ticket.id] !== `${ticket.status}|${ticket.updatedAtUtc}`,
+        );
+
+        if (changedTicket) {
+          setSuccessMessage(
+            `Ticket ${changedTicket.ticketCode} was updated to ${formatSupportTicketLabel(changedTicket.status)}.`,
+          );
+        }
+      }
+
+      setTickets(data);
+      lastSeenTicketStateRef.current = Object.fromEntries(
+        data.map((ticket) => [ticket.id, `${ticket.status}|${ticket.updatedAtUtc}`]),
+      );
+      setExpandedTicketId((current) => (current && data.some((ticket) => ticket.id === current) ? current : null));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load tickets.");
+    } finally {
+      if (!options?.silent) {
+        setLoading(false);
+      }
+    }
   }, []);
 
-  const stats = useMemo(() => {
-    return {
+  useEffect(() => {
+    void loadTickets();
+  }, [loadTickets]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      void loadTickets({ silent: true });
+    }, 10000);
+
+    return () => window.clearInterval(intervalId);
+  }, [loadTickets]);
+
+  const stats = useMemo(
+    () => ({
       total: tickets.length,
-      open: tickets.filter((item) => item.status === "open").length,
-      active: tickets.filter((item) => item.status === "open" || item.status === "in-progress").length,
-      resolved: tickets.filter((item) => item.status === "resolved" || item.status === "closed").length,
-    };
-  }, [tickets]);
+      open: tickets.filter((ticket) => ticket.status === "open").length,
+      active: tickets.filter((ticket) => isActiveTicket(ticket)).length,
+      resolved: tickets.filter((ticket) => ticket.status === "resolved" || ticket.status === "closed").length,
+    }),
+    [tickets],
+  );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    // Validate user data is available
     if (!user?.email) {
       setError("Unable to submit ticket. Please make sure you are logged in and your email is available.");
-      setSubmitting(false);
       return;
     }
 
@@ -117,22 +175,21 @@ const SupportTickets = () => {
       setSuccessMessage("");
 
       const userName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
-
       const created = await supportTicketService.createTicket({
-        name: userName || user.email, // Fallback to email if name is not available
+        name: userName || user.email,
         email: user.email,
         subject: form.subject,
         category: form.category,
         description: form.description,
         source: "student-support-center",
+        attachment: attachment ?? undefined,
       });
 
       setTickets((prev) => [created, ...prev]);
-      setForm({
-        subject: "",
-        category: "general-inquiry",
-        description: "",
-      });
+      lastSeenTicketStateRef.current[created.id] = `${created.status}|${created.updatedAtUtc}`;
+      setExpandedTicketId(created.id);
+      setForm({ subject: "", category: "general-inquiry", description: "" });
+      clearAttachment();
       setSuccessMessage(`Ticket ${created.ticketCode} was created successfully. We will notify you when the admin team updates it.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create ticket.");
@@ -141,35 +198,50 @@ const SupportTickets = () => {
     }
   };
 
-  const handleSendMessage = async (ticketId: number) => {
-    const draft = ticketReplyDrafts[ticketId]?.trim();
-    if (!draft) return;
-
+  const handleOpenTicket = async (ticket: SupportTicket) => {
     try {
-      const message = await supportTicketService.addMyTicketMessage(ticketId, { message: draft });
-      setTickets((prev) => prev.map((ticket) => ticket.id === ticketId
-        ? { ...ticket, messages: [...(ticket.messages || []), message], updatedAtUtc: message.createdAtUtc, status: ticket.status === "resolved" || ticket.status === "closed" ? "in-progress" : ticket.status }
-        : ticket));
-      setTicketReplyDrafts((prev) => ({ ...prev, [ticketId]: "" }));
+      setError("");
+
+      if (expandedTicketId === ticket.id) {
+        setExpandedTicketId(null);
+        return;
+      }
+
+      if (ticket.status === "resolved") {
+        const updated = await supportTicketService.acknowledgeResolvedTicket(ticket.id);
+        setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        lastSeenTicketStateRef.current[updated.id] = `${updated.status}|${updated.updatedAtUtc}`;
+        setExpandedTicketId(updated.id);
+        setSuccessMessage(
+          `You reviewed ${updated.ticketCode}. It is now closed. If the issue is still not fixed, create a linked reply ticket.`,
+        );
+        return;
+      }
+
+      setExpandedTicketId(ticket.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send ticket message.");
+      setError(err instanceof Error ? err.message : "Failed to open ticket details.");
     }
   };
 
-  const handleReopen = async (ticketId: number) => {
-    const reason = ticketReopenDrafts[ticketId]?.trim();
+  const handleCreateFollowUp = async (ticket: SupportTicket) => {
+    const reason = ticketFollowUpDrafts[ticket.id]?.trim();
     if (!reason || reason.length < 5) {
-      setError("Reopen reason must be at least 5 characters.");
+      setError("Reply ticket reason must be at least 5 characters.");
       return;
     }
 
     try {
-      const reopened = await supportTicketService.reopenMyTicket(ticketId, { reason });
-      setTickets((prev) => prev.map((ticket) => (ticket.id === ticketId ? reopened : ticket)));
-      setTicketReopenDrafts((prev) => ({ ...prev, [ticketId]: "" }));
-      setSuccessMessage(`Ticket ${reopened.ticketCode} was reopened.`);
+      setError("");
+      const created = await supportTicketService.reopenMyTicket(ticket.id, { reason });
+      setTicketFollowUpDrafts((prev) => ({ ...prev, [ticket.id]: "" }));
+      setSuccessMessage(
+        `Reply ticket ${created.ticketCode} was created and linked to ${ticket.ticketCode}. The admin team can now review both tickets together.`,
+      );
+      await loadTickets({ silent: true });
+      setExpandedTicketId(created.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reopen ticket.");
+      setError(err instanceof Error ? err.message : "Failed to create reply ticket.");
     }
   };
 
@@ -211,14 +283,14 @@ const SupportTickets = () => {
                 { label: "Open", value: stats.open, icon: AlertCircle, color: "text-blue-600" },
                 { label: "Active Cases", value: stats.active, icon: Clock3, color: "text-amber-600" },
                 { label: "Resolved", value: stats.resolved, icon: ShieldCheck, color: "text-emerald-600" },
-              ].map((item, i) => (
+              ].map((item, index) => (
                 <motion.div
                   key={item.label}
                   className="bg-card rounded-2xl p-5 shadow-card hover:shadow-card-hover transition-all"
                   initial={{ opacity: 0, y: 16 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ delay: i * 0.06 }}
+                  transition={{ delay: index * 0.06 }}
                 >
                   <item.icon className={`mb-3 h-5 w-5 ${item.color}`} />
                   <p className="text-2xl font-bold text-foreground">{item.value}</p>
@@ -252,9 +324,11 @@ const SupportTickets = () => {
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-                    Submitting as <span className="font-semibold text-foreground">{user?.firstName} {user?.lastName}</span>
-                    {" "}using <span className="font-semibold text-foreground">{user?.email}</span>.
+                  <div className="rounded-xl border border-border bg-primary/5 px-4 py-3 text-sm text-foreground flex items-center gap-2">
+                    <span className="text-muted-foreground">Submitting as</span>
+                    <span className="font-semibold text-foreground">{user?.firstName} {user?.lastName}</span>
+                    <span className="text-muted-foreground">-</span>
+                    <span className="font-medium text-primary">{user?.email}</span>
                   </div>
 
                   <Input
@@ -265,11 +339,12 @@ const SupportTickets = () => {
                     required
                   />
 
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Category</label>
                     <select
                       value={form.category}
                       onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value as SupportTicketCategory }))}
-                      className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                      className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary transition-colors"
                     >
                       {supportTicketCategoryOptions.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -277,9 +352,6 @@ const SupportTickets = () => {
                         </option>
                       ))}
                     </select>
-                    <div className="h-10 rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground flex items-center">
-                      Smart Priority: Auto-assigned from your message
-                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -299,8 +371,56 @@ const SupportTickets = () => {
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-slate-950 px-4 py-3 text-sm text-slate-200">
-                    Helpful details: affected page, booking reference, event name, screenshots, and exact error messages.
+                  <div className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground border border-muted">
+                    <strong>Helpful details:</strong> affected page, booking reference, event name, screenshots, and exact error messages.
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                      <Paperclip className="h-3.5 w-3.5" />
+                      Screenshot / Attachment
+                      <span className="text-muted-foreground/60 normal-case font-normal">(optional - JPG, PNG, WEBP - max 10 MB)</span>
+                    </label>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      id="my-ticket-attachment"
+                      onChange={(event) => handleFileChange(event.target.files?.[0] ?? null)}
+                    />
+                    {!attachmentPreview ? (
+                      <label
+                        htmlFor="my-ticket-attachment"
+                        className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-primary/25 bg-primary/5 px-4 py-5 cursor-pointer hover:bg-primary/10 hover:border-primary/40 transition-all group"
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          handleFileChange(event.dataTransfer.files?.[0] ?? null);
+                        }}
+                      >
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                          <ImageIcon className="h-5 w-5 text-primary" />
+                        </div>
+                        <div className="text-center">
+                          <p className="text-sm font-semibold text-primary">Click to attach or drag and drop</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">Screenshots help admins resolve issues faster</p>
+                        </div>
+                      </label>
+                    ) : (
+                      <div className="relative rounded-xl border border-primary/30 bg-primary/5 overflow-hidden">
+                        <img src={attachmentPreview} alt="Preview" className="w-full max-h-40 object-cover" />
+                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Paperclip className="h-3.5 w-3.5 text-white/80" />
+                            <span className="text-xs text-white truncate max-w-[140px]">{attachment?.name}</span>
+                          </div>
+                          <button type="button" onClick={clearAttachment} className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 hover:bg-white/40 transition-colors">
+                            <X className="h-3.5 w-3.5 text-white" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <Button type="submit" size="lg" className="w-full" disabled={submitting}>
@@ -315,7 +435,7 @@ const SupportTickets = () => {
               <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-xl font-semibold text-foreground">My Tickets</h2>
-                  <p className="text-sm text-muted-foreground">See admin responses, assigned status, and final resolutions.</p>
+                  <p className="text-sm text-muted-foreground">See admin responses, reply-ticket references, and final resolutions.</p>
                 </div>
                 <Button variant="outline" onClick={() => void loadTickets()} disabled={loading}>
                   <RefreshCcw className="h-4 w-4" />
@@ -325,8 +445,8 @@ const SupportTickets = () => {
 
               {loading ? (
                 <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <Card key={i} className="border-border shadow-card">
+                  {[1, 2, 3].map((item) => (
+                    <Card key={item} className="border-border shadow-card">
                       <CardContent className="p-5 space-y-3">
                         <div className="flex flex-wrap gap-2">
                           <Skeleton className="h-5 w-20 rounded-full" />
@@ -367,128 +487,181 @@ const SupportTickets = () => {
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: true }}
                     >
-                    <Card className="border-border shadow-card hover:shadow-card-hover transition-all">
-                      <CardContent className="p-5">
-                        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                          <div className="space-y-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Badge className={`border ${statusClasses[ticket.status] || statusClasses.open}`}>
-                                {formatSupportTicketLabel(ticket.status)}
-                              </Badge>
-                              <Badge className={`border ${priorityClasses[ticket.priority] || priorityClasses.medium}`}>
-                                {formatSupportTicketLabel(ticket.priority)}
-                              </Badge>
-                              <Badge variant="outline">{formatSupportTicketLabel(ticket.category)}</Badge>
-                              {ticket.isEscalated && <Badge className="border border-red-300 bg-red-100 text-red-700">Escalated</Badge>}
-                              {ticket.tags?.slice(0, 3).map((tag) => (
-                                <Badge key={`${ticket.id}-${tag}`} variant="outline">#{tag}</Badge>
-                              ))}
-                              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                                {ticket.ticketCode}
-                              </span>
+                      <Card className="border-border shadow-card hover:shadow-card-hover transition-all">
+                        <CardContent className="p-5">
+                          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge className={`border ${statusClasses[ticket.status] || statusClasses.open}`}>
+                                  {formatSupportTicketLabel(ticket.status)}
+                                </Badge>
+                                <Badge className={`border ${priorityClasses[ticket.priority] || priorityClasses.medium}`}>
+                                  {formatSupportTicketLabel(ticket.priority)}
+                                </Badge>
+                                <Badge variant="outline">{formatSupportTicketLabel(ticket.category)}</Badge>
+                                {ticket.parentTicket && (
+                                  <Badge className="border border-amber-300 bg-amber-100 text-amber-800">
+                                    Reply ticket for {ticket.parentTicket.ticketCode}
+                                  </Badge>
+                                )}
+                                {ticket.tags?.slice(0, 3).map((tag) => (
+                                  <Badge key={`${ticket.id}-${tag}`} variant="outline">#{tag}</Badge>
+                                ))}
+                                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                                  {ticket.ticketCode}
+                                </span>
+                              </div>
+
+                              <div>
+                                <h3 className="text-lg font-semibold text-foreground">{ticket.subject}</h3>
+                                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
+                                  {ticket.description}
+                                </p>
+                              </div>
                             </div>
 
-                            <div>
-                              <h3 className="text-lg font-semibold text-foreground">{ticket.subject}</h3>
-                              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
-                                {ticket.description}
+                            <div className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground md:min-w-60">
+                              <p>
+                                Created{" "}
+                                <span className="font-medium text-foreground">
+                                  {formatDistanceToNowStrict(new Date(ticket.createdAtUtc), { addSuffix: true })}
+                                </span>
                               </p>
+                              <p className="mt-1">
+                                Updated{" "}
+                                <span className="font-medium text-foreground">
+                                  {formatDistanceToNowStrict(new Date(ticket.updatedAtUtc), { addSuffix: true })}
+                                </span>
+                              </p>
+                              <p className="mt-1">
+                                Assigned to{" "}
+                                <span className="font-medium text-foreground">
+                                  {ticket.assignedAdminName || "Pending assignment"}
+                                </span>
+                              </p>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="mt-4 w-full"
+                                onClick={() => void handleOpenTicket(ticket)}
+                              >
+                                {expandedTicketId === ticket.id
+                                  ? "Hide Details"
+                                  : ticket.status === "resolved"
+                                    ? "Open Resolution"
+                                    : "Open Details"}
+                              </Button>
                             </div>
                           </div>
 
-                          <div className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground md:min-w-60">
-                            <p>
-                              Created{" "}
-                              <span className="font-medium text-foreground">
-                                {formatDistanceToNowStrict(new Date(ticket.createdAtUtc), { addSuffix: true })}
-                              </span>
-                            </p>
-                            <p className="mt-1">
-                              Updated{" "}
-                              <span className="font-medium text-foreground">
-                                {formatDistanceToNowStrict(new Date(ticket.updatedAtUtc), { addSuffix: true })}
-                              </span>
-                            </p>
-                            <p className="mt-1">
-                              Assigned to{" "}
-                              <span className="font-medium text-foreground">
-                                {ticket.assignedAdminName || "Pending assignment"}
-                              </span>
-                            </p>
-                            <p className="mt-1">
-                              SLA{" "}
-                              <span className={`font-medium ${getSlaLabel(ticket) === "Overdue" ? "text-red-700" : "text-foreground"}`}>
-                                {getSlaLabel(ticket)}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-
-                        {(ticket.adminResponse || ticket.resolutionSummary) && (
-                          <div className="mt-5 grid gap-4 md:grid-cols-2">
-                            <div className="rounded-2xl border border-border bg-slate-50 p-4">
-                              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Admin Response</p>
-                              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">
-                                {ticket.adminResponse || "No admin response yet."}
-                              </p>
-                            </div>
-                            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Resolution</p>
-                              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">
-                                {ticket.resolutionSummary || "Resolution will appear here once the ticket is closed."}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="mt-5 rounded-2xl border border-border bg-muted/20 p-4">
-                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Ticket Chat</p>
-                          <div className="mt-3 space-y-2 max-h-56 overflow-y-auto">
-                            {(ticket.messages || []).length === 0 ? (
-                              <p className="text-sm text-muted-foreground">No messages yet.</p>
-                            ) : (
-                              (ticket.messages || []).map((msg) => (
-                                <div key={msg.id} className={`rounded-xl px-3 py-2 text-sm ${msg.senderType === "student" ? "bg-blue-50 text-blue-900" : msg.senderType === "admin" ? "bg-emerald-50 text-emerald-900" : "bg-slate-100 text-slate-700"}`}>
-                                  <p className="font-semibold">{msg.senderName}</p>
-                                  <p className="whitespace-pre-line">{msg.message}</p>
-                                  <p className="mt-1 text-xs opacity-70">{formatDistanceToNowStrict(new Date(msg.createdAtUtc), { addSuffix: true })}</p>
+                          {expandedTicketId === ticket.id && (
+                            <>
+                              {ticket.parentTicket && (
+                                <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-800">Previous Ticket Reference</p>
+                                  <p className="mt-2 text-sm font-semibold text-amber-950">
+                                    {ticket.parentTicket.ticketCode} - {ticket.parentTicket.subject}
+                                  </p>
+                                  <p className="mt-2 text-sm text-amber-900">
+                                    Status: {formatSupportTicketLabel(ticket.parentTicket.status)}
+                                  </p>
+                                  <p className="mt-1 whitespace-pre-line text-sm text-amber-900">
+                                    {ticket.parentTicket.resolutionSummary || ticket.parentTicket.description}
+                                  </p>
+                                  {ticket.followUpReason && (
+                                    <p className="mt-3 whitespace-pre-line text-sm text-amber-950">
+                                      <span className="font-semibold">Why you created this reply ticket:</span> {ticket.followUpReason}
+                                    </p>
+                                  )}
                                 </div>
-                              ))
-                            )}
-                          </div>
+                              )}
 
-                          <div className="mt-3 flex gap-2">
-                            <Input
-                              value={ticketReplyDrafts[ticket.id] || ""}
-                              onChange={(event) => setTicketReplyDrafts((prev) => ({ ...prev, [ticket.id]: event.target.value }))}
-                              placeholder="Send a follow-up message"
-                            />
-                            <Button type="button" onClick={() => void handleSendMessage(ticket.id)}>Send</Button>
-                          </div>
-                        </div>
+                              {ticket.attachmentImageUrl && (
+                                <a href={ticket.attachmentImageUrl} target="_blank" rel="noopener noreferrer" className="mt-5 block">
+                                  <div className="relative inline-block max-w-xs rounded-xl overflow-hidden border border-primary/20 group shadow-sm">
+                                    <img
+                                      src={ticket.attachmentImageUrl}
+                                      alt="Ticket attachment"
+                                      className="w-full max-h-40 object-cover group-hover:brightness-90 transition-all"
+                                    />
+                                  </div>
+                                  <p className="mt-1 flex items-center gap-1 text-xs text-primary">
+                                    <Paperclip className="h-3 w-3" /> Attached screenshot
+                                  </p>
+                                </a>
+                              )}
 
-                        {(ticket.status === "resolved" || ticket.status === "closed") && (
-                          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                            <p className="text-sm font-semibold text-amber-900">Need more help? Reopen this ticket.</p>
-                            <div className="mt-2 flex gap-2">
-                              <Input
-                                value={ticketReopenDrafts[ticket.id] || ""}
-                                onChange={(event) => setTicketReopenDrafts((prev) => ({ ...prev, [ticket.id]: event.target.value }))}
-                                placeholder="Reason to reopen"
-                              />
-                              <Button type="button" variant="outline" onClick={() => void handleReopen(ticket.id)}>Reopen</Button>
-                            </div>
-                          </div>
-                        )}
+                              {(ticket.adminResponse || ticket.resolutionSummary) && (
+                                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                                  <div className="rounded-2xl border border-border bg-slate-50 p-4">
+                                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Admin Response</p>
+                                    <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">
+                                      {ticket.adminResponse || "No admin response yet."}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Resolution</p>
+                                    <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">
+                                      {ticket.resolutionSummary || "Resolution will appear here once the ticket is closed."}
+                                    </p>
+                                  </div>
+                                </div>
+                              )}
 
-                        {ticket.resolvedAtUtc && (
-                          <div className="mt-4 flex items-center gap-2 text-sm text-emerald-700">
-                            <BadgeCheck className="h-4 w-4" />
-                            Resolved {formatDistanceToNowStrict(new Date(ticket.resolvedAtUtc), { addSuffix: true })}
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
+                              <div className="mt-5 rounded-2xl border border-dashed border-border bg-muted/20 p-4">
+                                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">How This Works</p>
+                                <div className="mt-3 grid gap-3 md:grid-cols-3">
+                                  {[
+                                    { title: "Open", text: "Your ticket has been created and is waiting for review." },
+                                    { title: "In Progress", text: "An admin opened it and is actively working on the issue." },
+                                    { title: "Resolved / Closed", text: "Once you view a resolved ticket, it closes automatically. If you still need help, create a reply ticket." },
+                                  ].map((step) => (
+                                    <div key={step.title} className="rounded-xl bg-background/80 p-4">
+                                      <p className="text-sm font-semibold text-foreground">{step.title}</p>
+                                      <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
+                                    </div>
+                                  ))}
+                                </div>
+                                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                                  Ticket chat has been removed. Each new conversation becomes its own ticket so the admin team can track every round clearly.
+                                </div>
+                              </div>
+
+                              {(ticket.status === "resolved" || ticket.status === "closed") && (
+                                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                                  <p className="text-sm font-semibold text-amber-900">Need more help? Create a linked reply ticket.</p>
+                                  <p className="mt-1 text-sm text-amber-800">
+                                    The admin team will receive your new ticket together with this previous ticket reference.
+                                  </p>
+                                  <div className="mt-2 flex gap-2">
+                                    <Input
+                                      value={ticketFollowUpDrafts[ticket.id] || ""}
+                                      onChange={(event) => setTicketFollowUpDrafts((prev) => ({ ...prev, [ticket.id]: event.target.value }))}
+                                      placeholder="Tell admin what is still not fixed"
+                                    />
+                                    <Button type="button" variant="outline" onClick={() => void handleCreateFollowUp(ticket)}>
+                                      Create Reply Ticket
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {isActiveTicket(ticket) && (
+                                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                                  This ticket is active. If you need another round after the admin resolves it, use the reply ticket option instead of an in-ticket chat.
+                                </div>
+                              )}
+
+                              {ticket.resolvedAtUtc && (
+                                <div className="mt-4 flex items-center gap-2 text-sm text-emerald-700">
+                                  <BadgeCheck className="h-4 w-4" />
+                                  Resolved {formatDistanceToNowStrict(new Date(ticket.resolvedAtUtc), { addSuffix: true })}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </CardContent>
+                      </Card>
                     </motion.div>
                   ))}
                 </div>
@@ -504,3 +677,5 @@ const SupportTickets = () => {
 };
 
 export default SupportTickets;
+
+

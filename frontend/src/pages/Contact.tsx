@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
-  CircleCheck,
   Headphones,
+  ImageIcon,
   LifeBuoy,
   Mail,
   MapPin,
+  Paperclip,
   Phone,
   ShieldCheck,
   Clock,
@@ -16,6 +17,7 @@ import {
   MessageCircle,
   Send,
   Sparkles,
+  X,
   Zap,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -89,11 +91,11 @@ const inferSupportCategory = (text: string): SupportTicketCategory => {
 };
 
 const faqs = [
-  { q: "How do I track the progress of my issue?", a: "If you are signed in, every ticket you submit is available in My Tickets. You can monitor status changes, assigned admin responses, and final resolution notes there." },
+  { q: "How do I track the progress of my issue?", a: "If you are signed in, every ticket you submit is available in My Tickets. You can monitor automatic status changes, admin responses, and final resolution notes there." },
   { q: "What should I include in a support ticket?", a: "Share the page or feature involved, any booking or event reference, what happened, when it started, and the exact outcome you need. Clear details help admins resolve issues faster." },
   { q: "Can I raise tickets for account access issues?", a: "Yes. Choose the Account Access category for login problems, password issues, or permission-related requests so the admin team can route it correctly." },
-  { q: "Will I be informed when the issue is resolved?", a: "Yes. The admin team can update the ticket with a response and resolution summary, and the system can notify you by email when your case changes." },
-  { q: "Can guests use the support page?", a: "Yes. Guests can submit a ticket from the contact page with their name and email. Signed-in users also get a personal ticket dashboard for tracking progress." },
+  { q: "What happens if I still need help after a ticket is resolved?", a: "Once you review a resolved ticket, it closes automatically. If the issue is still not fixed, create a linked reply ticket from My Tickets so admins can see the previous case reference." },
+  { q: "Can guests use the support page?", a: "Yes. Guests can submit a ticket from the contact page with their name and email. Signed-in users also get a personal ticket dashboard for tracking progress and creating reply tickets later." },
 ];
 
 const Contact = () => {
@@ -104,7 +106,6 @@ const Contact = () => {
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
   const [aiRawText, setAiRawText] = useState("");
   const [aiError, setAiError] = useState("");
-  const [lastAiModel, setLastAiModel] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [faqSuggestions, setFaqSuggestions] = useState<SupportTicketFaqSuggestion[]>([]);
@@ -116,6 +117,34 @@ const Contact = () => {
     category: "general-inquiry" as SupportTicketCategory,
     description: "",
   });
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachmentPreview, setAttachmentPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (file: File | null) => {
+    if (!file) {
+      setAttachment(null);
+      setAttachmentPreview(null);
+      return;
+    }
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowed.includes(file.type)) {
+      setError("Only JPG, PNG, WEBP, or GIF images are allowed.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Attachment must be under 10 MB.");
+      return;
+    }
+    setAttachment(file);
+    setAttachmentPreview(URL.createObjectURL(file));
+  };
+
+  const clearAttachment = () => {
+    setAttachment(null);
+    setAttachmentPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   useEffect(() => {
     const text = `${form.subject} ${form.description}`.trim();
@@ -172,8 +201,11 @@ const Contact = () => {
       setError("");
 
       const suggestion = await supportTicketService.getAiIntakeSuggestion({ text: trimmedInput });
-      const suggestedDescription = suggestion.description?.trim()
-        || suggestion.translatedEnglishText?.trim();
+      const rawDescription = suggestion.description?.trim() || suggestion.translatedEnglishText?.trim();
+      // Strip any "Original user message:" suffix appended by the AI backend
+      const suggestedDescription = rawDescription
+        ? rawDescription.replace(/\n*\n?Original user message[:：].*$/si, "").trim()
+        : rawDescription;
       const suggestedSubject = suggestion.subject?.trim();
       const resolvedCategory = suggestion.category || inferSupportCategory(`${suggestedSubject ?? ""} ${suggestedDescription ?? ""}`);
 
@@ -187,8 +219,7 @@ const Contact = () => {
         description: suggestedDescription || prev.description,
       }));
 
-      setLastAiModel(suggestion.model || "gpt-4.1-mini");
-      setSuccess("AI translated your message to professional English and auto-filled the support form. Please review and submit.");
+      setSuccess("AI translated your message to professional English and filled the support form. Review it, then submit your ticket.");
       setIsAiDialogOpen(false);
       setAiRawText("");
     } catch (err) {
@@ -197,6 +228,7 @@ const Contact = () => {
       setAiLoading(false);
     }
   };
+
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -234,11 +266,12 @@ const Contact = () => {
         category: form.category,
         description: trimmedDescription,
         source: "contact-page",
+        attachment: attachment ?? undefined,
       };
 
       const created = await supportTicketService.createTicket(payload);
 
-      setSuccess(`Ticket ${created.ticketCode} has been sent to the admin support queue. We will keep you updated as it moves toward resolution.`);
+      setSuccess(`Ticket ${created.ticketCode} has been sent to the admin support queue. After it is resolved, you can create a linked reply ticket from My Tickets if the issue continues.`);
       setForm((prev) => ({
         ...prev,
         phoneNumber: isAuthenticated ? prev.phoneNumber : "",
@@ -246,6 +279,7 @@ const Contact = () => {
         category: "general-inquiry",
         description: "",
       }));
+      clearAttachment();
       setFaqSuggestions([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send ticket.");
@@ -255,7 +289,7 @@ const Contact = () => {
   };
 
   const trackingLink = isAuthenticated ? (isAdmin() ? "/admin/dashboard" : "/my-tickets") : "/login";
-  const trackingLabel = isAuthenticated ? (isAdmin() ? "Open Admin Dashboard" : "Track My Tickets") : "Login to Track";
+  const trackingLabel = isAuthenticated ? (isAdmin() ? "Open Admin Dashboard" : "Open My Tickets") : "Login to Track";
 
   return (
     <div className="min-h-screen bg-background">
@@ -264,7 +298,7 @@ const Contact = () => {
       <HeroSection
         backgroundImage="/images/about-hero.jpg"
         title={<>Get in <span className="text-primary">Touch</span></>}
-        subtitle="We're here to help. Submit a support ticket and track your issue from start to resolution."
+        subtitle="We are here to help. Submit a support ticket, track the automatic workflow, and create a reply ticket later if the issue comes back."
         breadcrumb={{ label: "Home", current: "Contact & Support" }}
       >
         <div className="flex flex-wrap gap-3 mt-6">
@@ -288,20 +322,20 @@ const Contact = () => {
             {[
               {
                 icon: Zap,
-                title: "Fast Response",
-                text: "Most tickets get admin attention within 24 hours.",
+                title: "Clear Intake",
+                text: "Each new issue starts as its own ticket, so nothing gets buried inside a long chat thread.",
                 color: "text-amber-500"
               },
               {
                 icon: ShieldCheck,
-                title: "Tracked Updates",
-                text: "Monitor progress and receive clear resolution notes.",
+                title: "Automatic Status",
+                text: "Tickets move from open to in progress to resolved and then close automatically after you review them.",
                 color: "text-emerald-500"
               },
               {
                 icon: Headphones,
-                title: "Dedicated Support",
-                text: "Our admin team is ready to resolve your issues.",
+                title: "Reply Ticket Ready",
+                text: "If a resolved issue still needs work, you can open a linked reply ticket with the old case as reference.",
                 color: "text-blue-500"
               },
             ].map((item, i) => (
@@ -330,7 +364,7 @@ const Contact = () => {
             <SectionLabel label="Support Ticketing" />
             <SectionHeading>How can we help you today?</SectionHeading>
             <p className="text-muted-foreground mt-3 max-w-2xl mx-auto">
-              Submit your issue and our admin team will review, assign, and resolve it with professional tracking.
+              Submit the issue once, let the system track it automatically, and continue later with a linked reply ticket only if needed.
             </p>
           </div>
 
@@ -342,25 +376,27 @@ const Contact = () => {
               viewport={{ once: true }}
               transition={{ duration: 0.6 }}
             >
-              <div className="bg-gradient-to-br from-primary via-primary/90 to-primary/80 rounded-2xl p-8 text-primary-foreground shadow-card">
-                <LifeBuoy className="h-12 w-12 mb-4 opacity-90" />
+              <div className="gradient-primary rounded-2xl p-8 text-white shadow-card">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 mb-5">
+                  <LifeBuoy className="h-7 w-7 text-primary" />
+                </div>
                 <h3 className="text-2xl font-bold font-display mb-3">Support Process</h3>
-                <p className="text-primary-foreground/85 text-sm mb-6 leading-relaxed">
-                  From issue report to admin resolution, we’ve got you covered every step of the way.
+                <p className="text-white/80 text-sm mb-6 leading-relaxed">
+                  From first report to final resolution, every step stays clear and easy to follow.
                 </p>
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {[
-                    { step: "01", title: "Submit Ticket", text: "Describe your issue and key details" },
-                    { step: "02", title: "Admin Review", text: "Team receives and assigns ticket ownership" },
-                    { step: "03", title: "Resolve & Update", text: "Get a clear response with final outcome" },
+                    { step: "01", title: "Submit Ticket", text: "Describe the issue once with the details admins need." },
+                    { step: "02", title: "Admin Review", text: "An admin opens the ticket, which moves it into progress automatically." },
+                    { step: "03", title: "Resolve Or Reply Later", text: "You review the resolution, and if needed, create a linked reply ticket from My Tickets." },
                   ].map((item) => (
-                    <div key={item.step} className="flex gap-4 p-4 rounded-xl bg-primary-foreground/10 backdrop-blur">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-foreground/20 text-sm font-bold text-primary-foreground flex-shrink-0">
+                    <div key={item.step} className="flex gap-4 p-4 rounded-xl bg-white/10 hover:bg-white/15 transition-colors">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white flex-shrink-0 shadow-sm">
                         {item.step}
                       </div>
                       <div>
-                        <h4 className="font-semibold text-primary-foreground mb-1">{item.title}</h4>
-                        <p className="text-xs text-primary-foreground/75">{item.text}</p>
+                        <h4 className="font-semibold text-white mb-0.5">{item.title}</h4>
+                        <p className="text-xs text-white/70">{item.text}</p>
                       </div>
                     </div>
                   ))}
@@ -369,11 +405,11 @@ const Contact = () => {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 {[
-                  { icon: Mail, label: "Email", value: "info@universe.edu", color: "text-blue-600" },
-                  { icon: Phone, label: "Phone", value: "+94 11 754 4801", color: "text-green-600" },
+                  { icon: Mail, label: "Email", value: "info@universe.edu" },
+                  { icon: Phone, label: "Phone", value: "+94 11 754 4801" },
                 ].map((item) => (
-                  <div key={item.label} className="bg-card rounded-xl p-5 shadow-card hover:shadow-card-hover transition-all">
-                    <div className={`w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3 ${item.color}`}>
+                  <div key={item.label} className="bg-card rounded-xl p-5 shadow-card hover:shadow-card-hover transition-all hover:-translate-y-0.5">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3 text-primary">
                       <item.icon className="h-5 w-5" />
                     </div>
                     <h4 className="font-semibold text-foreground text-sm mb-1 font-sans">{item.label}</h4>
@@ -392,15 +428,24 @@ const Contact = () => {
                 </div>
               </div>
 
-              <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-5 text-white">
-                <div className="flex gap-3 mb-3">
-                  <Clock className="h-5 w-5 text-orange-300 flex-shrink-0" />
-                  <h4 className="font-semibold text-sm">Office Hours</h4>
+              <div className="rounded-xl border border-border bg-card p-5 shadow-card">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <Clock className="h-4.5 w-4.5" />
+                  </div>
+                  <h4 className="font-semibold text-foreground text-sm font-sans">Office Hours</h4>
                 </div>
-                <div className="space-y-1.5 text-sm text-white/80 pl-8">
-                  <p>Monday - Friday: 8:30 AM - 5:00 PM</p>
-                  <p>Saturday: 9:00 AM - 1:00 PM</p>
-                  <p>Sunday: Closed</p>
+                <div className="space-y-2 text-sm">
+                  {[
+                    { day: "Mon - Fri", hours: "8:30 AM - 5:00 PM" },
+                    { day: "Saturday", hours: "9:00 AM - 1:00 PM" },
+                    { day: "Sunday", hours: "Closed" },
+                  ].map((row) => (
+                    <div key={row.day} className="flex items-center justify-between">
+                      <span className="text-muted-foreground">{row.day}</span>
+                      <span className={`font-medium ${row.hours === "Closed" ? "text-red-500" : "text-foreground"}`}>{row.hours}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </motion.div>
@@ -416,7 +461,7 @@ const Contact = () => {
                 <div>
                   <h3 className="text-2xl font-bold font-display text-foreground">Submit Support Ticket</h3>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    We’ll send this to our admin support queue with full tracking.
+                    We will send this to the admin support queue with full tracking and a clean ticket history.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 md:justify-end">
@@ -431,10 +476,10 @@ const Contact = () => {
                     }}
                   >
                     <Sparkles className="h-4 w-4" />
-                    AI English Autofill
+                    AI Form Helper
                   </Button>
                   <Badge variant="outline" className="w-fit">
-                    {isAuthenticated ? "✓ Signed-in" : "Guest"}
+                    {isAuthenticated ? "Signed In" : "Guest"}
                   </Badge>
                 </div>
               </div>
@@ -455,7 +500,7 @@ const Contact = () => {
                       AI English Support Assistant
                     </DialogTitle>
                     <DialogDescription>
-                      Enter your issue in any language. AI will translate it to professional English and fill the form fields.
+                      Enter your issue in any language. AI will translate it into professional English and prepare the form fields for you.
                     </DialogDescription>
                   </DialogHeader>
 
@@ -464,7 +509,7 @@ const Contact = () => {
                       value={aiRawText}
                       onChange={(event) => setAiRawText(event.target.value)}
                       rows={8}
-                      placeholder="Example: Naan study area seat book panna try panren, but error varuthu and booking confirm aagala..."
+                      placeholder="Example: I tried to book a study area seat, but I got an error and the booking was not confirmed..."
                     />
                     {aiError && (
                       <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -493,12 +538,6 @@ const Contact = () => {
                 >
                   {error}
                 </motion.div>
-              )}
-
-              {lastAiModel && (
-                <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-700">
-                  AI model used for translation: {lastAiModel}
-                </div>
               )}
 
               {success && (
@@ -550,11 +589,12 @@ const Contact = () => {
                   required
                 />
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Category</label>
                   <select
                     value={form.category}
                     onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value as SupportTicketCategory }))}
-                    className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary transition-colors"
                   >
                     {supportTicketCategoryOptions.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -562,9 +602,6 @@ const Contact = () => {
                       </option>
                     ))}
                   </select>
-                  <div className="h-10 rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground flex items-center">
-                    Smart Priority: Auto-assigned by AI-like keyword rules
-                  </div>
                 </div>
 
                 {faqSuggestions.length > 0 && (
@@ -581,7 +618,24 @@ const Contact = () => {
                   </div>
                 )}
 
-                <div className="space-y-2">
+                <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Ticket Flow</p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    {[
+                      { title: "Open", text: "Your ticket is created and waits for admin review." },
+                      { title: "In Progress", text: "Opening the ticket on the admin side changes the status automatically." },
+                      { title: "Resolved / Closed", text: "After you review a resolved ticket, it closes automatically. If needed, create a reply ticket later." },
+                    ].map((item) => (
+                      <div key={item.title} className="rounded-xl bg-background/80 p-4 shadow-sm">
+                        <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{item.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Description</label>
                   <Textarea
                     value={form.description}
                     onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
@@ -589,40 +643,110 @@ const Contact = () => {
                     rows={7}
                     minLength={MIN_DESCRIPTION_LENGTH}
                     required
+                    className="resize-none"
                   />
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>Minimum {MIN_DESCRIPTION_LENGTH} characters required</span>
-                    <span className={form.description.trim().length >= MIN_DESCRIPTION_LENGTH ? "text-green-600" : "text-orange-600"}>
+                    <span className={form.description.trim().length >= MIN_DESCRIPTION_LENGTH ? "text-green-600 font-medium" : "text-orange-500 font-medium"}>
                       {form.description.trim().length}/{MIN_DESCRIPTION_LENGTH}
                     </span>
                   </div>
                 </div>
 
                 <div className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground border border-muted">
-                  💡 <strong>Tip:</strong> Include booking IDs, event names, page URLs, timestamps, and screenshots if available.
+                  <strong>Tip:</strong> Include booking IDs, event names, page URLs, timestamps, and screenshots if available.
+                </div>
+
+                {/* Attachment Upload Field */}
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                    <Paperclip className="h-3.5 w-3.5" />
+                    Screenshot / Attachment
+                    <span className="text-muted-foreground/60 normal-case font-normal">(optional - JPG, PNG, WEBP, GIF - max 10 MB)</span>
+                  </label>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    id="ticket-attachment"
+                    onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+                  />
+
+                  {!attachmentPreview ? (
+                    <label
+                      htmlFor="ticket-attachment"
+                      className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-primary/25 bg-primary/5 px-4 py-6 cursor-pointer hover:bg-primary/10 hover:border-primary/40 transition-all group"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleFileChange(e.dataTransfer.files?.[0] ?? null);
+                      }}
+                    >
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                        <ImageIcon className="h-6 w-6 text-primary" />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-semibold text-primary">Click to upload or drag & drop</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Screenshots help admins resolve your issue faster</p>
+                      </div>
+                    </label>
+                  ) : (
+                    <div className="relative rounded-xl border border-primary/30 bg-primary/5 overflow-hidden">
+                      <img
+                        src={attachmentPreview}
+                        alt="Attachment preview"
+                        className="w-full max-h-48 object-cover"
+                      />
+                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Paperclip className="h-3.5 w-3.5 text-white/80" />
+                          <span className="text-xs text-white truncate max-w-[200px]">{attachment?.name}</span>
+                          <span className="text-xs text-white/60">({attachment ? (attachment.size / 1024).toFixed(0) : 0} KB)</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={clearAttachment}
+                          className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 hover:bg-white/40 transition-colors"
+                        >
+                          <X className="h-3.5 w-3.5 text-white" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <Button className="w-full" size="lg" disabled={submitting}>
                   <Send className="h-4 w-4" />
-                  {submitting ? "Sending Ticket..." : "Send Ticket to Admin"}
+                  {submitting
+                    ? (attachment ? "Uploading Screenshot & Sending..." : "Sending Ticket...")
+                    : "Send Ticket to Admin"}
                 </Button>
               </form>
 
-              <div className="mt-6 rounded-xl border border-border bg-slate-50 p-4 text-sm text-slate-700">
+              <div className="mt-6 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
                 {isAuthenticated ? (
-                  <p>
-                    📋 Track all your tickets and responses in{" "}
-                    <Link to={isAdmin() ? "/admin/dashboard" : "/my-tickets"} className="font-semibold text-primary hover:underline">
-                      {isAdmin() ? "the admin dashboard" : "My Tickets"}
-                    </Link>.
-                  </p>
+                  <div className="space-y-2 text-foreground">
+                    <p>
+                      Track all your tickets, resolutions, and reply-ticket history in{" "}
+                      <Link to={isAdmin() ? "/admin/dashboard" : "/my-tickets"} className="font-semibold text-primary hover:underline inline-flex items-center gap-1">
+                        {isAdmin() ? "the Admin Dashboard" : "My Tickets"}
+                      </Link>.
+                    </p>
+                    {!isAdmin() && (
+                      <p className="text-muted-foreground">
+                        If a resolved issue still is not fixed, open the old ticket in My Tickets and create a linked reply ticket there.
+                      </p>
+                    )}
+                  </div>
                 ) : (
-                  <p>
-                    🔐 Want tracking after submission?{" "}
+                  <p className="text-foreground">
+                    Want to track your ticket later?{" "}
                     <Link to="/login" className="font-semibold text-primary hover:underline">
                       Sign in
                     </Link>{" "}
-                    to manage your support history.
+                    to view your support history and create reply tickets when needed.
                   </p>
                 )}
               </div>
@@ -711,3 +835,6 @@ const Contact = () => {
 };
 
 export default Contact;
+
+
+
