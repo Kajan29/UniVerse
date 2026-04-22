@@ -85,11 +85,11 @@ namespace UniVerse.Api.Services.SportsCity
                 return (false, "Only 1-hour slots on :00 boundaries are allowed", null);
             }
 
-            // Validation 3b: same-day bookings must be placed at least 1 hour before start time.
+            // Validation 3b: bookings must start in the future.
             var bookingStartLocal = bookingDate.Add(startTime);
-            if (bookingStartLocal < DateTime.Now.AddHours(1))
+            if (bookingStartLocal <= DateTime.Now)
             {
-                return (false, "Bookings must be made at least 1 hour before the selected start time", null);
+                return (false, "Bookings must be made before the selected start time", null);
             }
 
             var openingTime = TimeSpan.FromHours(8);

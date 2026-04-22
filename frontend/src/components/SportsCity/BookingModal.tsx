@@ -31,7 +31,7 @@ const BookingModal: React.FC<Props> = ({
   const availableSlots = useMemo(() => {
     const normalizedBooked = (blockedSlotsByDate[date] || []).map(s => s.replace(/\s/g, ''));
     const reasonMap = blockedReasonsByDate[date] || {};
-    const nowPlusOneHour = new Date(Date.now() + 60 * 60 * 1000);
+    const now = new Date();
     const selectedDate = new Date(`${date}T00:00:00`);
     const isToday = selectedDate.toDateString() === new Date().toDateString();
 
@@ -40,14 +40,14 @@ const BookingModal: React.FC<Props> = ({
       isTaken: (() => {
         const [startTime] = slot.split('-');
         const slotStart = new Date(`${date}T${startTime}:00`);
-        const blockedByLeadTime = isToday && slotStart < nowPlusOneHour;
+        const blockedByLeadTime = isToday && slotStart <= now;
         return normalizedBooked.includes(slot.replace(/\s/g, '')) || blockedByLeadTime;
       })(),
       reason: (() => {
         const [startTime] = slot.split('-');
         const slotStart = new Date(`${date}T${startTime}:00`);
-        if (isToday && slotStart < nowPlusOneHour) {
-          return 'Must be booked at least 1 hour in advance';
+        if (isToday && slotStart <= now) {
+          return 'Past time slots are unavailable';
         }
         return reasonMap[slot] || 'Not available';
       })(),
@@ -173,7 +173,7 @@ const BookingModal: React.FC<Props> = ({
           <div className="space-y-4">
             <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Select Time</h3>
             <p className="text-[11px] text-slate-500 px-1">Multiple contiguous slots select செய்யலாம்.</p>
-            <p className="text-[11px] text-slate-500 px-1">Start time must be at least 1 hour from now.</p>
+            <p className="text-[11px] text-slate-500 px-1">Past time slots on today are unavailable.</p>
             <div className="grid grid-cols-3 gap-2">
               {availableSlots.map(({time, isTaken, reason}) => (
                 <button

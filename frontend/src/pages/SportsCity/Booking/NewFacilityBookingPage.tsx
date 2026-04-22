@@ -281,9 +281,21 @@ const NewFacilityBookingPage: React.FC = () => {
   }, []);
 
   const getSlotAvailability = (slot: string) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const blockedSlots = blockedSlotsByDate[today] || [];
     const [slotStart] = slot.split('-');
+    const [slotHour, slotMinute] = slotStart.split(':').map(Number);
+    const slotStartTime = new Date(now);
+    slotStartTime.setHours(slotHour, slotMinute, 0, 0);
+
+    if (slotStartTime <= now) {
+      return {
+        isBlocked: true,
+        reason: 'Past time slots are unavailable',
+      };
+    }
+
     const blocked = blockedSlots.find((b) => b.startTime.slice(0, 5) === slotStart);
     if (!blocked) {
       return { isBlocked: false, reason: '' };
@@ -363,7 +375,7 @@ const NewFacilityBookingPage: React.FC = () => {
               </button>
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
                 <Info size={16} className="text-slate-400" />
-                <span className="text-xs font-medium text-slate-500">Subject to point availability and a 1-hour minimum lead time.</span>
+                <span className="text-xs font-medium text-slate-500">Subject to point availability and existing booking conflicts.</span>
               </div>
             </div>
           </div>
@@ -423,7 +435,6 @@ const NewFacilityBookingPage: React.FC = () => {
                 <div className="mt-4 text-xs text-slate-500 space-y-1">
                   <p>Unavailable slots are blocked by active bookings in the selected facility.</p>
                   <p>If teammates are invited, booking stays pending until they accept.</p>
-                  <p>New bookings must be created at least 1 hour before the selected start time.</p>
                 </div>
               </div>
             </div>
