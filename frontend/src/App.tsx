@@ -17,6 +17,7 @@ import {
   ProfileClubs,
   ProfileBookings,
   ProfileSettings,
+  ProfileMediaSubmissions,
 } from './pages/profile';
 
 // Club dashboards (separate folders)
@@ -236,6 +237,7 @@ function App() {
             <Route path="clubs" element={<ProfileClubs />} />
             <Route path="bookings" element={<ProfileBookings />} />
             <Route path="settings" element={<ProfileSettings />} />
+            <Route path="media-gallery" element={<ProfileMediaSubmissions />} />
           </Route>
 
           {/* Team management routes */}

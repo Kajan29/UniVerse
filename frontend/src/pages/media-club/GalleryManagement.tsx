@@ -3,6 +3,7 @@ import { Upload, Search, Trash2, Tag, CheckCircle, X, ImageIcon, Pencil } from '
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGallery } from '@/hooks/useGallery';
 import type { GalleryImage } from '@/types/media';
+import { mediaGalleryService } from '@/services/mediaGalleryService';
 
 const CATEGORIES = ['All', 'Events', 'Sports', 'General', 'Media Club', 'Academic', 'AI Generated'];
 
@@ -29,14 +30,18 @@ const GalleryManagement: React.FC = () => {
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editPreviewUrl, setEditPreviewUrl] = useState<string | null>(null);
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const { images, pagination, deleteImages, uploadImage, updateImage, loading, error } = useGallery({
+  const { images, allImages, pagination, deleteImages, uploadImage, updateImage, loading, error, refresh } = useGallery({
     category: activeCategory,
     search: searchQuery,
   });
+
+  const pendingRequestsCount = allImages.filter((img) => !img.isApproved).length;
 
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) =>
@@ -153,12 +158,45 @@ const GalleryManagement: React.FC = () => {
     }
   };
 
+  const handleApprove = async (imageId: number) => {
+    setReviewingId(imageId);
+    setReviewError(null);
+    try {
+      await mediaGalleryService.approve(imageId);
+      await refresh();
+    } catch (err: any) {
+      setReviewError(err?.response?.data?.message || err?.message || 'Failed to approve image request.');
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  const handleReject = async (imageId: number) => {
+    if (!window.confirm('Reject this image request? The image will be removed and the uploader will be notified.')) {
+      return;
+    }
+
+    setReviewingId(imageId);
+    setReviewError(null);
+    try {
+      await mediaGalleryService.reject(imageId);
+      await refresh();
+    } catch (err: any) {
+      setReviewError(err?.response?.data?.message || err?.message || 'Failed to reject image request.');
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6 overflow-x-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Gallery Management</h1>
           <p className="text-gray-600 mt-1">Manage your media club's image collection</p>
+          {pendingRequestsCount > 0 && (
+            <p className="text-sm text-amber-700 mt-2">{pendingRequestsCount} image request(s) pending admin review</p>
+          )}
         </div>
         <button
           onClick={() => setShowUpload(true)}
@@ -231,6 +269,10 @@ const GalleryManagement: React.FC = () => {
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
       )}
 
+      {reviewError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{reviewError}</div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center py-14 text-gray-600">Loading images...</div>
       ) : images.length === 0 ? (
@@ -297,6 +339,31 @@ const GalleryManagement: React.FC = () => {
                     <span className="text-xs text-gray-600">{img.category}</span>
                     <span className="text-xs text-gray-600">{new Date(img.date).toLocaleDateString()}</span>
                   </div>
+
+                  {!img.isApproved && (
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleApprove(img.id);
+                        }}
+                        disabled={reviewingId === img.id}
+                        className="rounded-md bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {reviewingId === img.id ? 'Processing...' : 'Approve'}
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleReject(img.id);
+                        }}
+                        disabled={reviewingId === img.id}
+                        className="rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             );

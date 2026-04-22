@@ -50,7 +50,18 @@ public class MediaGalleryService : IMediaGalleryService
         return images.Select(MapToDto).ToList();
     }
 
-    public async Task<GalleryImageDto> UploadGalleryImageAsync(UploadGalleryImageDto dto, int actorId, string actorType, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<GalleryImageDto>> GetGalleryImagesByUserAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var images = await _context.Set<MediaGalleryImage>()
+            .AsNoTracking()
+            .Where(x => x.UploadedByUserId == userId)
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        return images.Select(MapToDto).ToList();
+    }
+
+    public async Task<GalleryImageDto> UploadGalleryImageAsync(UploadGalleryImageDto dto, int actorId, string actorType, bool isApproved, CancellationToken cancellationToken = default)
     {
         ValidateUpload(dto);
 
@@ -66,7 +77,7 @@ public class MediaGalleryService : IMediaGalleryService
             ImageUrl = uploadResult.SecureUrl,
             CloudinaryPublicId = uploadResult.PublicId,
             TagsJson = JsonSerializer.Serialize(tags),
-            IsApproved = true,
+            IsApproved = isApproved,
             FileSizeBytes = uploadResult.Bytes,
             Width = uploadResult.Width,
             Height = uploadResult.Height,

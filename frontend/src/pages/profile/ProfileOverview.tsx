@@ -199,6 +199,7 @@ export default function ProfileOverview() {
   }
 
   const isClubPresident = profile?.clubMemberships?.some(m => isPresidentPosition(m.position));
+  const isMediaClubMember = profile?.clubMemberships?.some(m => m.clubType === 'MediaClub') ?? false;
   const canAccessDashboard = isAdmin() || isClubPresident;
   const leadershipClubs = getLeadershipClubs();
   const firstName = toTitleCase(profile?.firstName || user?.firstName);
@@ -400,6 +401,9 @@ export default function ProfileOverview() {
                 { to: '/profile/tickets', icon: <Ticket className="h-4 w-4 text-purple-500" />, label: 'My Tickets' },
                 { to: '/profile/clubs', icon: <Trophy className="h-4 w-4 text-yellow-500" />, label: 'Clubs & Achievements' },
                 { to: '/profile/settings', icon: <Users className="h-4 w-4 text-blue-500" />, label: 'Settings' },
+                ...(isMediaClubMember
+                  ? [{ to: '/profile/media-gallery', icon: <Activity className="h-4 w-4 text-indigo-500" />, label: 'Media Gallery Requests' }]
+                  : []),
               ].map((link) => (
                 <Link
                   key={link.to}

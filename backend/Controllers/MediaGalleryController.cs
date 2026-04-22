@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.Media;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.Models;
 using UniVerse.Api.Services.Media;
+using UniVerse.Api.Services.Notifications;
 
 namespace UniVerse.Api.Controllers;
 
@@ -15,11 +17,16 @@ public class MediaGalleryController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IMediaGalleryService _mediaGalleryService;
+    private readonly INotificationService _notificationService;
 
-    public MediaGalleryController(AppDbContext context, IMediaGalleryService mediaGalleryService)
+    public MediaGalleryController(
+        AppDbContext context,
+        IMediaGalleryService mediaGalleryService,
+        INotificationService notificationService)
     {
         _context = context;
         _mediaGalleryService = mediaGalleryService;
+        _notificationService = notificationService;
     }
 
     [Authorize]
@@ -359,8 +366,8 @@ public class MediaGalleryController : ControllerBase
                 return Unauthorized(new { message = "Authentication is required to fetch full gallery data." });
             }
 
-            var canManage = await CanManageMediaGalleryAsync(cancellationToken);
-            if (!canManage)
+            var canReview = await CanReviewMediaGalleryAsync(cancellationToken);
+            if (!canReview)
             {
                 return Forbid();
             }
@@ -370,6 +377,27 @@ public class MediaGalleryController : ControllerBase
 
         var images = await _mediaGalleryService.GetGalleryImagesAsync(includeUnapproved, category, search, cancellationToken);
         return Ok(new { message = "Gallery images fetched successfully.", data = images });
+    }
+
+    [Authorize]
+    [HttpGet("my-submissions")]
+    public async Task<IActionResult> GetMySubmissions(CancellationToken cancellationToken = default)
+    {
+        var actorType = GetActorType();
+        var actorId = GetActorId();
+
+        if (!string.Equals(actorType, "User", StringComparison.OrdinalIgnoreCase) || actorId <= 0)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Only users can access this endpoint." });
+        }
+
+        if (!await IsMediaClubMemberAsync(actorId, cancellationToken))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You must be a Media Club member to access submissions." });
+        }
+
+        var images = await _mediaGalleryService.GetGalleryImagesByUserAsync(actorId, cancellationToken);
+        return Ok(new { message = "Your media submissions fetched successfully.", data = images });
     }
 
     [Authorize]
@@ -397,7 +425,22 @@ public class MediaGalleryController : ControllerBase
                 return Unauthorized(new { message = "Invalid token claims." });
             }
 
-            var image = await _mediaGalleryService.UploadGalleryImageAsync(dto, actorId, actorType, cancellationToken);
+            var canReview = await CanReviewMediaGalleryAsync(cancellationToken);
+            var image = await _mediaGalleryService.UploadGalleryImageAsync(dto, actorId, actorType, canReview, cancellationToken);
+
+            if (!canReview)
+            {
+                await _notificationService.NotifyAdminsAsync(new NotificationMessageDto
+                {
+                    Type = "media-image-review-request",
+                    Title = "New Media Image Request",
+                    Message = $"{image.UploaderName} submitted \"{image.Title}\" for gallery review.",
+                    Data = new { imageId = image.Id }
+                }, cancellationToken);
+
+                return Ok(new { message = "Image submitted for review. A media admin will review it soon.", data = image });
+            }
+
             return Ok(new { message = "Image uploaded successfully.", data = image });
         }
         catch (Exception ex)
@@ -417,7 +460,7 @@ public class MediaGalleryController : ControllerBase
             return BadRequest(new { message = "Validation failed.", errors });
         }
 
-        if (!await CanManageMediaGalleryAsync(cancellationToken))
+        if (!await CanReviewMediaGalleryAsync(cancellationToken))
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to update gallery images." });
         }
@@ -448,15 +491,35 @@ public class MediaGalleryController : ControllerBase
             return BadRequest(new { message = "Validation failed.", errors });
         }
 
-        if (!await CanManageMediaGalleryAsync(cancellationToken))
+        if (!await CanReviewMediaGalleryAsync(cancellationToken))
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to update gallery visibility." });
+        }
+
+        var existingImage = await _context.Set<MediaGalleryImage>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+
+        if (existingImage == null)
+        {
+            return NotFound(new { message = "Gallery image not found." });
         }
 
         var image = await _mediaGalleryService.UpdateGalleryImageApprovalAsync(id, dto.IsApproved, cancellationToken);
         if (image == null)
         {
             return NotFound(new { message = "Gallery image not found." });
+        }
+
+        if (dto.IsApproved && existingImage.UploadedByUserId.HasValue)
+        {
+            await _notificationService.NotifyUserAsync(existingImage.UploadedByUserId.Value, new NotificationMessageDto
+            {
+                Type = "media-image-approved",
+                Title = "Image Approved",
+                Message = $"Your image \"{existingImage.Title}\" was approved and is now visible in the gallery.",
+                Data = new { imageId = existingImage.Id }
+            }, cancellationToken);
         }
 
         return Ok(new
@@ -470,17 +533,32 @@ public class MediaGalleryController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteGalleryImage([FromRoute] int id, CancellationToken cancellationToken = default)
     {
-        if (!await CanManageMediaGalleryAsync(cancellationToken))
+        if (!await CanReviewMediaGalleryAsync(cancellationToken))
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to delete gallery images." });
         }
 
         try
         {
+            var existingImage = await _context.Set<MediaGalleryImage>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+
             var deleted = await _mediaGalleryService.DeleteGalleryImageAsync(id, cancellationToken);
             if (!deleted)
             {
                 return NotFound(new { message = "Gallery image not found." });
+            }
+
+            if (existingImage is not null && !existingImage.IsApproved && existingImage.UploadedByUserId.HasValue)
+            {
+                await _notificationService.NotifyUserAsync(existingImage.UploadedByUserId.Value, new NotificationMessageDto
+                {
+                    Type = "media-image-rejected",
+                    Title = "Image Rejected",
+                    Message = $"Your image \"{existingImage.Title}\" was rejected by a media admin.",
+                    Data = new { imageId = existingImage.Id }
+                }, cancellationToken);
             }
 
             return Ok(new { message = "Image deleted successfully." });
@@ -522,10 +600,46 @@ public class MediaGalleryController : ControllerBase
             return false;
         }
 
+        return await IsMediaClubMemberAsync(actorId, cancellationToken);
+    }
+
+    private async Task<bool> CanReviewMediaGalleryAsync(CancellationToken cancellationToken)
+    {
+        var actorType = GetActorType();
+        var actorId = GetActorId();
+
+        if (actorId <= 0 || string.IsNullOrWhiteSpace(actorType))
+        {
+            return false;
+        }
+
+        if (string.Equals(actorType, "Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.Equals(actorType, "User", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         return await _context.ClubMemberships.AsNoTracking().AnyAsync(m =>
-            m.UserId == actorId &&
-            m.ClubType == Clubs.MediaClub &&
-            m.IsActive,
+            m.UserId == actorId
+            && m.ClubType == Clubs.MediaClub
+            && m.IsActive
+            && (m.Position == ClubPositions.President
+                || m.Position == ClubPositions.VicePresident
+                || m.Position == ClubPositions.Secretary
+                || m.Position == ClubPositions.Treasurer),
+            cancellationToken);
+    }
+
+    private Task<bool> IsMediaClubMemberAsync(int actorId, CancellationToken cancellationToken)
+    {
+        return _context.ClubMemberships.AsNoTracking().AnyAsync(m =>
+            m.UserId == actorId
+            && m.ClubType == Clubs.MediaClub
+            && m.IsActive,
             cancellationToken);
     }
 }

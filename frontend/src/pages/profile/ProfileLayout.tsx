@@ -55,6 +55,7 @@ function ProfileSidebar({ onClose }: { onClose?: () => void }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const sportsDashboardPath = getTeamDashboardPath(user?.teamRole);
+  const hasMediaClubMembership = user?.clubMemberships?.some((m) => m.clubType === 'MediaClub') ?? false;
 
   const handleLogout = async () => {
     await logout();
@@ -68,6 +69,9 @@ function ProfileSidebar({ onClose }: { onClose?: () => void }) {
     { to: '/profile/clubs', icon: <Users className="h-5 w-5" />, label: 'Clubs & Achievements' },
     { to: '/profile/bookings', icon: <Calendar className="h-5 w-5" />, label: 'Booking History' },
     { to: '/profile/settings', icon: <Settings className="h-5 w-5" />, label: 'Settings' },
+    ...(hasMediaClubMembership
+      ? [{ to: '/profile/media-gallery', icon: <Award className="h-5 w-5" />, label: 'Media Requests' }]
+      : []),
   ];
 
   return (

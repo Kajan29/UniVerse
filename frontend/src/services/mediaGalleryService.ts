@@ -30,6 +30,11 @@ export const mediaGalleryService = {
     return response.data?.data ?? response.data;
   },
 
+  async listMySubmissions(): Promise<GalleryImage[]> {
+    const response = await api.get('/media/gallery/my-submissions');
+    return response.data?.data ?? response.data ?? [];
+  },
+
   async update(imageId: number, payload: UpdatePayload): Promise<GalleryImage> {
     const formData = new FormData();
     if (payload.file) {
@@ -51,6 +56,14 @@ export const mediaGalleryService = {
   async toggleApproval(imageId: number, isApproved: boolean): Promise<GalleryImage> {
     const response = await api.patch(`/media/gallery/${imageId}/approval`, { isApproved });
     return response.data?.data ?? response.data;
+  },
+
+  async approve(imageId: number): Promise<GalleryImage> {
+    return this.toggleApproval(imageId, true);
+  },
+
+  async reject(imageId: number): Promise<void> {
+    await api.delete(`/media/gallery/${imageId}`);
   },
 
   async remove(imageId: number): Promise<void> {

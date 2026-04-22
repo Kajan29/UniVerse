@@ -11,6 +11,7 @@ import MediaHeroBuilderPage from './HeroBuilderPage';
 import AIPosterGenerator from './AIPosterGenerator';
 import AIPosterManagement from './AIPosterManagement';
 import AIPosterPublish from './AIPosterPublish';
+import ReviewApprovals from './ReviewApprovals';
 
 const MediaModule: React.FC = () => {
   const { isClubLeader, isAdmin } = useAuth();
@@ -25,6 +26,7 @@ const MediaModule: React.FC = () => {
       <Route element={<MediaLayout />}>
         <Route index element={<MediaDashboard />} />
         <Route path="gallery" element={<GalleryManagement />} />
+        <Route path="review-approvals" element={<ReviewApprovals />} />
         <Route path="members" element={<MediaMemberManagement />} />
         <Route path="analytics" element={<MemberAnalytics />} />
         <Route path="hero" element={<MediaHeroBuilderPage />} />
