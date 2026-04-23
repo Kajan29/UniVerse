@@ -161,8 +161,6 @@ export const teamManagementService = {
   },
 
   createJoinRequest: async (payload: {
-    studentName: string;
-    studentNumber: string;
     teamId: number;
     additionalInfo?: string;
   }): Promise<JoinRequest> => {

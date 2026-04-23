@@ -3,8 +3,6 @@ namespace UniVerse.Api.DTOs.TeamManagement;
 public class SubmitJoinRequestDto
 {
     public int TeamId { get; set; }
-    public string StudentName { get; set; } = string.Empty;
-    public string StudentNumber { get; set; } = string.Empty;
     public string? AdditionalInfo { get; set; }
 }
 

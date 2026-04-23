@@ -26,16 +26,17 @@ public class JoinRequestService : IJoinRequestService
             .FirstOrDefaultAsync(u => u.Id == studentUserId)
             ?? throw new InvalidOperationException("Student account not found.");
 
-        var normalizedName = dto.StudentName?.Trim() ?? string.Empty;
+        var normalizedName = $"{student.FirstName} {student.LastName}".Trim();
         if (string.IsNullOrWhiteSpace(normalizedName) || normalizedName.Length > 120)
         {
-            throw new InvalidOperationException("Student name is required and must be 120 characters or fewer.");
+            normalizedName = student.Username ?? "Unknown Student";
         }
 
-        var normalizedStudentNumber = dto.StudentNumber?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(normalizedStudentNumber) || normalizedStudentNumber.Length > 50)
+        var normalizedStudentNumber = student.StudentId?.Trim() ?? string.Empty;
+        // StudentId is optional – store whatever is on the profile (may be empty)
+        if (normalizedStudentNumber.Length > 50)
         {
-            throw new InvalidOperationException("Student ID is required and must be 50 characters or fewer.");
+            normalizedStudentNumber = normalizedStudentNumber[..50];
         }
 
         var additionalInfo = string.IsNullOrWhiteSpace(dto.AdditionalInfo) ? null : dto.AdditionalInfo.Trim();
@@ -87,7 +88,7 @@ public class JoinRequestService : IJoinRequestService
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("Join request module is temporarily unavailable. Please refresh and try again.", ex);
+            throw new InvalidOperationException($"Join request failed: {ex.Message} | Inner: {ex.InnerException?.Message}", ex);
         }
     }
 
