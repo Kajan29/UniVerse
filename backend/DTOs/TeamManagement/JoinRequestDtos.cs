@@ -1,27 +1,28 @@
 namespace UniVerse.Api.DTOs.TeamManagement;
 
-public class CreateJoinRequestDto
+public class SubmitJoinRequestDto
 {
-    public string Name { get; set; } = string.Empty;
-    public string Phone { get; set; } = string.Empty;
-    public string SportType { get; set; } = string.Empty;
     public int TeamId { get; set; }
-    public string? Message { get; set; }
+    public string StudentName { get; set; } = string.Empty;
+    public string StudentNumber { get; set; } = string.Empty;
+    public string? AdditionalInfo { get; set; }
 }
 
-public class ReviewJoinRequestDto
+public class RejectJoinRequestDto
 {
-    public int ActorUserId { get; set; }
+    public string? Reason { get; set; }
 }
 
 public class JoinRequestResponseDto
 {
     public int Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Phone { get; set; } = string.Empty;
-    public string SportType { get; set; } = string.Empty;
+    public int StudentId { get; set; }
     public int TeamId { get; set; }
-    public string? Message { get; set; }
+    public string TeamName { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
+    public string StudentNumber { get; set; } = string.Empty;
+    public string? AdditionalInfo { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+    public DateTime? ReviewedAt { get; set; }
 }

@@ -1442,14 +1442,14 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         if (!hasPendingJoinRequest)
         {
-            var seedPhone = $"01777{team.Id:D5}";
+            var applicantName = $"{member1.FirstName} {member1.LastName}".Trim();
             _context.JoinRequests.Add(new Models.TeamManagement.JoinRequest
             {
-                Name = $"Applicant {team.SportType}",
-                Phone = seedPhone,
-                SportType = team.SportType,
+                StudentId = member1.Id,
                 TeamId = team.Id,
-                Message = "Interested in joining training and competitions.",
+                StudentName = string.IsNullOrWhiteSpace(applicantName) ? $"Applicant {team.SportType}" : applicantName,
+                StudentNumber = member1.StudentId ?? $"STU-{member1.Id:D5}",
+                AdditionalInfo = "Interested in joining training and competitions.",
                 Status = Models.TeamManagement.JoinRequestStatuses.Pending,
                 CreatedAt = DateTime.UtcNow.AddHours(-6)
             });

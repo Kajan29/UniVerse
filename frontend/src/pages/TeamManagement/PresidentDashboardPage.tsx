@@ -68,7 +68,7 @@ const activeTabCopy: Record<PresidentTab, { heading: string; summary: string }> 
 export default function PresidentDashboardPage() {
 	const { user } = useAuth();
 	const councilRole = resolveCouncilRole(user);
-	const isApproverRole = user?.teamRole === 'President' || user?.teamRole === 'Secretary' || councilRole === 'President';
+	const isApproverRole = user?.teamRole === 'President' || councilRole === 'President';
 	const hasDashboardAccess = isApproverRole || user?.teamRole === 'Coach';
 
 	if (!hasDashboardAccess) {
@@ -153,7 +153,7 @@ export default function PresidentDashboardPage() {
 		}
 
 		const [r, membersList, teamBookingList, matchList, leaderboardList, announcementsList] = await Promise.allSettled([
-			isApproverRole ? teamManagementService.getTeamJoinRequests(nextTeamId, userId) : Promise.resolve([]),
+			isApproverRole ? teamManagementService.getTeamJoinRequests(nextTeamId) : Promise.resolve([]),
 			teamManagementService.getMembers(nextTeamId, userId),
 			teamManagementService.getBookings(nextTeamId, userId),
 			teamManagementService.getMatches(nextTeamId, userId),
@@ -184,17 +184,7 @@ export default function PresidentDashboardPage() {
 	const normalize = (value?: string | null) => (value || '').trim().toLowerCase();
 	const coachCount = members.filter((member) => normalize(member.role) === 'coach').length;
 	const playerMemberCount = members.filter((member) => normalize(member.role) !== 'coach').length;
-	const filteredRequests = requests.filter((request) => {
-		if (!teamId) return true;
-		if (request.teamId !== teamId) return false;
-
-		const selectedSport = normalize(team?.sportType);
-		if (!selectedSport) return true;
-
-		const requestSport = normalize(request.sportType);
-		return requestSport === selectedSport;
-	});
-	const pendingJoinRequests = filteredRequests.filter((request) => request.status === 'Pending');
+	const pendingJoinRequests = requests.filter((request) => request.status === 'Pending');
 	const leaderboardWithoutCoach = leaderboard.filter((item) => {
 		const memberRole = members.find((member) => member.userId === item.userId)?.role;
 		return normalize(memberRole) !== 'coach';
@@ -295,18 +285,18 @@ export default function PresidentDashboardPage() {
 								<p className="text-[11px] text-slate-500 font-medium uppercase tracking-wider">New Student Intake Queue</p>
 							</div>
 							<div className="flex items-center gap-1.5 px-2 py-1 bg-white border border-slate-200 rounded text-[10px] font-bold text-slate-400">
-								{filteredRequests.length} REQUESTS
+								{requests.length} REQUESTS
 							</div>
 						</div>
 
 						<div className="max-h-[520px] overflow-y-auto p-6 bg-slate-50/30">
 						{!canManageJoinRequests && (
-							<p className="text-sm text-amber-700 mb-4">Only team President or Secretary can approve or reject new student join requests.</p>
+							<p className="text-sm text-amber-700 mb-4">Only team President can approve or reject new student join requests.</p>
 						)}
 						<div className="space-y-6">
-							{filteredRequests.map((r, idx) => (
+							{requests.map((r, idx) => (
 								<div key={r.id} className="relative pl-8">
-									{idx !== filteredRequests.length - 1 && (
+									{idx !== requests.length - 1 && (
 										<div className="absolute left-[11px] top-6 bottom-[-24px] w-[2px] bg-slate-100" />
 									)}
 
@@ -317,12 +307,12 @@ export default function PresidentDashboardPage() {
 									<article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-indigo-200 transition-colors">
 										<div className="flex items-start justify-between gap-3">
 											<div>
-												<p className="text-sm font-bold text-slate-900">{r.name}</p>
-												<p className="text-xs text-slate-500 mt-0.5">{r.phone} • {r.sportType}</p>
+												<p className="text-sm font-bold text-slate-900">{r.studentName}</p>
+												<p className="text-xs text-slate-500 mt-0.5">{r.studentNumber} • {r.teamName || `Team #${r.teamId}`}</p>
 											</div>
 											<span className={`text-[10px] px-2.5 py-1 rounded-full font-black uppercase tracking-wide ${statusClass[r.status] || 'bg-slate-100 text-slate-700'}`}>{r.status}</span>
 										</div>
-										{r.message && <p className="text-sm mt-3 text-slate-700 leading-relaxed">{r.message}</p>}
+										{r.additionalInfo && <p className="text-sm mt-3 text-slate-700 leading-relaxed">{r.additionalInfo}</p>}
 										{r.status === 'Pending' && (
 											<div className="mt-3 flex gap-2">
 												<button
@@ -330,7 +320,7 @@ export default function PresidentDashboardPage() {
 													className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
 													onClick={async () => {
 														if (!userId || !canManageJoinRequests) return;
-														await teamManagementService.approveJoinRequest(r.id, userId);
+														await teamManagementService.approveJoinRequest(r.id);
 														await load();
 													}}
 												>
@@ -341,7 +331,7 @@ export default function PresidentDashboardPage() {
 													className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
 													onClick={async () => {
 														if (!userId || !canManageJoinRequests) return;
-														await teamManagementService.rejectJoinRequest(r.id, userId);
+														await teamManagementService.rejectJoinRequest(r.id);
 														await load();
 													}}
 												>
@@ -352,7 +342,7 @@ export default function PresidentDashboardPage() {
 									</article>
 								</div>
 							))}
-							{filteredRequests.length === 0 && (
+							{requests.length === 0 && (
 								<div className="text-center py-12">
 									<p className="text-sm font-bold text-slate-400 uppercase tracking-widest">No Join Requests</p>
 									<p className="text-xs text-slate-400 mt-1 font-medium">Incoming student requests will appear here.</p>

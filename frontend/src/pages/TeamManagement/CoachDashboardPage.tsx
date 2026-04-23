@@ -8,7 +8,7 @@ import type { JoinRequest, LeaderboardItem, TeamAnnouncement, TeamBooking, TeamM
 import TeamDetails from './components/TeamDetails';
 import Announcement from './components/Announcement';
 import ProfileManager from './components/ProfileManager';
-import CoachSidebar from './components/CoachSidebar';
+import PresidentSidebar from './components/PresidentSidebar';
 
 const statusClass: Record<string, string> = {
   Pending: 'bg-yellow-100 text-yellow-700',
@@ -89,7 +89,7 @@ export default function PresidentDashboardPage() {
   const load = async () => {
     if (!teamId || !userId) return;
     const [r, membersList, teamBookingList, matchList, leaderboardList, announcementsList] = await Promise.allSettled([
-      teamManagementService.getTeamJoinRequests(teamId, userId),
+      teamManagementService.getTeamJoinRequests(teamId),
       teamManagementService.getMembers(teamId, userId),
       teamManagementService.getBookings(teamId, userId),
       teamManagementService.getMatches(teamId, userId),
@@ -126,7 +126,7 @@ export default function PresidentDashboardPage() {
       subtitle={dashboardSubtitle}
       showHeader={false}
       renderLeftSidebar={() => (
-        <CoachSidebar
+        <PresidentSidebar
           teamName={user?.teamName}
           activeTab={activeTab}
           navItems={navItems}
@@ -164,7 +164,7 @@ export default function PresidentDashboardPage() {
 
               <div className="max-h-[520px] overflow-y-auto p-6 bg-slate-50/30">
               {!canManageJoinRequests && (
-                <p className="text-sm text-amber-700 mb-4">Only team President or Secretary can approve or reject new student join requests.</p>
+                <p className="text-sm text-amber-700 mb-4">Only team President can approve or reject new student join requests.</p>
               )}
               <div className="space-y-6">
                 {requests.map((r, idx) => (
@@ -180,12 +180,12 @@ export default function PresidentDashboardPage() {
                     <article className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm hover:border-indigo-200 transition-colors">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-sm font-bold text-slate-900">{r.name}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">{r.phone} • {r.sportType}</p>
+                          <p className="text-sm font-bold text-slate-900">{r.studentName}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">{r.studentNumber} • {r.teamName || `Team #${r.teamId}`}</p>
                         </div>
                         <span className={`text-[10px] px-2.5 py-1 rounded-full font-black uppercase tracking-wide ${statusClass[r.status] || 'bg-slate-100 text-slate-700'}`}>{r.status}</span>
                       </div>
-                      {r.message && <p className="text-sm mt-3 text-slate-700 leading-relaxed">{r.message}</p>}
+                      {r.additionalInfo && <p className="text-sm mt-3 text-slate-700 leading-relaxed">{r.additionalInfo}</p>}
                       {r.status === 'Pending' && (
                         <div className="mt-3 flex gap-2">
                           <button
@@ -193,7 +193,7 @@ export default function PresidentDashboardPage() {
                             className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={async () => {
                               if (!userId || !canManageJoinRequests) return;
-                              await teamManagementService.approveJoinRequest(r.id, userId);
+                              await teamManagementService.approveJoinRequest(r.id);
                               await load();
                             }}
                           >
@@ -204,7 +204,7 @@ export default function PresidentDashboardPage() {
                             className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                             onClick={async () => {
                               if (!userId || !canManageJoinRequests) return;
-                              await teamManagementService.rejectJoinRequest(r.id, userId);
+                              await teamManagementService.rejectJoinRequest(r.id);
                               await load();
                             }}
                           >

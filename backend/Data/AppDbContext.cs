@@ -963,12 +963,12 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("tm_join_requests");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.Name).IsRequired().HasMaxLength(120);
-            entity.Property(e => e.Phone).IsRequired().HasMaxLength(20);
-            entity.Property(e => e.SportType).IsRequired().HasMaxLength(80);
-            entity.Property(e => e.Message).HasMaxLength(1000);
+            entity.Property(e => e.StudentName).IsRequired().HasMaxLength(120);
+            entity.Property(e => e.StudentNumber).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.AdditionalInfo).HasMaxLength(1000);
             entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
-            entity.HasIndex(e => new { e.TeamId, e.Phone, e.Status });
+            entity.HasIndex(e => new { e.TeamId, e.StudentId, e.Status });
+            entity.HasIndex(e => new { e.StudentId, e.CreatedAt });
         });
 
         modelBuilder.Entity<SupportTicket>(entity =>

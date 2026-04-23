@@ -161,33 +161,32 @@ export const teamManagementService = {
   },
 
   createJoinRequest: async (payload: {
-    name: string;
-    phone: string;
-    sportType: string;
+    studentName: string;
+    studentNumber: string;
     teamId: number;
-    message?: string;
+    additionalInfo?: string;
   }): Promise<JoinRequest> => {
-    const res = await api.post('/join-requests', payload);
+    const res = await api.post('/team-management/join-requests', payload);
     return res.data;
   },
 
-  getTeamJoinRequests: async (teamId: number, actorUserId: number): Promise<JoinRequest[]> => {
-    const res = await api.get(`/join-requests/team/${teamId}`, { params: { actorUserId } });
+  getTeamJoinRequests: async (teamId: number): Promise<JoinRequest[]> => {
+    const res = await api.get('/team-management/join-requests/pending', { params: { teamId } });
     return res.data;
   },
 
-  getMyJoinRequests: async (phone: string): Promise<JoinRequest[]> => {
-    const res = await api.get('/join-requests/my', { params: { phone } });
+  getMyJoinRequests: async (): Promise<JoinRequest[]> => {
+    const res = await api.get('/team-management/join-requests/my');
     return res.data;
   },
 
-  approveJoinRequest: async (id: number, actorUserId: number) => {
-    const res = await api.put(`/join-requests/${id}/approve`, { actorUserId });
+  approveJoinRequest: async (id: number) => {
+    const res = await api.put(`/team-management/join-requests/${id}/approve`);
     return res.data;
   },
 
-  rejectJoinRequest: async (id: number, actorUserId: number) => {
-    const res = await api.put(`/join-requests/${id}/reject`, { actorUserId });
+  rejectJoinRequest: async (id: number, reason?: string) => {
+    const res = await api.put(`/team-management/join-requests/${id}/reject`, { reason });
     return res.data;
   },
 };

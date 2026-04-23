@@ -91,13 +91,15 @@ export interface LeaderboardItem {
 
 export interface JoinRequest {
   id: number;
-  name: string;
-  phone: string;
-  sportType: string;
+  studentId: number;
   teamId: number;
-  message?: string;
+  teamName: string;
+  studentName: string;
+  studentNumber: string;
+  additionalInfo?: string;
   status: 'Pending' | 'Approved' | 'Rejected' | string;
   createdAt: string;
+  reviewedAt?: string;
 }
 
 export interface TeamNotification {

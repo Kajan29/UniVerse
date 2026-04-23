@@ -4,9 +4,9 @@ namespace UniVerse.Api.Services.TeamManagement;
 
 public interface IJoinRequestService
 {
-    Task<JoinRequestResponseDto> CreateRequestAsync(CreateJoinRequestDto dto);
-    Task<List<JoinRequestResponseDto>> GetTeamRequestsAsync(int teamId, int actorUserId);
-    Task<List<JoinRequestResponseDto>> GetRequestsByPhoneAsync(string phone);
-    Task ApproveAsync(int requestId, int actorUserId);
-    Task RejectAsync(int requestId, int actorUserId);
+    Task<JoinRequestResponseDto> SubmitRequestAsync(int studentUserId, SubmitJoinRequestDto dto);
+    Task<List<JoinRequestResponseDto>> GetPendingRequestsForPresidentAsync(int presidentUserId, int teamId);
+    Task<List<JoinRequestResponseDto>> GetMyRequestsAsync(int studentUserId);
+    Task ApproveAsync(int requestId, int presidentUserId);
+    Task RejectAsync(int requestId, int presidentUserId, string? reason);
 }
