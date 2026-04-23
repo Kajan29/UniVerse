@@ -21,6 +21,7 @@ public interface ITeamManagementAccessService
 public class TeamManagementAccessService : ITeamManagementAccessService
 {
     private readonly AppDbContext _context;
+    private static readonly string PresidentPositionNormalized = ClubPositions.President.ToLower().Replace(" ", string.Empty);
 
     public TeamManagementAccessService(AppDbContext context)
     {
@@ -57,7 +58,7 @@ public class TeamManagementAccessService : ITeamManagementAccessService
                     (m.Club != null && m.Club.ClubType.ToLower().Replace(" ", string.Empty).Contains("sports")) ||
                     (m.Club != null && m.Club.Name.ToLower().Replace(" ", string.Empty).Contains("sports"))
                 ) &&
-                m.Position.ToLower().Replace(" ", string.Empty) == ClubPositions.President.ToLower());
+                m.Position.ToLower().Replace(" ", string.Empty) == PresidentPositionNormalized);
 
         if (isSportsCouncilPresident)
         {

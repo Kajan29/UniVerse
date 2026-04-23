@@ -10,6 +10,7 @@ public class TeamService : ITeamService
 {
     private readonly AppDbContext _context;
     private readonly ITeamManagementAccessService _access;
+    private static readonly string PresidentPositionNormalized = ClubPositions.President.ToLower().Replace(" ", string.Empty);
 
     public TeamService(AppDbContext context, ITeamManagementAccessService access)
     {
@@ -113,7 +114,7 @@ public class TeamService : ITeamService
                         (m.Club != null && m.Club.ClubType.ToLower().Replace(" ", string.Empty) == "sportsclub") ||
                         (m.Club != null && m.Club.Name.ToLower().Replace(" ", string.Empty).Contains("sports"))
                     ) &&
-                    m.Position == ClubPositions.President);
+                    m.Position.ToLower().Replace(" ", string.Empty) == PresidentPositionNormalized);
 
             if (isSportsCouncilPresident)
             {
@@ -187,7 +188,7 @@ public class TeamService : ITeamService
         await _access.EnsureTeamMemberAsync(actorUserId, teamId);
         var coachRole = TeamManagementRoles.Coach.ToLower();
 
-        return await _context.TeamManagementMemberships
+        var members = await _context.TeamManagementMemberships
             .Where(m =>
                 m.TeamId == teamId &&
                 m.IsActive &&
@@ -210,25 +211,42 @@ public class TeamService : ITeamService
                 point => point.UserId,
                 (row, points) => new { row.Membership, row.User, row.Team, Points = points }
             )
-            .Select(row => new TeamMemberResponseDto
+            .Select(row => new
             {
                 UserId = row.User.Id,
                 TeamId = row.Team.Id,
                 TeamName = row.Team.Name,
-                Name =
-                    !string.IsNullOrWhiteSpace((row.User.FirstName + " " + row.User.LastName).Trim())
-                        ? (row.User.FirstName + " " + row.User.LastName).Trim()
-                        : (!string.IsNullOrWhiteSpace(row.User.Username) ? row.User.Username : $"User #{row.User.Id}"),
-                StudentNumber = string.IsNullOrWhiteSpace(row.User.StudentId) ? null : row.User.StudentId,
+                FirstName = row.User.FirstName,
+                LastName = row.User.LastName,
+                Username = row.User.Username,
+                StudentId = row.User.StudentId,
                 Phone = row.User.PhoneNumber,
-                Role = row.User.Id == row.Team.CaptainUserId
-                    ? TeamManagementRoles.Captain
-                    : TeamManagementRoles.Member,
+                IsCaptain = row.User.Id == row.Team.CaptainUserId,
                 Points = row.Points.Select(p => (int?)p.Points).FirstOrDefault() ?? 0
+            })
+            .ToListAsync();
+
+        return members
+            .Select(row =>
+            {
+                var fullName = (row.FirstName + " " + row.LastName).Trim();
+                return new TeamMemberResponseDto
+                {
+                    UserId = row.UserId,
+                    TeamId = row.TeamId,
+                    TeamName = row.TeamName,
+                    Name = !string.IsNullOrWhiteSpace(fullName)
+                        ? fullName
+                        : (!string.IsNullOrWhiteSpace(row.Username) ? row.Username : $"User #{row.UserId}"),
+                    StudentNumber = string.IsNullOrWhiteSpace(row.StudentId) ? null : row.StudentId,
+                    Phone = row.Phone,
+                    Role = row.IsCaptain ? TeamManagementRoles.Captain : TeamManagementRoles.Member,
+                    Points = row.Points
+                };
             })
             .OrderByDescending(m => m.Points)
             .ThenBy(m => m.Name)
-            .ToListAsync();
+            .ToList();
     }
 
     public async Task AddMemberAsync(int teamId, AddMemberDto dto)

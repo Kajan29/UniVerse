@@ -191,7 +191,7 @@ export default function TeamDetails({ members, teamId, teamName, currentCaptainU
                   <td className={tdStyle}>
                     <div className="flex items-center gap-3">
                       <div className="h-9 w-9 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xs shadow-sm">
-                        getMemberName(m).charAt(0).toUpperCase()
+                        {(getMemberName(m).charAt(0) || '?').toUpperCase()}
                       </div>
                       <div>
                         <div className="font-bold text-slate-900 leading-none mb-1">{getMemberName(m)}</div>
