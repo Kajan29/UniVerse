@@ -6,32 +6,59 @@ import { teamManagementService } from '../../../services/teamManagementService';
 interface Props {
   members: TeamMember[];
   teamId: number;
+  teamName?: string;
+  currentCaptainUserId?: number;
   actorUserId: number;
   actorRole?: string;
   onPointsUpdated?: () => void;
 }
 
-export default function TeamDetails({ members, teamId, actorUserId, actorRole, onPointsUpdated }: Props) {
+export default function TeamDetails({ members, teamId, teamName, currentCaptainUserId, actorUserId, actorRole, onPointsUpdated }: Props) {
   const [query, setQuery] = useState('');
   const [draftPoints, setDraftPoints] = useState<Record<number, string>>({});
   const [savingUserId, setSavingUserId] = useState<number | null>(null);
   const [actioningUserId, setActioningUserId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState('');
 
+  const nonCoachMembers = useMemo(
+    () => members.filter((m) => (m.role || '').toLowerCase() !== 'coach'),
+    [members],
+  );
+
+  const getMemberName = (member: TeamMember) => {
+    const normalized = (member.name || '').trim();
+    if (normalized) return normalized;
+    if (member.studentNumber) return `Student ${member.studentNumber}`;
+    if (member.userId) return `Student #${member.userId}`;
+    return 'Student';
+  };
+
   const filteredMembers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter((m) => 
-      m.name.toLowerCase().includes(q) || 
+    if (!q) return nonCoachMembers;
+    return nonCoachMembers.filter((m) => 
+      getMemberName(m).toLowerCase().includes(q) || 
+      (m.teamName || teamName || '').toLowerCase().includes(q) ||
       (m.phone || '').toLowerCase().includes(q) || 
       (m.role || '').toLowerCase().includes(q) ||
       String(m.points ?? 0).includes(q)
     );
-  }, [members, query]);
+  }, [nonCoachMembers, query, teamName]);
 
   const canManagePoints = actorRole === 'Coach' || actorRole === 'President';
   const canManageRoster = actorRole === 'Coach' || actorRole === 'President';
   const isCoachRole = (role?: string) => (role || '').toLowerCase() === 'coach';
+  const isCurrentCaptain = (member: TeamMember) =>
+    currentCaptainUserId ? member.userId === currentCaptainUserId : (member.role || '').toLowerCase() === 'captain';
+  const displayRole = (member: TeamMember) => (isCurrentCaptain(member) ? 'Captain' : 'Member');
+  const captainMember = useMemo(
+    () => nonCoachMembers.find((member) => isCurrentCaptain(member)) ?? null,
+    [nonCoachMembers, currentCaptainUserId],
+  );
+  const plainMembers = useMemo(
+    () => nonCoachMembers.filter((member) => !isCurrentCaptain(member)),
+    [nonCoachMembers, currentCaptainUserId],
+  );
 
   // Design Tokens
   const thStyle = "px-6 py-3 text-left text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] border-b border-slate-100";
@@ -64,7 +91,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
         userId: member.userId,
         points: parsed,
       });
-      setFeedback(`Updated points for ${member.name}.`);
+      setFeedback(`Updated points for ${getMemberName(member)}.`);
       setDraftPoints((prev) => {
         const next = { ...prev };
         delete next[member.userId];
@@ -87,7 +114,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
         actorUserId,
         userId: member.userId,
       });
-      setFeedback(`${member.name} is now captain. Previous captain moved to member role.`);
+      setFeedback(`${getMemberName(member)} is now captain. Previous captain moved to member role.`);
       await onPointsUpdated?.();
     } catch (err: any) {
       setFeedback(err?.response?.data?.message || 'Failed to assign captain role.');
@@ -101,7 +128,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
     setFeedback('');
     try {
       await teamManagementService.removeTeamMember(teamId, member.userId, actorUserId);
-      setFeedback(`${member.name} was removed from the team.`);
+      setFeedback(`${getMemberName(member)} was removed from the team.`);
       await onPointsUpdated?.();
     } catch (err: any) {
       setFeedback(err?.response?.data?.message || 'Failed to remove team member.');
@@ -130,6 +157,21 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
         </div>
       </div>
 
+      <div className="px-6 py-4 border-b border-slate-100 bg-white">
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-indigo-700">Current Captain</p>
+            <p className="mt-1 text-sm font-bold text-slate-900">{captainMember ? getMemberName(captainMember) : 'Not assigned'}</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600">Members List</p>
+            <p className="mt-1 text-sm font-semibold text-slate-800">
+              {plainMembers.length > 0 ? plainMembers.map((member) => getMemberName(member)).join(', ') : 'No members'}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Modern Data Grid */}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
@@ -149,10 +191,10 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
                   <td className={tdStyle}>
                     <div className="flex items-center gap-3">
                       <div className="h-9 w-9 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xs shadow-sm">
-                        {m.name.charAt(0)}
+                        getMemberName(m).charAt(0).toUpperCase()
                       </div>
                       <div>
-                        <div className="font-bold text-slate-900 leading-none mb-1">{m.name}</div>
+                        <div className="font-bold text-slate-900 leading-none mb-1">{getMemberName(m)}</div>
                         <div className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
                           <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           Active Status
@@ -172,12 +214,12 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
 
                   <td className={tdStyle}>
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-tight
-                      ${m.role?.toLowerCase() === 'captain' || m.role?.toLowerCase() === 'admin' 
+                      ${isCurrentCaptain(m)
                         ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' 
                         : 'bg-slate-100 text-slate-600 border border-slate-200'}
                     `}>
                       <Shield size={10} strokeWidth={3} />
-                      {m.role || 'Member'}
+                      {displayRole(m)}
                     </span>
                   </td>
 
@@ -220,7 +262,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
                   {canManageRoster && (
                     <td className={tdStyle}>
                       <div className="flex items-center gap-2 flex-wrap">
-                        {m.role?.toLowerCase() !== 'captain' && m.role?.toLowerCase() !== 'coach' && (
+                        {!isCurrentCaptain(m) && (
                           <button
                             type="button"
                             disabled={actioningUserId === m.userId}
@@ -231,13 +273,13 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
                           </button>
                         )}
 
-                        {m.role?.toLowerCase() === 'captain' && (
+                        {isCurrentCaptain(m) && (
                           <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1.5 rounded-lg">
                             Current Captain
                           </span>
                         )}
 
-                        {m.role?.toLowerCase() !== 'captain' && m.role?.toLowerCase() !== 'coach' && m.userId !== actorUserId && (
+                        {!isCurrentCaptain(m) && m.userId !== actorUserId && (
                           <button
                             type="button"
                             disabled={actioningUserId === m.userId}
@@ -248,9 +290,9 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
                           </button>
                         )}
 
-                        {(m.role?.toLowerCase() === 'coach' || m.role?.toLowerCase() === 'president' || m.userId === actorUserId) && (
+                        {isCurrentCaptain(m) || m.userId === actorUserId ? (
                           <span className="text-xs font-semibold text-slate-500">Protected</span>
-                        )}
+                        ) : null}
                       </div>
                     </td>
                   )}
@@ -282,7 +324,7 @@ export default function TeamDetails({ members, teamId, actorUserId, actorRole, o
       {/* Footer Stats */}
       <div className="px-6 py-3 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
         <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-          Displaying {filteredMembers.length} of {members.length} Athletes
+          Displaying {filteredMembers.length} of {nonCoachMembers.length} Athletes
         </span>
         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
           {canManagePoints ? 'Coach/President can update player points' : 'Points managed by team leadership'}

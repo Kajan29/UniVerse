@@ -415,13 +415,62 @@ public class DatabaseSeederService : IDatabaseSeederService
             _logger.LogWarning(ex, "Failed to ensure sports council tables exist.");
         }
 
-        _logger.LogInformation("========================================");
-        _logger.LogInformation("  Ensuring minimal auth seed data");
-        _logger.LogInformation("========================================");
+        // Seed clubs first
+        try
+        {
+            await SeedClubsAsync();
+            await SeedSportsCouncilSampleDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Club seeding failed");
+        }
 
-        await SeedAdminAsync();
-        await SeedEventFunctionsAsync();
-        await SeedCurrentEventActivityAndVolunteerDataAsync();
+        // Seed admin account
+        try
+        {
+            await SeedAdminAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Admin seeding failed - admin may already exist");
+        }
+
+        // Seed media gallery sample data
+        try
+        {
+            await SeedMediaGalleryAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Media gallery seeding failed");
+        }
+
+        // Seed event management sample data
+        try
+        {
+            await SeedEventFunctionsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Event function seeding failed");
+        }
+
+        try
+        {
+            await EnsureTeamManagementTablesAsync();
+            await SeedTeamManagementStudentAssignmentsAsync();
+            await EnsureSportsHubTablesAsync();
+            await SeedSportsHubSampleDataAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Seeder] Team management seeding failed");
+        }
+
+        _logger.LogInformation("========================================");
+        _logger.LogInformation("  Database Seeding Complete!");
+        _logger.LogInformation("========================================");
     }
     
     private async Task SeedClubsAsync()
@@ -820,6 +869,161 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         await _context.SaveChangesAsync();
         _logger.LogInformation("[Seeder] ✅ Requested sports dashboard users ready: sports.coach@test.com, sports.captain@test.com, sports.member@test.com (password: 123456)");
+    }
+
+    private async Task SeedTeamManagementStudentAssignmentsAsync()
+    {
+        var sports = new[]
+        {
+            "football", "badminton", "basketball", "swimming", "volleyball", "cricket", "tennis", "chess", "carrom"
+        };
+
+        var studentPool = await _context.Users
+            .Where(u =>
+                u.IsActive &&
+                (u.ApprovalStatus == null || u.ApprovalStatus.ToLower() == "approved") &&
+                (u.Role == UserRoles.NormalStudent || u.Role == UserRoles.ClubMember) &&
+                !_context.Admins.Any(a => a.Id == u.Id))
+            .OrderBy(u => u.Id)
+            .ToListAsync();
+
+        studentPool = studentPool
+            .Where(u => !IsDemoTeamManagementUser(u))
+            .ToList();
+
+        if (studentPool.Count < 3)
+        {
+            _logger.LogWarning(
+                "[Seeder] Strict role-based student pool is too small ({Count}). Falling back to all approved active non-admin users.",
+                studentPool.Count);
+
+            studentPool = await _context.Users
+                .Where(u =>
+                    u.IsActive &&
+                    (u.ApprovalStatus == null || u.ApprovalStatus.ToLower() == "approved") &&
+                    !_context.Admins.Any(a => a.Id == u.Id))
+                .OrderBy(u => u.Id)
+                .ToListAsync();
+
+            studentPool = studentPool
+                .Where(u => !IsDemoTeamManagementUser(u))
+                .ToList();
+        }
+
+        if (studentPool.Count < 3)
+        {
+            _logger.LogWarning("[Seeder] Not enough real students for team assignment seeding. Need at least 3, found {Count}.", studentPool.Count);
+            return;
+        }
+
+        const int targetMembersPerTeam = 6;
+        var cursor = 0;
+
+        foreach (var sport in sports)
+        {
+            var sportTitle = char.ToUpperInvariant(sport[0]) + sport[1..];
+            var teamName = $"{sportTitle} Team";
+
+            var team = await _context.TeamManagementTeams.FirstOrDefaultAsync(t => t.SportType == sportTitle);
+            if (team == null)
+            {
+                team = new Models.TeamManagement.TeamManagementTeam
+                {
+                    Name = teamName,
+                    SportType = sportTitle,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.TeamManagementTeams.Add(team);
+                await _context.SaveChangesAsync();
+            }
+
+            var captain = studentPool[cursor % studentPool.Count];
+            cursor++;
+
+            var memberIds = new List<int>();
+            var safety = 0;
+            while (memberIds.Count < targetMembersPerTeam && safety < studentPool.Count * 3)
+            {
+                var candidate = studentPool[cursor % studentPool.Count];
+                cursor++;
+                safety++;
+
+                if (candidate.Id == captain.Id || memberIds.Contains(candidate.Id))
+                {
+                    continue;
+                }
+
+                memberIds.Add(candidate.Id);
+            }
+
+            team.CaptainUserId = captain.Id;
+            team.CoachUserId = null;
+
+            var existingTeamMemberships = await _context.TeamManagementMemberships
+                .Where(m => m.TeamId == team.Id)
+                .ToListAsync();
+
+            foreach (var membership in existingTeamMemberships)
+            {
+                membership.IsActive = false;
+            }
+
+            await EnsureMembershipAsync(team.Id, captain.Id, Models.TeamManagement.TeamManagementRoles.Captain);
+
+            foreach (var memberId in memberIds)
+            {
+                await EnsureMembershipAsync(team.Id, memberId, Models.TeamManagement.TeamManagementRoles.Member);
+            }
+
+            var assignedUserIds = new List<int> { captain.Id };
+            assignedUserIds.AddRange(memberIds);
+
+            var membershipsInOtherTeams = await _context.TeamManagementMemberships
+                .Where(m => assignedUserIds.Contains(m.UserId) && m.TeamId != team.Id && m.IsActive)
+                .ToListAsync();
+
+            foreach (var membership in membershipsInOtherTeams)
+            {
+                membership.IsActive = false;
+            }
+
+            await EnsurePointsAsync(team.Id, captain.Id, 20, captain.Id);
+            var points = 15;
+            foreach (var memberId in memberIds)
+            {
+                await EnsurePointsAsync(team.Id, memberId, points, captain.Id);
+                points = Math.Max(0, points - 2);
+            }
+
+            await EnsureSampleFacilityForSportAsync(sportTitle);
+        }
+
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("[Seeder] ✅ Team rosters assigned from real student pool (captain/member mapping ready).");
+    }
+
+    private static bool IsDemoTeamManagementUser(User user)
+    {
+        var email = user.Email?.Trim().ToLower() ?? string.Empty;
+        var username = user.Username?.Trim().ToLower() ?? string.Empty;
+        var fullName = $"{user.FirstName} {user.LastName}".Trim().ToLower();
+        var firstName = user.FirstName?.Trim().ToLower() ?? string.Empty;
+        var lastName = user.LastName?.Trim().ToLower() ?? string.Empty;
+
+        return
+            email.EndsWith("@test.com") ||
+            email.Contains("sports.coach") ||
+            email.Contains("sports.captain") ||
+            email.Contains("sports.member") ||
+            username.StartsWith("coach") ||
+            username.StartsWith("captain") ||
+            username.StartsWith("member") ||
+            username.StartsWith("sports") ||
+            fullName.StartsWith("sports captain") ||
+            fullName.StartsWith("sports coach") ||
+            fullName.StartsWith("sports member") ||
+            firstName is "sports" or "coach" or "captain" or "member" ||
+            lastName is "coach" or "captain" or "member";
     }
 
     private async Task EnsureSportsHubTablesAsync()

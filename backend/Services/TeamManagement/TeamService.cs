@@ -66,6 +66,8 @@ public class TeamService : ITeamService
 
     public async Task<List<TeamResponseDto>> GetAllTeamsAsync()
     {
+        var coachRole = TeamManagementRoles.Coach.ToLower();
+
         return await _context.TeamManagementTeams
             .OrderBy(t => t.SportType)
             .ThenBy(t => t.Name)
@@ -84,7 +86,10 @@ public class TeamService : ITeamService
                     .Where(u => u.Id == t.CoachUserId)
                     .Select(u => (u.FirstName + " " + u.LastName).Trim())
                     .FirstOrDefault(),
-                MemberCount = _context.TeamManagementMemberships.Count(m => m.TeamId == t.Id && m.IsActive)
+                MemberCount = _context.TeamManagementMemberships.Count(m =>
+                    m.TeamId == t.Id &&
+                    m.IsActive &&
+                    m.Role.ToLower() != coachRole)
             })
             .ToListAsync();
     }
@@ -119,6 +124,8 @@ public class TeamService : ITeamService
             }
         }
 
+        var coachRole = TeamManagementRoles.Coach.ToLower();
+
         return await _context.TeamManagementTeams
             .Where(t => teamIds.Contains(t.Id))
             .Select(t => new TeamResponseDto
@@ -136,7 +143,10 @@ public class TeamService : ITeamService
                     .Where(u => u.Id == t.CoachUserId)
                     .Select(u => (u.FirstName + " " + u.LastName).Trim())
                     .FirstOrDefault(),
-                MemberCount = _context.TeamManagementMemberships.Count(m => m.TeamId == t.Id && m.IsActive)
+                MemberCount = _context.TeamManagementMemberships.Count(m =>
+                    m.TeamId == t.Id &&
+                    m.IsActive &&
+                    m.Role.ToLower() != coachRole)
             })
             .ToListAsync();
     }
@@ -144,6 +154,8 @@ public class TeamService : ITeamService
     public async Task<TeamResponseDto?> GetTeamByIdAsync(int teamId, int actorUserId)
     {
         await _access.EnsureTeamMemberAsync(actorUserId, teamId);
+
+        var coachRole = TeamManagementRoles.Coach.ToLower();
 
         return await _context.TeamManagementTeams
             .Where(t => t.Id == teamId)
@@ -162,7 +174,10 @@ public class TeamService : ITeamService
                     .Where(u => u.Id == t.CoachUserId)
                     .Select(u => (u.FirstName + " " + u.LastName).Trim())
                     .FirstOrDefault(),
-                MemberCount = _context.TeamManagementMemberships.Count(m => m.TeamId == t.Id && m.IsActive)
+                MemberCount = _context.TeamManagementMemberships.Count(m =>
+                    m.TeamId == t.Id &&
+                    m.IsActive &&
+                    m.Role.ToLower() != coachRole)
             })
             .FirstOrDefaultAsync();
     }
@@ -170,32 +185,47 @@ public class TeamService : ITeamService
     public async Task<List<TeamMemberResponseDto>> GetTeamMembersAsync(int teamId, int actorUserId)
     {
         await _access.EnsureTeamMemberAsync(actorUserId, teamId);
+        var coachRole = TeamManagementRoles.Coach.ToLower();
 
         return await _context.TeamManagementMemberships
-            .Where(m => m.TeamId == teamId && m.IsActive)
+            .Where(m =>
+                m.TeamId == teamId &&
+                m.IsActive &&
+                m.Role.ToLower() != coachRole)
             .Join(
                 _context.Users,
                 m => m.UserId,
                 u => u.Id,
-                (m, u) => new
-                {
-                    Membership = m,
-                    User = u
-                }
+                (m, u) => new { Membership = m, User = u }
+            )
+            .Join(
+                _context.TeamManagementTeams,
+                row => row.Membership.TeamId,
+                t => t.Id,
+                (row, team) => new { row.Membership, row.User, Team = team }
             )
             .GroupJoin(
                 _context.TeamPoints.Where(p => p.TeamId == teamId),
                 row => row.User.Id,
                 point => point.UserId,
-                (row, points) => new TeamMemberResponseDto
-                {
-                    UserId = row.User.Id,
-                    Name = (row.User.FirstName + " " + row.User.LastName).Trim(),
-                    Phone = row.User.PhoneNumber,
-                    Role = row.Membership.Role,
-                    Points = points.Select(p => (int?)p.Points).FirstOrDefault() ?? 0
-                }
+                (row, points) => new { row.Membership, row.User, row.Team, Points = points }
             )
+            .Select(row => new TeamMemberResponseDto
+            {
+                UserId = row.User.Id,
+                TeamId = row.Team.Id,
+                TeamName = row.Team.Name,
+                Name =
+                    !string.IsNullOrWhiteSpace((row.User.FirstName + " " + row.User.LastName).Trim())
+                        ? (row.User.FirstName + " " + row.User.LastName).Trim()
+                        : (!string.IsNullOrWhiteSpace(row.User.Username) ? row.User.Username : $"User #{row.User.Id}"),
+                StudentNumber = string.IsNullOrWhiteSpace(row.User.StudentId) ? null : row.User.StudentId,
+                Phone = row.User.PhoneNumber,
+                Role = row.User.Id == row.Team.CaptainUserId
+                    ? TeamManagementRoles.Captain
+                    : TeamManagementRoles.Member,
+                Points = row.Points.Select(p => (int?)p.Points).FirstOrDefault() ?? 0
+            })
             .OrderByDescending(m => m.Points)
             .ThenBy(m => m.Name)
             .ToListAsync();
@@ -206,6 +236,15 @@ public class TeamService : ITeamService
         await _access.EnsureCaptainOrCoachAsync(dto.ActorUserId, teamId);
 
         var user = await _context.Users.FindAsync(dto.UserId) ?? throw new InvalidOperationException("User not found.");
+
+        var otherActiveMemberships = await _context.TeamManagementMemberships
+            .Where(m => m.UserId == dto.UserId && m.IsActive && m.TeamId != teamId)
+            .ToListAsync();
+
+        foreach (var other in otherActiveMemberships)
+        {
+            other.IsActive = false;
+        }
 
         var existing = await _context.TeamManagementMemberships
             .FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == dto.UserId);
@@ -236,13 +275,23 @@ public class TeamService : ITeamService
     {
         await _access.EnsureCaptainOrCoachAsync(actorUserId, teamId);
 
+        var team = await _context.TeamManagementTeams
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == teamId)
+            ?? throw new InvalidOperationException("Team not found.");
+
         var membership = await _context.TeamManagementMemberships
             .FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId && m.IsActive)
             ?? throw new InvalidOperationException("Member not found.");
 
-        if (membership.Role is TeamManagementRoles.Captain or TeamManagementRoles.Coach)
+        if (membership.Role == TeamManagementRoles.Coach)
         {
-            throw new InvalidOperationException("Cannot remove captain or coach from this endpoint.");
+            throw new InvalidOperationException("Cannot remove coach from this endpoint.");
+        }
+
+        if (membership.Role == TeamManagementRoles.Captain && team.CaptainUserId == userId)
+        {
+            throw new InvalidOperationException("Cannot remove current captain from this endpoint.");
         }
 
         membership.IsActive = false;

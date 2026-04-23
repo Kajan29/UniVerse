@@ -7,11 +7,19 @@ import { teamManagementService } from '../../services/teamManagementService';
 import { useAuth } from '../../context/AuthContext';
 import type { JoinRequest, TeamInfo } from '../../types/teamManagement';
 
-const statusClass: Record<string, string> = {
-  Pending: 'bg-amber-50 text-amber-700 border border-amber-200',
-  Approved: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  Rejected: 'bg-rose-50 text-rose-700 border border-rose-200',
+const normalizeStatus = (status?: string) => (status ?? '').trim().toLowerCase();
+const isPending = (status?: string) => normalizeStatus(status) === 'pending';
+
+const statusClass = (status?: string) => {
+  const normalized = normalizeStatus(status);
+  if (normalized === 'pending') return 'bg-amber-50 text-amber-800 border border-amber-200';
+  if (normalized === 'approved') return 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+  if (normalized === 'rejected') return 'bg-rose-50 text-rose-700 border border-rose-200';
+  return 'bg-slate-100 text-slate-700 border border-slate-200';
 };
+
+const sortRequestsByLatest = (requests: JoinRequest[]) =>
+  [...requests].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
 export default function JoinTeamPage() {
   const { user } = useAuth();
@@ -38,7 +46,7 @@ export default function JoinTeamPage() {
         ]);
 
         const allTeams = teamsResult.status === 'fulfilled' ? teamsResult.value : [];
-        const requests = requestsResult.status === 'fulfilled' ? requestsResult.value : [];
+        const requests = requestsResult.status === 'fulfilled' ? sortRequestsByLatest(requestsResult.value) : [];
 
         setTeams(allTeams);
         setMyRequests(requests);
@@ -107,11 +115,11 @@ export default function JoinTeamPage() {
 
   const selectedTeamPendingRequest = useMemo(() => {
     if (!selectedTeam) return null;
-    return myRequests.find((request) => request.teamId === selectedTeam.id && request.status === 'Pending') ?? null;
+    return myRequests.find((request) => request.teamId === selectedTeam.id && isPending(request.status)) ?? null;
   }, [myRequests, selectedTeam]);
 
   const anyPendingRequest = useMemo(
-    () => myRequests.find((request) => request.status === 'Pending') ?? null,
+    () => myRequests.find((request) => isPending(request.status)) ?? null,
     [myRequests],
   );
 
@@ -141,7 +149,7 @@ export default function JoinTeamPage() {
         additionalInfo: form.additionalInfo.trim() || undefined,
       });
 
-      const refreshedRequests = await teamManagementService.getMyJoinRequests();
+      const refreshedRequests = sortRequestsByLatest(await teamManagementService.getMyJoinRequests());
       setMyRequests(refreshedRequests);
 
       setFeedback({ type: 'success', message: `Join request submitted for ${selectedTeam.name}. Status: Pending.` });
@@ -154,44 +162,44 @@ export default function JoinTeamPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#edf2f9_70%,#e8eff8_100%)]">
       <Navbar />
-      <main className="container mx-auto px-4 pt-24 pb-10">
+      <main className="max-w-7xl mx-auto px-4 pt-24 pb-10">
         <div className="space-y-6">
-          <section className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <section className="overflow-hidden rounded-3xl bg-gradient-to-r from-[#0f2748] via-[#1a4679] to-[#13564a] text-white shadow-[0_18px_34px_rgba(14,44,79,0.25)]">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
               <div className="px-6 py-6 md:px-8 md:py-7">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Sports Team Portal</p>
-                <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900">Join a Team</h1>
-                <p className="mt-2 max-w-2xl text-sm text-slate-600">
+                <p className="text-[0.74rem] uppercase tracking-[0.08em] text-white/85">Sports Team Portal</p>
+                <h1 className="mt-2 text-[1.9rem] leading-[1.15]">Join a Team</h1>
+                <p className="mt-2 text-white/90">
                   Choose the team, submit your details, and wait for President approval. Until approval or rejection, your request stays in Pending.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button asChild variant="outline" className="h-9 px-3 text-xs">
+                  <Button asChild variant="orangeOutline" className="h-9 px-4 text-xs bg-white/95 hover:bg-white">
                     <Link to="/sports">Back to Sports</Link>
                   </Button>
-                  <Button asChild variant="outline" className="h-9 px-3 text-xs">
+                  <Button asChild variant="navGhost" className="h-9 px-4 text-xs border-white/50 hover:bg-white/10">
                     <Link to="/team-management/request-status">My Request Status</Link>
                   </Button>
                 </div>
               </div>
-              <div className="border-t lg:border-t-0 lg:border-l border-slate-200 bg-slate-50/80 px-5 py-5">
+              <div className="border-t border-white/20 bg-white/10 px-5 py-5 lg:border-l lg:border-t-0">
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Teams</p>
-                    <p className="mt-1 text-base font-black text-slate-900">{teams.length}</p>
+                  <div className="rounded-2xl border border-white/35 bg-white/15 px-3 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide">Teams</p>
+                    <p className="mt-1 text-base font-black">{teams.length}</p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Sports</p>
-                    <p className="mt-1 text-base font-black text-slate-900">{Math.max(sports.length - 1, 0)}</p>
+                  <div className="rounded-2xl border border-white/35 bg-white/15 px-3 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide">Sports</p>
+                    <p className="mt-1 text-base font-black">{Math.max(sports.length - 1, 0)}</p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pending</p>
-                    <p className="mt-1 text-base font-black text-amber-700">{myRequests.filter((r) => r.status === 'Pending').length}</p>
+                  <div className="rounded-2xl border border-white/35 bg-white/15 px-3 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide">Pending</p>
+                    <p className="mt-1 text-base font-black">{myRequests.filter((r) => isPending(r.status)).length}</p>
                   </div>
                 </div>
                 {requestsLoadWarning && (
-                  <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="mt-3 rounded-lg border border-white/35 bg-white/15 px-3 py-2 text-xs text-white/90">
                     {requestsLoadWarning}
                   </p>
                 )}
@@ -212,14 +220,14 @@ export default function JoinTeamPage() {
           )}
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
-            <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <section className="rounded-3xl border border-[#dce7f3] bg-white p-5 shadow-[0_8px_18px_rgba(15,40,72,0.08)]">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <h3 className="text-lg font-black text-slate-900 tracking-tight">Select Team</h3>
-                  <p className="text-sm text-slate-500">Pick your sport and choose one team to apply.</p>
+                  <h3 className="text-lg font-black text-[#11203a] tracking-tight">Select Team</h3>
+                  <p className="text-sm text-[#5f6f88]">Pick your sport and choose one team to apply.</p>
                 </div>
-                <div className="inline-flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">
-                  <Users2 size={14} className="text-blue-600" />
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#dce7f3] bg-[#f7fbff] px-3 py-2 text-xs font-bold text-[#1a4679]">
+                  <Users2 size={14} className="text-[#1a4679]" />
                   {filteredTeams.length} teams visible
                 </div>
               </div>
@@ -234,8 +242,8 @@ export default function JoinTeamPage() {
                         type="button"
                         onClick={() => setSelectedSport(sport)}
                         className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${active
-                            ? 'border-slate-800 bg-slate-800 text-white'
-                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                            ? 'border-orange-300 bg-orange-50 text-orange-700'
+                            : 'border-slate-300 bg-white text-slate-700 hover:border-orange-200 hover:bg-orange-50'
                           }`}
                       >
                         {sport}
@@ -244,7 +252,7 @@ export default function JoinTeamPage() {
                   })}
                 </div>
               ) : (
-                <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 flex items-center gap-2">
+                <div className="mt-5 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
                   <Info size={14} className="text-slate-500" />
                   Only one sport is available right now. Team list is shown directly.
                 </div>
@@ -252,7 +260,7 @@ export default function JoinTeamPage() {
 
               {isLoading ? (
                 <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center">
-                  <p className="text-sm font-semibold text-slate-500">Loading teams...</p>
+                  <p className="text-sm font-semibold text-slate-600">Loading teams...</p>
                 </div>
               ) : (
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -268,30 +276,29 @@ export default function JoinTeamPage() {
                           setForm((prev) => ({ ...prev, teamId: team.id }));
                         }}
                         className={`rounded-2xl border p-4 text-left transition-all ${active
-                            ? 'border-slate-900 bg-slate-50 shadow-sm ring-2 ring-slate-200'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                            ? 'border-orange-300 bg-orange-50/70 shadow-sm ring-2 ring-orange-200'
+                            : 'border-slate-200 bg-white hover:border-orange-200 hover:bg-orange-50/40'
                           }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="text-base font-black text-slate-900">{team.name}</p>
-                            <p className="text-xs mt-1 text-slate-500">{team.sportType}</p>
+                            <p className="text-base font-black text-[#11203a]">{team.name}</p>
+                            <p className="mt-1 text-xs text-[#5f6f88]">{team.sportType}</p>
                           </div>
-                          {active && <CheckCircle2 size={18} className="text-slate-800 shrink-0" />}
+                          {active && <CheckCircle2 size={18} className="shrink-0 text-orange-600" />}
                         </div>
 
-                        <div className="mt-3 space-y-1.5 text-xs text-slate-600">
-                          <p><span className="font-semibold text-slate-700">Captain:</span> {team.captainName || 'Not assigned'}</p>
-                          <p><span className="font-semibold text-slate-700">Coach:</span> {team.coachName || 'Not assigned'}</p>
+                        <div className="mt-3 space-y-1.5 text-xs text-[#5f6f88]">
+                          <p><span className="font-semibold text-[#11203a]">Captain:</span> {team.captainName || 'Not assigned'}</p>
                         </div>
 
                         <div className="mt-3 flex items-center justify-between gap-2">
-                          <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600">
-                            <Users2 size={12} className="text-blue-600" />
+                          <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#f7fbff] px-2 py-1 text-[11px] font-semibold text-[#1a4679]">
+                            <Users2 size={12} className="text-[#1a4679]" />
                             {team.memberCount ?? 0} members
                           </div>
                           {myLatest && (
-                            <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${statusClass[myLatest.status] || 'bg-slate-100 text-slate-700 border border-slate-200'}`}>
+                            <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${statusClass(myLatest.status)}`}>
                               {myLatest.status}
                             </span>
                           )}
@@ -304,26 +311,26 @@ export default function JoinTeamPage() {
 
               {!isLoading && filteredTeams.length === 0 && (
                 <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
-                  <p className="text-sm font-bold text-slate-500">No teams available right now.</p>
-                  <p className="text-xs text-slate-400 mt-1">Please check again later.</p>
+                  <p className="text-sm font-bold text-slate-700">No teams available right now.</p>
+                  <p className="mt-1 text-xs text-slate-500">Please check again later.</p>
                 </div>
               )}
             </section>
 
             <section className="space-y-4 xl:sticky xl:top-24">
-              <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-3xl border border-[#dce7f3] bg-white p-5 shadow-[0_8px_18px_rgba(15,40,72,0.08)]">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-slate-900 text-white grid place-items-center">
+                  <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white grid place-items-center shadow-lg">
                     <Shield size={18} />
                   </div>
                   <div>
-                    <h3 className="text-base font-black text-slate-900 tracking-tight">Application Form</h3>
-                    <p className="text-xs text-slate-500">Fill details and submit for President review</p>
+                    <h3 className="text-base font-black text-[#11203a] tracking-tight">Application Form</h3>
+                    <p className="text-xs text-[#5f6f88]">Fill details and submit for President review</p>
                   </div>
                 </div>
 
                 <div className="mt-4 space-y-3">
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">Team</label>
+                  <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5f6f88]">Team</label>
                   <select
                     value={selectedTeamId ?? ''}
                     onChange={(e) => {
@@ -332,7 +339,7 @@ export default function JoinTeamPage() {
                       setSelectedTeamId(teamId);
                       setForm((prev) => ({ ...prev, teamId }));
                     }}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-slate-600 focus:ring-2 focus:ring-slate-200 outline-none"
+                    className="w-full border border-[#dce7f3] rounded-xl px-3 py-2.5 text-sm bg-white focus:border-orange-400 focus:ring-2 focus:ring-orange-200 outline-none"
                   >
                     <option value="" disabled>Select a team</option>
                     {filteredTeams.map((team) => (
@@ -340,10 +347,10 @@ export default function JoinTeamPage() {
                     ))}
                   </select>
 
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                    <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-bold">Selected Team</p>
-                    <p className="mt-1 font-bold text-slate-900">{selectedTeam?.name || 'Choose a team'}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{selectedTeam?.sportType || 'No sport selected yet'}</p>
+                  <div className="rounded-xl border border-[#dce7f3] bg-[#f9fbff] px-3 py-2 text-sm">
+                    <p className="text-[11px] uppercase tracking-[0.12em] text-[#5f6f88] font-bold">Selected Team</p>
+                    <p className="mt-1 font-bold text-[#11203a]">{selectedTeam?.name || 'Choose a team'}</p>
+                    <p className="text-xs text-[#5f6f88] mt-0.5">{selectedTeam?.sportType || 'No sport selected yet'}</p>
                   </div>
 
                   {selectedTeamPendingRequest && (
@@ -360,7 +367,7 @@ export default function JoinTeamPage() {
 
 
                   <textarea
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:border-slate-600 focus:ring-2 focus:ring-slate-200 outline-none"
+                    className="w-full border border-[#dce7f3] rounded-xl px-3 py-2.5 text-sm focus:border-orange-400 focus:ring-2 focus:ring-orange-200 outline-none"
                     rows={4}
                     placeholder="Additional information (optional)"
                     value={form.additionalInfo}
@@ -370,7 +377,7 @@ export default function JoinTeamPage() {
 
                 <button
                   disabled={!selectedTeam || isSubmitting || !!anyPendingRequest}
-                  className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="mt-4 w-full rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 px-4 py-2.5 text-sm font-bold text-white hover:from-orange-600 hover:to-orange-700 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg transition-all"
                   onClick={submitRequest}
                 >
                   {isSubmitting ? 'Submitting...' : 'Submit Join Request'}
@@ -378,7 +385,9 @@ export default function JoinTeamPage() {
 
                 {feedback && (
                   <p
-                    className={`mt-3 rounded-lg px-3 py-2 text-sm ${feedback.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                    className={`mt-3 rounded-lg px-3 py-2 text-sm ${feedback.type === 'success'
+                        ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border border-rose-200 bg-rose-50 text-rose-700'
                       }`}
                   >
                     {feedback.message}
@@ -386,26 +395,26 @@ export default function JoinTeamPage() {
                 )}
               </div>
 
-              <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-3xl border border-[#dce7f3] bg-white p-5 shadow-[0_8px_18px_rgba(15,40,72,0.08)]">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-[0.1em]">My Recent Requests</h3>
-                  <span className="text-xs font-semibold text-slate-500">{myRequests.length} total</span>
+                  <h3 className="text-sm font-black text-[#11203a] uppercase tracking-[0.1em]">My Recent Requests</h3>
+                  <span className="text-xs font-semibold text-[#5f6f88]">{myRequests.length} total</span>
                 </div>
 
                 <div className="mt-3 space-y-2">
                   {latestFiveRequests.map((request) => (
-                    <div key={request.id} className="rounded-xl border border-slate-200 p-3">
+                    <div key={request.id} className="rounded-xl border border-[#dce7f3] p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-slate-900 truncate">{request.teamName || `Team #${request.teamId}`}</p>
-                        <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${statusClass[request.status] || 'bg-slate-100 text-slate-700 border border-slate-200'}`}>
+                        <p className="text-sm font-semibold text-[#11203a] truncate">{request.teamName || `Team #${request.teamId}`}</p>
+                        <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${statusClass(request.status)}`}>
                           {request.status}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">{new Date(request.createdAt).toLocaleString()}</p>
+                      <p className="mt-1 text-xs text-[#5f6f88]">{new Date(request.createdAt).toLocaleString()}</p>
                     </div>
                   ))}
                   {latestFiveRequests.length === 0 && (
-                    <p className="text-sm text-slate-500">No requests submitted yet.</p>
+                    <p className="text-sm text-[#5f6f88]">No requests submitted yet.</p>
                   )}
                 </div>
               </div>

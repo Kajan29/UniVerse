@@ -182,7 +182,6 @@ export default function PresidentDashboardPage() {
 	const effectiveActorRole = user?.teamRole || (councilRole === 'President' ? 'President' : undefined);
 	const captainBookings = teamBookings.filter((booking) => booking.role === 'Captain' && booking.status === 'Approved');
 	const normalize = (value?: string | null) => (value || '').trim().toLowerCase();
-	const coachCount = members.filter((member) => normalize(member.role) === 'coach').length;
 	const playerMemberCount = members.filter((member) => normalize(member.role) !== 'coach').length;
 	const pendingJoinRequests = requests.filter((request) => request.status === 'Pending');
 	const leaderboardWithoutCoach = leaderboard.filter((item) => {
@@ -243,9 +242,6 @@ export default function PresidentDashboardPage() {
 										<p className="mt-1 text-sm font-black text-indigo-700">{matches.length}</p>
 									</div>
 								</div>
-								{coachCount > 0 && (
-									<p className="mt-2 text-xs font-medium text-slate-500">Coach count: {coachCount}</p>
-								)}
 							</div>
 
 							<div className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -419,6 +415,8 @@ export default function PresidentDashboardPage() {
 					<TeamDetails
 						members={members}
 						teamId={teamId}
+						teamName={team?.name || user?.teamName}
+						currentCaptainUserId={team?.captainUserId}
 						actorUserId={userId}
 						actorRole={effectiveActorRole}
 						onPointsUpdated={load}

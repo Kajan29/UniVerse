@@ -36,7 +36,10 @@ public class TeamResponseDto
 public class TeamMemberResponseDto
 {
     public int UserId { get; set; }
+    public int TeamId { get; set; }
+    public string TeamName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string? StudentNumber { get; set; }
     public string? Phone { get; set; }
     public string Role { get; set; } = string.Empty;
     public int Points { get; set; }

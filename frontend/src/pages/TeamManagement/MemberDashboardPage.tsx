@@ -257,6 +257,7 @@ export default function MemberDashboardPage() {
                 <TeamDetails
                   members={members}
                   teamId={teamId}
+                  teamName={user?.teamName}
                   actorUserId={userId}
                   actorRole={user?.teamRole}
                 />

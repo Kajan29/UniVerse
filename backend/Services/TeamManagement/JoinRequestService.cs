@@ -66,6 +66,14 @@ public class JoinRequestService : IJoinRequestService
                 throw new InvalidOperationException("Already a member of this team.");
             }
 
+            var activeMembershipInAnotherTeam = await _context.TeamManagementMemberships
+                .AnyAsync(m => m.UserId == studentUserId && m.IsActive && m.TeamId != dto.TeamId);
+
+            if (activeMembershipInAnotherTeam)
+            {
+                throw new InvalidOperationException("You are already assigned to another team. Leave current team before applying.");
+            }
+
             var request = new JoinRequest
             {
                 StudentId = studentUserId,
@@ -166,6 +174,16 @@ public class JoinRequestService : IJoinRequestService
 
         var membership = await _context.TeamManagementMemberships
             .FirstOrDefaultAsync(m => m.TeamId == request.TeamId && m.UserId == request.StudentId);
+
+        // Keep one active team membership per student.
+        var otherActiveMemberships = await _context.TeamManagementMemberships
+            .Where(m => m.UserId == request.StudentId && m.IsActive && m.TeamId != request.TeamId)
+            .ToListAsync();
+
+        foreach (var other in otherActiveMemberships)
+        {
+            other.IsActive = false;
+        }
 
         if (membership == null)
         {

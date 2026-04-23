@@ -28,4 +28,11 @@
     <PackageReference Include="CloudinaryDotNet" Version="1.27.5" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="PolicyTest\**\*.cs" />
+    <Content Remove="PolicyTest\**\*" />
+    <EmbeddedResource Remove="PolicyTest\**\*" />
+    <None Remove="PolicyTest\**\*" />
+  </ItemGroup>
+
 </Project>

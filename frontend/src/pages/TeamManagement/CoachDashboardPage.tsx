@@ -292,6 +292,7 @@ export default function PresidentDashboardPage() {
             <TeamDetails
               members={members}
               teamId={teamId}
+              teamName={user?.teamName}
               actorUserId={userId}
               actorRole={user?.teamRole}
               onPointsUpdated={load}

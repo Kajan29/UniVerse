@@ -13,7 +13,10 @@ export interface TeamInfo {
 
 export interface TeamMember {
   userId: number;
+  teamId?: number;
+  teamName?: string;
   name: string;
+  studentNumber?: string;
   phone?: string;
   role: TeamRole | string;
   points: number;

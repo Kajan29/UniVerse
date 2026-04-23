@@ -157,6 +157,8 @@ export default function CaptainDashboardPage() {
             <TeamDetails
               members={members}
               teamId={teamId}
+              teamName={team?.name || user?.teamName}
+              currentCaptainUserId={team?.captainUserId ?? userId}
               actorUserId={userId}
               actorRole={user?.teamRole}
               onPointsUpdated={load}
