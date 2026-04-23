@@ -21,7 +21,10 @@ public sealed record DatabaseConfigurationResult(
     {
         if (Provider == DatabaseProvider.MySql)
         {
-            optionsBuilder.UseMySql(ConnectionString, new MySqlServerVersion(MySqlServerVersion));
+            optionsBuilder.UseMySql(
+                ConnectionString,
+                new MySqlServerVersion(MySqlServerVersion),
+                mySqlOptions => mySqlOptions.EnableRetryOnFailure());
             return;
         }
 
@@ -124,6 +127,11 @@ public static class DatabaseConfiguration
         }
 
         var provider = postgresEnabled ? DatabaseProvider.PostgreSql : DatabaseProvider.MySql;
+        if (provider == DatabaseProvider.MySql)
+        {
+            connectionString = NormalizeMySqlConnectionString(connectionString, configuration);
+        }
+
         var mySqlServerVersion = ResolveMySqlServerVersion(configuration);
 
         return new DatabaseConfigurationResult(provider, connectionString, mySqlServerVersion);
@@ -189,6 +197,66 @@ public static class DatabaseConfiguration
         }
 
         return builder.ConnectionString;
+    }
+
+    private static string NormalizeMySqlConnectionString(string connectionString, IConfiguration configuration)
+    {
+        var builder = new MySqlConnectionStringBuilder(connectionString);
+        var rawConnectionString = connectionString ?? string.Empty;
+        var hasExplicitSslMode = HasConnectionStringKey(rawConnectionString, "SslMode", "Ssl Mode");
+        var hasExplicitAllowPublicKeyRetrieval = HasConnectionStringKey(
+            rawConnectionString,
+            "AllowPublicKeyRetrieval",
+            "Allow Public Key Retrieval");
+
+        if (!hasExplicitSslMode)
+        {
+            var resolvedSslMode = ResolveMySqlSslMode(configuration, builder.Server);
+            if (!string.IsNullOrWhiteSpace(resolvedSslMode)
+                && Enum.TryParse<MySqlSslMode>(resolvedSslMode, ignoreCase: true, out var parsedSslMode))
+            {
+                builder.SslMode = parsedSslMode;
+            }
+        }
+
+        if (!hasExplicitAllowPublicKeyRetrieval)
+        {
+            var allowPublicKeyRetrieval = ResolveMySqlAllowPublicKeyRetrieval(configuration, builder.Server, builder.SslMode);
+            if (allowPublicKeyRetrieval.HasValue)
+            {
+                builder.AllowPublicKeyRetrieval = allowPublicKeyRetrieval.Value;
+            }
+        }
+
+        return builder.ConnectionString;
+    }
+
+    private static bool? ResolveMySqlAllowPublicKeyRetrieval(
+        IConfiguration configuration,
+        string host,
+        MySqlSslMode sslMode)
+    {
+        var configuredAllowPublicKeyRetrieval =
+            Environment.GetEnvironmentVariable("MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL")
+            ?? Environment.GetEnvironmentVariable("DB_ALLOW_PUBLIC_KEY_RETRIEVAL")
+            ?? configuration["Database:MySqlAllowPublicKeyRetrieval"];
+
+        if (!string.IsNullOrWhiteSpace(configuredAllowPublicKeyRetrieval))
+        {
+            return IsTrue(configuredAllowPublicKeyRetrieval);
+        }
+
+        var usesInsecureLocalConnection =
+            IsLocalHost(host)
+            && (sslMode == MySqlSslMode.None || sslMode == MySqlSslMode.Preferred);
+
+        return usesInsecureLocalConnection ? true : null;
+    }
+
+    private static bool HasConnectionStringKey(string connectionString, params string[] keyVariants)
+    {
+        return keyVariants.Any(key =>
+            connectionString.Contains($"{key}=", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string NormalizeVersion(string value)

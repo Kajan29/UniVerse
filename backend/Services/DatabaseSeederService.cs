@@ -286,11 +286,11 @@ public class DatabaseSeederService : IDatabaseSeederService
                     );
                 ");
 
-                await _context.Database.ExecuteSqlRawAsync("ALTER TABLE `sportsbookings` ADD COLUMN IF NOT EXISTS `InviteExpiresAt` datetime(6) NULL;");
-                await _context.Database.ExecuteSqlRawAsync("ALTER TABLE `bookingconnectedplayers` ADD COLUMN IF NOT EXISTS `InviteStatus` varchar(20) NOT NULL DEFAULT 'Pending';");
-                await _context.Database.ExecuteSqlRawAsync("ALTER TABLE `bookingconnectedplayers` ADD COLUMN IF NOT EXISTS `InviteSentAt` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6);");
-                await _context.Database.ExecuteSqlRawAsync("ALTER TABLE `bookingconnectedplayers` ADD COLUMN IF NOT EXISTS `InviteExpiresAt` datetime(6) NULL;");
-                await _context.Database.ExecuteSqlRawAsync("ALTER TABLE `bookingconnectedplayers` ADD COLUMN IF NOT EXISTS `RespondedAt` datetime(6) NULL;");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `sportsbookings` ADD `InviteExpiresAt` datetime(6) NULL;");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `InviteStatus` varchar(20) NOT NULL DEFAULT 'Pending';");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `InviteSentAt` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6);");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `InviteExpiresAt` datetime(6) NULL;");
+                await ExecuteSchemaStatementSafeAsync("ALTER TABLE `bookingconnectedplayers` ADD `RespondedAt` datetime(6) NULL;");
             }
             else if (_context.Database.IsNpgsql())
             {
@@ -416,8 +416,10 @@ public class DatabaseSeederService : IDatabaseSeederService
         }
 
         _logger.LogInformation("========================================");
-        _logger.LogInformation("  Seed data generation skipped (database schema only)");
+        _logger.LogInformation("  Ensuring minimal auth seed data");
         _logger.LogInformation("========================================");
+
+        await SeedAdminAsync();
     }
     
     private async Task SeedClubsAsync()
@@ -446,11 +448,27 @@ public class DatabaseSeederService : IDatabaseSeederService
         // Get admin email from config or use default test admin
         const string testAdminEmail = "admin@universe.edu";
         const string testAdminPassword = "Admin@123";
-        
-        var adminEmail = Environment.GetEnvironmentVariable("ADMIN_EMAIL")
+
+        var playwrightAdminEmail = Environment.GetEnvironmentVariable("PLAYWRIGHT_ADMIN_EMAIL");
+        if (string.IsNullOrWhiteSpace(playwrightAdminEmail))
+        {
+            var playwrightAdminIdentifier = Environment.GetEnvironmentVariable("PLAYWRIGHT_ADMIN_IDENTIFIER");
+            if (!string.IsNullOrWhiteSpace(playwrightAdminIdentifier)
+                && playwrightAdminIdentifier.Contains('@'))
+            {
+                playwrightAdminEmail = playwrightAdminIdentifier;
+            }
+        }
+
+        var configuredPassword = Environment.GetEnvironmentVariable("ADMIN_PASSWORD")
+                        ?? Environment.GetEnvironmentVariable("PLAYWRIGHT_ADMIN_PASSWORD")
+                        ?? _config["Admin:Password"];
+
+        var adminEmail = playwrightAdminEmail
+                        ?? Environment.GetEnvironmentVariable("ADMIN_EMAIL")
                         ?? _config["Admin:Email"]
                         ?? testAdminEmail;
-        
+
         // Check if admin with this email already exists
         var existingAdmin = await _context.Admins.FirstOrDefaultAsync(a => a.Email == adminEmail);
         if (existingAdmin != null)
@@ -458,9 +476,11 @@ public class DatabaseSeederService : IDatabaseSeederService
             _logger.LogInformation("[Seeder] Admin already exists: {Email}", adminEmail);
             return;
         }
-        
-        var isTestAdmin = adminEmail == testAdminEmail;
-        var rawPassword = isTestAdmin ? testAdminPassword : GenerateSecurePassword();
+
+        var hasConfiguredPassword = !string.IsNullOrWhiteSpace(configuredPassword);
+        var usesFixedCredentials = hasConfiguredPassword || adminEmail == testAdminEmail;
+        var rawPassword = configuredPassword
+                        ?? (adminEmail == testAdminEmail ? testAdminPassword : GenerateSecurePassword());
         var admin = new AdminModel
         {
             Email = adminEmail,
@@ -470,8 +490,8 @@ public class DatabaseSeederService : IDatabaseSeederService
             Department = "Administration",
             Role = "superadmin",
             IsActive = true,
-            IsFirstLogin = !isTestAdmin,
-            MustChangePassword = !isTestAdmin,
+            IsFirstLogin = !usesFixedCredentials,
+            MustChangePassword = !usesFixedCredentials,
             EmailVerified = true,
             ApprovalStatus = "approved",
             CreatedAt = DateTime.UtcNow
@@ -481,8 +501,8 @@ public class DatabaseSeederService : IDatabaseSeederService
         _logger.LogInformation("[Seeder] ✅ Super Admin created: {Email}", adminEmail);
         _logger.LogInformation("[Seeder] 🔑 Admin Login: {Email} / {Password}", adminEmail, rawPassword);
 
-        // Send credentials via email (skip for test admin)
-        if (!isTestAdmin)
+        // Send credentials via email only when we generated a one-time password.
+        if (!usesFixedCredentials)
         {
             try
             {
@@ -1854,5 +1874,24 @@ public class DatabaseSeederService : IDatabaseSeederService
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("[Seeder] ✅ Created {Count} event functions", sampleEvents.Count);
+    }
+    private async Task ExecuteSchemaStatementSafeAsync(string sql)
+    {
+        try
+        {
+            await _context.Database.ExecuteSqlRawAsync(sql);
+        }
+        catch (Exception ex)
+        {
+            var message = ex.Message;
+            if (message.Contains("Duplicate column name", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("already exists", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("Duplicate key name", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            throw;
+        }
     }
 }

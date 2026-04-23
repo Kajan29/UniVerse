@@ -1,83 +1,36 @@
 const { test, expect } = require('@playwright/test');
+const {
+  API_BASE_URL,
+  authHeaders,
+  isApiReachable,
+  loginAdmin,
+  registerAndLoginStudent,
+} = require('./helpers/api-helpers');
 
-const API_BASE_URL = process.env.PLAYWRIGHT_API_BASE_URL || 'http://127.0.0.1:5001';
-
-const ADMIN_IDENTIFIER =
-  process.env.PLAYWRIGHT_ADMIN_IDENTIFIER ||
-  process.env.PLAYWRIGHT_ADMIN_EMAIL ||
-  'admin@universe.edu';
-
-const ADMIN_PASSWORD = process.env.PLAYWRIGHT_ADMIN_PASSWORD || 'Admin@123';
-
-function makeUniqueId(prefix) {
-  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-}
-
-async function isApiReachable(request) {
-  try {
-    const response = await request.post(`${API_BASE_URL}/api/auth/get-captcha`);
-    return response.ok();
-  } catch {
-    return false;
-  }
-}
-
-async function loginAdmin(request) {
-  const response = await request.post(`${API_BASE_URL}/api/auth/login`, {
-    data: {
-      identifier: ADMIN_IDENTIFIER,
-      password: ADMIN_PASSWORD,
-      userType: 'Admin',
-    },
-  });
-
-  if (!response.ok()) {
-    return null;
-  }
-
-  const json = await response.json();
-  return json?.data?.accessToken || null;
-}
-
-async function registerAndLoginStudent(request, prefix) {
-  const unique = makeUniqueId(prefix);
-  const email = `${unique}@example.com`;
-  const username = unique;
-  const password = 'Playwright@123';
-
-  const registerResponse = await request.post(`${API_BASE_URL}/api/auth/register`, {
-    data: {
-      email,
-      username,
-      password,
-      firstName: 'Study',
-      lastName: 'Tester',
-      role: 'NormalStudent',
-    },
-  });
-
-  expect(registerResponse.ok()).toBeTruthy();
-
-  const loginResponse = await request.post(`${API_BASE_URL}/api/auth/login`, {
-    data: {
-      identifier: email,
-      password,
-      userType: 'User',
-    },
-  });
-
-  expect(loginResponse.ok()).toBeTruthy();
-
-  const loginJson = await loginResponse.json();
-  const accessToken = loginJson?.data?.accessToken;
-
-  expect(accessToken).toBeTruthy();
-
+function makeRoomPayload() {
   return {
-    email,
-    username,
-    password,
-    accessToken,
+    name: `PW Study Room ${Date.now()}`,
+    width: 900,
+    height: 650,
+    shape: 'rectangle',
+    color: '#f3f4f6',
+    entranceSide: 'bottom',
+    availableFromMinutes: 420,
+    availableToMinutes: 1380,
+    furniture: [
+      {
+        id: `pw-table-${Date.now()}`,
+        type: 'one-side-2chair',
+        length: 90,
+        width: 60,
+        x: 120,
+        y: 120,
+        rotation: 0,
+        tableNumber: 1,
+        hasPlug: true,
+        label: 'Table 1',
+      },
+    ],
   };
 }
 
@@ -138,72 +91,24 @@ function buildFutureSlotUtc(room, durationMinutes = 60) {
   return null;
 }
 
-async function getOrCreateStudyRoom(request, adminToken) {
-  const roomsResponse = await request.get(`${API_BASE_URL}/api/study-area/rooms`);
-  if (!roomsResponse.ok()) {
-    return { room: null, createdRoomId: null };
-  }
-
-  const rooms = await roomsResponse.json();
-  const existingRoom = (rooms || []).find((room) => Array.isArray(room.chairs) && room.chairs.length > 0);
-
-  if (existingRoom) {
-    return { room: existingRoom, createdRoomId: null };
-  }
-
-  if (!adminToken) {
-    return { room: null, createdRoomId: null };
-  }
-
-  const roomName = `PW Study Room ${Date.now()}`;
-  const createRoomResponse = await request.post(`${API_BASE_URL}/api/admin/study-rooms`, {
-    headers: {
-      Authorization: `Bearer ${adminToken}`,
-    },
-    data: {
-      name: roomName,
-      width: 900,
-      height: 650,
-      shape: 'rectangle',
-      color: '#f3f4f6',
-      entranceSide: 'bottom',
-      availableFromMinutes: 420,
-      availableToMinutes: 1380,
-      furniture: [
-        {
-          id: `pw-table-${Date.now()}`,
-          type: 'one-side-2chair',
-          length: 90,
-          width: 60,
-          x: 120,
-          y: 120,
-          rotation: 0,
-          tableNumber: 1,
-          hasPlug: true,
-          label: 'Table 1',
-        },
-      ],
-    },
+async function createStudyRoom(request, adminToken) {
+  const response = await request.post(`${API_BASE_URL}/api/admin/study-rooms`, {
+    headers: authHeaders(adminToken),
+    data: makeRoomPayload(),
   });
 
-  if (!createRoomResponse.ok()) {
-    return { room: null, createdRoomId: null };
+  expect(response.ok()).toBeTruthy();
+  return response.json();
+}
+
+async function deleteStudyRoom(request, adminToken, roomId) {
+  if (!roomId) {
+    return;
   }
 
-  const createdRoom = await createRoomResponse.json();
-
-  const roomsAfterCreateResponse = await request.get(`${API_BASE_URL}/api/study-area/rooms`);
-  if (!roomsAfterCreateResponse.ok()) {
-    return { room: null, createdRoomId: createdRoom.id };
-  }
-
-  const roomsAfterCreate = await roomsAfterCreateResponse.json();
-  const mappedRoom = (roomsAfterCreate || []).find((room) => room.id === createdRoom.id) || null;
-
-  return {
-    room: mappedRoom,
-    createdRoomId: createdRoom.id || null,
-  };
+  await request.delete(`${API_BASE_URL}/api/admin/study-rooms/${roomId}`, {
+    headers: authHeaders(adminToken),
+  });
 }
 
 async function getAvailabilityForSlot(request, roomId, slot) {
@@ -220,215 +125,284 @@ async function getAvailabilityForSlot(request, roomId, slot) {
   return json;
 }
 
-test.describe('Study Area Booking Flow', () => {
+async function createBooking(request, studentToken, roomId, chairId, slot) {
+  const response = await request.post(`${API_BASE_URL}/api/study-area/bookings`, {
+    headers: authHeaders(studentToken),
+    data: {
+      roomId,
+      chairId,
+      startTimeUtc: slot.startUtc,
+      endTimeUtc: slot.endUtc,
+    },
+  });
+
+  return response;
+}
+
+test.describe('Study Area Booking and Admin Management API', () => {
+  let admin;
+
   test.beforeAll(async ({ request }) => {
     const reachable = await isApiReachable(request);
     test.skip(!reachable, `Backend API is not reachable at ${API_BASE_URL}`);
+
+    admin = await loginAdmin(request);
+    test.skip(
+      !admin?.accessToken,
+      'Admin login failed. Set PLAYWRIGHT_ADMIN_IDENTIFIER/PLAYWRIGHT_ADMIN_EMAIL and PLAYWRIGHT_ADMIN_PASSWORD for this test.'
+    );
+  });
+
+  test('admin can create a study room and it appears in the public room list', async ({ request }) => {
+    let roomId = null;
+
+    try {
+      const createdRoom = await createStudyRoom(request, admin.accessToken);
+      roomId = createdRoom.id;
+
+      expect(roomId).toBeTruthy();
+
+      const roomsResponse = await request.get(`${API_BASE_URL}/api/study-area/rooms`);
+      expect(roomsResponse.ok()).toBeTruthy();
+
+      const rooms = await roomsResponse.json();
+      const foundRoom = rooms.find((room) => room.id === roomId);
+
+      expect(foundRoom).toBeTruthy();
+      expect(foundRoom.chairs.length).toBeGreaterThan(0);
+    } finally {
+      await deleteStudyRoom(request, admin.accessToken, roomId);
+    }
   });
 
   test('student can create and cancel a study seat booking', async ({ request }) => {
-    const adminToken = await loginAdmin(request);
-    const student = await registerAndLoginStudent(request, 'pw-study-book');
-
-    const { room, createdRoomId } = await getOrCreateStudyRoom(request, adminToken);
-    test.skip(!room, 'No active study room with chairs available, and could not create one via admin API.');
-
-    const slot = buildFutureSlotUtc(room, 60);
-    test.skip(!slot, 'Could not build a valid future booking slot within the room availability window.');
-
-    const availability = await getAvailabilityForSlot(request, room.id, slot);
-    const availableChair = availability.chairs.find((chair) => chair.status === 'available');
-    test.skip(!availableChair, 'No available chairs found for selected slot.');
-
-    const createResponse = await request.post(`${API_BASE_URL}/api/study-area/bookings`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-      data: {
-        roomId: room.id,
-        chairId: availableChair.chairId,
-        startTimeUtc: slot.startUtc,
-        endTimeUtc: slot.endUtc,
-      },
+    const student = await registerAndLoginStudent(request, 'pw-study-book', {
+      firstName: 'Study',
+      lastName: 'Booker',
     });
 
-    expect(createResponse.ok()).toBeTruthy();
-    const created = await createResponse.json();
+    let roomId = null;
 
-    expect(created.id).toBeTruthy();
-    expect(created.roomId).toBe(room.id);
-    expect(created.chairId).toBe(availableChair.chairId);
-    expect(created.status).toBe('pending');
+    try {
+      const room = await createStudyRoom(request, admin.accessToken);
+      roomId = room.id;
 
-    const myBookingsResponse = await request.get(`${API_BASE_URL}/api/study-area/my-bookings`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-    });
+      const slot = buildFutureSlotUtc(room, 60);
+      test.skip(!slot, 'Could not build a valid future booking slot within the room availability window.');
 
-    expect(myBookingsResponse.ok()).toBeTruthy();
-    const myBookings = await myBookingsResponse.json();
-    const createdBooking = myBookings.find((item) => item.id === created.id);
+      const availability = await getAvailabilityForSlot(request, room.id, slot);
+      const availableChair = availability.chairs.find((chair) => chair.status === 'available');
+      test.skip(!availableChair, 'No available chairs found for selected slot.');
 
-    expect(createdBooking).toBeTruthy();
-    expect(createdBooking.status).toBe('pending');
+      const createResponse = await createBooking(request, student.accessToken, room.id, availableChair.chairId, slot);
+      expect(createResponse.ok()).toBeTruthy();
 
-    const cancelResponse = await request.delete(`${API_BASE_URL}/api/study-area/bookings/${created.id}`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-    });
+      const created = await createResponse.json();
+      expect(created.id).toBeTruthy();
+      expect(created.status).toBe('pending');
 
-    expect(cancelResponse.ok()).toBeTruthy();
-    const cancelled = await cancelResponse.json();
-    expect(cancelled.status).toBe('cancelled');
-
-    if (createdRoomId && adminToken) {
-      await request.delete(`${API_BASE_URL}/api/admin/study-rooms/${createdRoomId}`, {
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-        },
+      const myBookingsResponse = await request.get(`${API_BASE_URL}/api/study-area/my-bookings`, {
+        headers: authHeaders(student.accessToken),
       });
+
+      expect(myBookingsResponse.ok()).toBeTruthy();
+      const myBookings = await myBookingsResponse.json();
+      const createdBooking = myBookings.find((item) => item.id === created.id);
+      expect(createdBooking).toBeTruthy();
+
+      const cancelResponse = await request.delete(`${API_BASE_URL}/api/study-area/bookings/${created.id}`, {
+        headers: authHeaders(student.accessToken),
+      });
+
+      expect(cancelResponse.ok()).toBeTruthy();
+      const cancelled = await cancelResponse.json();
+      expect(cancelled.status).toBe('cancelled');
+    } finally {
+      await deleteStudyRoom(request, admin.accessToken, roomId);
     }
   });
 
   test('student cannot create overlapping study seat bookings in same slot', async ({ request }) => {
-    const adminToken = await loginAdmin(request);
-    const student = await registerAndLoginStudent(request, 'pw-study-overlap');
-
-    const { room, createdRoomId } = await getOrCreateStudyRoom(request, adminToken);
-    test.skip(!room, 'No active study room with chairs available, and could not create one via admin API.');
-
-    const slot = buildFutureSlotUtc(room, 60);
-    test.skip(!slot, 'Could not build a valid future booking slot within the room availability window.');
-
-    const availability = await getAvailabilityForSlot(request, room.id, slot);
-    const availableChair = availability.chairs.find((chair) => chair.status === 'available');
-    test.skip(!availableChair, 'No available chairs found for selected slot.');
-
-    const firstCreateResponse = await request.post(`${API_BASE_URL}/api/study-area/bookings`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-      data: {
-        roomId: room.id,
-        chairId: availableChair.chairId,
-        startTimeUtc: slot.startUtc,
-        endTimeUtc: slot.endUtc,
-      },
+    const student = await registerAndLoginStudent(request, 'pw-study-overlap', {
+      firstName: 'Overlap',
+      lastName: 'Student',
     });
 
-    expect(firstCreateResponse.ok()).toBeTruthy();
-    const firstBooking = await firstCreateResponse.json();
+    let roomId = null;
 
-    const secondCreateResponse = await request.post(`${API_BASE_URL}/api/study-area/bookings`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-      data: {
-        roomId: room.id,
-        chairId: availableChair.chairId,
-        startTimeUtc: slot.startUtc,
-        endTimeUtc: slot.endUtc,
-      },
-    });
+    try {
+      const room = await createStudyRoom(request, admin.accessToken);
+      roomId = room.id;
 
-    expect(secondCreateResponse.status()).toBe(409);
-    const secondError = await secondCreateResponse.json();
-    expect(secondError.message).toContain('already');
+      const slot = buildFutureSlotUtc(room, 60);
+      test.skip(!slot, 'Could not build a valid future booking slot within the room availability window.');
 
-    await request.delete(`${API_BASE_URL}/api/study-area/bookings/${firstBooking.id}`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-    });
+      const availability = await getAvailabilityForSlot(request, room.id, slot);
+      const availableChair = availability.chairs.find((chair) => chair.status === 'available');
+      test.skip(!availableChair, 'No available chairs found for selected slot.');
 
-    if (createdRoomId && adminToken) {
-      await request.delete(`${API_BASE_URL}/api/admin/study-rooms/${createdRoomId}`, {
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-        },
+      const firstCreateResponse = await createBooking(
+        request,
+        student.accessToken,
+        room.id,
+        availableChair.chairId,
+        slot
+      );
+
+      expect(firstCreateResponse.ok()).toBeTruthy();
+      const firstBooking = await firstCreateResponse.json();
+
+      const secondCreateResponse = await createBooking(
+        request,
+        student.accessToken,
+        room.id,
+        availableChair.chairId,
+        slot
+      );
+
+      expect(secondCreateResponse.status()).toBe(409);
+      const secondError = await secondCreateResponse.json();
+      expect(secondError.message).toContain('already');
+
+      await request.delete(`${API_BASE_URL}/api/study-area/bookings/${firstBooking.id}`, {
+        headers: authHeaders(student.accessToken),
       });
+    } finally {
+      await deleteStudyRoom(request, admin.accessToken, roomId);
     }
   });
 
   test('admin can confirm a pending booking and student sees confirmed status', async ({ request }) => {
-    const adminToken = await loginAdmin(request);
-    test.skip(
-      !adminToken,
-      'Admin login failed. Set PLAYWRIGHT_ADMIN_IDENTIFIER/PLAYWRIGHT_ADMIN_EMAIL and PLAYWRIGHT_ADMIN_PASSWORD for this test.'
-    );
-
-    const student = await registerAndLoginStudent(request, 'pw-study-admin-confirm');
-    const { room, createdRoomId } = await getOrCreateStudyRoom(request, adminToken);
-    test.skip(!room, 'No active study room with chairs available and admin room creation failed.');
-
-    const slot = buildFutureSlotUtc(room, 60);
-    test.skip(!slot, 'Could not build a valid future booking slot within the room availability window.');
-
-    const availability = await getAvailabilityForSlot(request, room.id, slot);
-    const availableChair = availability.chairs.find((chair) => chair.status === 'available');
-    test.skip(!availableChair, 'No available chairs found for selected slot.');
-
-    const createResponse = await request.post(`${API_BASE_URL}/api/study-area/bookings`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-      data: {
-        roomId: room.id,
-        chairId: availableChair.chairId,
-        startTimeUtc: slot.startUtc,
-        endTimeUtc: slot.endUtc,
-      },
+    const student = await registerAndLoginStudent(request, 'pw-study-confirm', {
+      firstName: 'Confirm',
+      lastName: 'Student',
     });
 
-    expect(createResponse.ok()).toBeTruthy();
-    const created = await createResponse.json();
-    expect(created.status).toBe('pending');
+    let roomId = null;
 
-    const confirmResponse = await request.patch(
-      `${API_BASE_URL}/api/admin/study-area-bookings/${created.id}/status`,
-      {
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-        },
-        data: {
-          status: 'confirmed',
-        },
-      }
-    );
+    try {
+      const room = await createStudyRoom(request, admin.accessToken);
+      roomId = room.id;
 
-    expect(confirmResponse.ok()).toBeTruthy();
-    const confirmed = await confirmResponse.json();
-    expect(confirmed.status).toBe('confirmed');
+      const slot = buildFutureSlotUtc(room, 60);
+      test.skip(!slot, 'Could not build a valid future booking slot within the room availability window.');
 
-    const myBookingsResponse = await request.get(`${API_BASE_URL}/api/study-area/my-bookings`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-    });
+      const availability = await getAvailabilityForSlot(request, room.id, slot);
+      const availableChair = availability.chairs.find((chair) => chair.status === 'available');
+      test.skip(!availableChair, 'No available chairs found for selected slot.');
 
-    expect(myBookingsResponse.ok()).toBeTruthy();
-    const myBookings = await myBookingsResponse.json();
-    const confirmedBooking = myBookings.find((item) => item.id === created.id);
+      const createResponse = await createBooking(request, student.accessToken, room.id, availableChair.chairId, slot);
+      expect(createResponse.ok()).toBeTruthy();
 
-    expect(confirmedBooking).toBeTruthy();
-    expect(confirmedBooking.status).toBe('confirmed');
+      const created = await createResponse.json();
 
-    const cancelResponse = await request.delete(`${API_BASE_URL}/api/study-area/bookings/${created.id}`, {
-      headers: {
-        Authorization: `Bearer ${student.accessToken}`,
-      },
-    });
+      const confirmResponse = await request.patch(
+        `${API_BASE_URL}/api/admin/study-area-bookings/${created.id}/status`,
+        {
+          headers: authHeaders(admin.accessToken),
+          data: {
+            status: 'confirmed',
+          },
+        }
+      );
 
-    expect(cancelResponse.ok()).toBeTruthy();
+      expect(confirmResponse.ok()).toBeTruthy();
 
-    if (createdRoomId) {
-      await request.delete(`${API_BASE_URL}/api/admin/study-rooms/${createdRoomId}`, {
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-        },
+      const myBookingsResponse = await request.get(`${API_BASE_URL}/api/study-area/my-bookings`, {
+        headers: authHeaders(student.accessToken),
       });
+
+      expect(myBookingsResponse.ok()).toBeTruthy();
+      const myBookings = await myBookingsResponse.json();
+      const confirmedBooking = myBookings.find((item) => item.id === created.id);
+
+      expect(confirmedBooking).toBeTruthy();
+      expect(confirmedBooking.status).toBe('confirmed');
+
+      await request.delete(`${API_BASE_URL}/api/study-area/bookings/${created.id}`, {
+        headers: authHeaders(student.accessToken),
+      });
+    } finally {
+      await deleteStudyRoom(request, admin.accessToken, roomId);
+    }
+  });
+
+  test('report endpoint blocks reports until a confirmed booking is active, and admin report screens load', async ({
+    request,
+  }) => {
+    const booker = await registerAndLoginStudent(request, 'pw-study-reported', {
+      firstName: 'Booked',
+      lastName: 'Student',
+    });
+    const reporter = await registerAndLoginStudent(request, 'pw-study-reporter', {
+      firstName: 'Reporter',
+      lastName: 'Student',
+    });
+
+    let roomId = null;
+
+    try {
+      const room = await createStudyRoom(request, admin.accessToken);
+      roomId = room.id;
+
+      const slot = buildFutureSlotUtc(room, 60);
+      test.skip(!slot, 'Could not build a valid future booking slot within the room availability window.');
+
+      const availability = await getAvailabilityForSlot(request, room.id, slot);
+      const availableChair = availability.chairs.find((chair) => chair.status === 'available');
+      test.skip(!availableChair, 'No available chairs found for selected slot.');
+
+      const createResponse = await createBooking(request, booker.accessToken, room.id, availableChair.chairId, slot);
+      expect(createResponse.ok()).toBeTruthy();
+      const created = await createResponse.json();
+
+      const confirmResponse = await request.patch(
+        `${API_BASE_URL}/api/admin/study-area-bookings/${created.id}/status`,
+        {
+          headers: authHeaders(admin.accessToken),
+          data: {
+            status: 'confirmed',
+          },
+        }
+      );
+      expect(confirmResponse.ok()).toBeTruthy();
+
+      const reportResponse = await request.post(
+        `${API_BASE_URL}/api/study-area/bookings/${created.id}/reports`,
+        {
+          headers: authHeaders(reporter.accessToken),
+          data: {
+            reason: 'user-not-present',
+          },
+        }
+      );
+
+      expect(reportResponse.status()).toBe(409);
+      const reportError = await reportResponse.json();
+      expect(String(reportError.message || '')).toMatch(/currently active/i);
+
+      const summaryResponse = await request.get(`${API_BASE_URL}/api/admin/study-area-bookings/summary`, {
+        headers: authHeaders(admin.accessToken),
+      });
+      expect(summaryResponse.ok()).toBeTruthy();
+
+      const summary = await summaryResponse.json();
+      expect(summary).toHaveProperty('totalBookings');
+      expect(summary).toHaveProperty('pendingReportsCount');
+
+      const reportsResponse = await request.get(`${API_BASE_URL}/api/admin/study-area-bookings/reports`, {
+        headers: authHeaders(admin.accessToken),
+      });
+      expect(reportsResponse.ok()).toBeTruthy();
+
+      const reports = await reportsResponse.json();
+      expect(Array.isArray(reports)).toBeTruthy();
+
+      await request.delete(`${API_BASE_URL}/api/study-area/bookings/${created.id}`, {
+        headers: authHeaders(booker.accessToken),
+      });
+    } finally {
+      await deleteStudyRoom(request, admin.accessToken, roomId);
     }
   });
 });

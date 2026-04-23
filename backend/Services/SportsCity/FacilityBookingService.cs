@@ -192,60 +192,72 @@ namespace UniVerse.Api.Services.SportsCity
             }
 
             // All validations passed - create the booking
-            using var transaction = await _context.Database.BeginTransactionAsync();
+            var executionStrategy = _context.Database.CreateExecutionStrategy();
+            var createdBookingId = 0;
+            var distinctInvitedPlayerIds = dto.ConnectedPlayerIds.Distinct().ToList();
+
             try
             {
-                // Deduct points from the selected sport bucket.
-                var deducted = await _facilityPointsService.DeductPointsByFacilityAsync(dto.StudentId, dto.FacilityId, dto.PointsUsed);
-                if (!deducted)
+                await executionStrategy.ExecuteAsync(async () =>
                 {
-                    return (false, "Failed to deduct points", null);
-                }
+                    await using var transaction = await _context.Database.BeginTransactionAsync();
 
-                var hasInvitedPlayers = dto.ConnectedPlayerIds.Any();
-                var inviteExpiryUtc = hasInvitedPlayers ? DateTime.UtcNow.Add(InviteWindow) : (DateTime?)null;
-
-                // Create booking
-                var booking = new UniVerse.Api.Models.SportsCity.SportsBooking
-                {
-                    StudentId = dto.StudentId,
-                    FacilityId = dto.FacilityId,
-                    BookingDate = bookingDate,
-                    StartTime = dto.StartTime,
-                    EndTime = dto.EndTime,
-                    PointsUsed = dto.PointsUsed,
-                    Status = hasInvitedPlayers ? BookingStatusPending : BookingStatusApproved,
-                    InviteExpiresAt = inviteExpiryUtc,
-                    ApprovedAt = hasInvitedPlayers ? null : DateTime.UtcNow,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                };
-
-                _context.SportsBookings.Add(booking);
-                await _context.SaveChangesAsync();
-
-                // Add connected players
-                if (dto.ConnectedPlayerIds.Any())
-                {
-                    var connectedPlayers = dto.ConnectedPlayerIds.Distinct().Select(playerId => new BookingConnectedPlayer
+                    // Deduct points from the selected sport bucket.
+                    var deducted = await _facilityPointsService.DeductPointsByFacilityAsync(dto.StudentId, dto.FacilityId, dto.PointsUsed);
+                    if (!deducted)
                     {
-                        BookingId = booking.Id,
-                        PlayerId = playerId,
-                        InviteStatus = InviteStatusPending,
-                        InviteSentAt = DateTime.UtcNow,
+                        throw new InvalidOperationException("Failed to deduct points");
+                    }
+
+                    var hasInvitedPlayers = distinctInvitedPlayerIds.Any();
+                    var nowUtc = DateTime.UtcNow;
+                    var inviteExpiryUtc = hasInvitedPlayers ? nowUtc.Add(InviteWindow) : (DateTime?)null;
+
+                    // Create booking
+                    var booking = new UniVerse.Api.Models.SportsCity.SportsBooking
+                    {
+                        StudentId = dto.StudentId,
+                        FacilityId = dto.FacilityId,
+                        BookingDate = bookingDate,
+                        StartTime = dto.StartTime,
+                        EndTime = dto.EndTime,
+                        PointsUsed = dto.PointsUsed,
+                        Status = hasInvitedPlayers ? BookingStatusPending : BookingStatusApproved,
                         InviteExpiresAt = inviteExpiryUtc,
-                        CreatedAt = DateTime.UtcNow
-                    }).ToList();
+                        ApprovedAt = hasInvitedPlayers ? null : nowUtc,
+                        CreatedAt = nowUtc,
+                        UpdatedAt = nowUtc
+                    };
 
-                    _context.BookingConnectedPlayers.AddRange(connectedPlayers);
+                    _context.SportsBookings.Add(booking);
                     await _context.SaveChangesAsync();
-                }
 
-                await transaction.CommitAsync();
+                    if (hasInvitedPlayers)
+                    {
+                        var connectedPlayers = distinctInvitedPlayerIds.Select(playerId => new BookingConnectedPlayer
+                        {
+                            BookingId = booking.Id,
+                            PlayerId = playerId,
+                            InviteStatus = InviteStatusPending,
+                            InviteSentAt = nowUtc,
+                            InviteExpiresAt = inviteExpiryUtc,
+                            CreatedAt = nowUtc
+                        }).ToList();
 
-                if (dto.ConnectedPlayerIds.Any())
+                        _context.BookingConnectedPlayers.AddRange(connectedPlayers);
+                        await _context.SaveChangesAsync();
+                    }
+
+                    await transaction.CommitAsync();
+                    createdBookingId = booking.Id;
+                });
+
+                if (distinctInvitedPlayerIds.Any())
                 {
-                    foreach (var invitedPlayerId in dto.ConnectedPlayerIds.Distinct())
+                    var bookingDto = await GetBookingByIdAsync(createdBookingId);
+                    var inviteExpiryUtc = bookingDto?.InviteExpiresAt;
+
+                    foreach (var invitedPlayerId in distinctInvitedPlayerIds)
                     {
                         await _notificationService.NotifyUserAsync(invitedPlayerId, new NotificationMessageDto
                         {
@@ -254,7 +266,7 @@ namespace UniVerse.Api.Services.SportsCity
                             Message = $"{student.FirstName} {student.LastName} invited you for {facility.Name} on {bookingDate:yyyy-MM-dd} ({dto.StartTime}-{dto.EndTime}). Accept within 5 minutes.",
                             Data = new
                             {
-                                bookingId = booking.Id,
+                                bookingId = createdBookingId,
                                 facilityId = facility.Id,
                                 facilityName = facility.Name,
                                 bookingDate,
@@ -264,20 +276,14 @@ namespace UniVerse.Api.Services.SportsCity
                             }
                         });
                     }
-                }
 
-                // Return the created booking
-                var bookingDto = await GetBookingByIdAsync(booking.Id);
-                if (dto.ConnectedPlayerIds.Any())
-                {
                     return (true, "Invite sent. Booking stays pending until all invited players accept within 5 minutes.", bookingDto);
                 }
 
-                return (true, "Booking confirmed successfully", bookingDto);
+                return (true, "Booking confirmed successfully", await GetBookingByIdAsync(createdBookingId));
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync();
                 return (false, $"Failed to create booking: {ex.Message}", null);
             }
         }
