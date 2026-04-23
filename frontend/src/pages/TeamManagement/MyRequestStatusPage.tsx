@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, CheckCircle2, Clock3, ShieldAlert, Sparkles } from 'lucide-react';
-import TeamModuleShell from './TeamModuleShell';
+import Navbar from '@/components/landing/Navbar';
 import { teamManagementService } from '../../services/teamManagementService';
 import type { JoinRequest } from '../../types/teamManagement';
 import { useAuth } from '../../context/AuthContext';
@@ -37,8 +37,10 @@ export default function MyRequestStatusPage() {
   }, [user?.id]);
 
   return (
-    <TeamModuleShell title="My Request Status" subtitle="Track pending, approved, or rejected join requests">
-      <div className="max-w-5xl space-y-5">
+    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#edf2f9_70%,#e8eff8_100%)]">
+      <Navbar />
+      <main className="mx-auto max-w-7xl px-4 pb-10 pt-24">
+        <div className="max-w-5xl space-y-5">
         <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_10%_20%,rgba(14,116,144,0.14),transparent_38%),radial-gradient(circle_at_90%_10%,rgba(249,115,22,0.16),transparent_42%)]" />
           <div className="relative px-5 py-5 md:px-7 md:py-7">
@@ -165,6 +167,7 @@ export default function MyRequestStatusPage() {
           </div>
         </section>
       </div>
-    </TeamModuleShell>
+      </main>
+    </div>
   );
 }
