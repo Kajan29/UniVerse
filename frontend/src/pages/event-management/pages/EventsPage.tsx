@@ -13,6 +13,7 @@ import type {
   EventFunctionListItem,
   EventFunctionDetail,
   CreateEventFunctionPayload,
+  UpdateEventFunctionPayload,
 } from "../../../types/eventManagement";
 import { EVENT_CATEGORIES } from "../../../types/eventManagement";
 
@@ -22,7 +23,7 @@ interface EventsPageProps {
   onCreate: (payload: CreateEventFunctionPayload) => Promise<EventFunctionDetail>;
   onUploadImage: (eventId: number, file: File) => Promise<void>;
   onDelete: (eventId: number) => Promise<void>;
-  onEdit?: (eventId: number, payload: CreateEventFunctionPayload) => Promise<EventFunctionDetail>;
+  onEdit?: (eventId: number, payload: UpdateEventFunctionPayload) => Promise<EventFunctionDetail>;
   onViewActivities: (eventId: number) => void;
   onViewVolunteers: (eventId: number) => void;
 }
@@ -461,6 +462,15 @@ const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete
         {/* Management Actions */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <Button
+            onClick={onEdit}
+            variant="outline"
+            className="group/btn hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 text-sm"
+          >
+            <Edit2 className="h-3.5 w-3.5 mr-2" />
+            Edit Event
+            <ChevronRight className="h-4 w-4 ml-auto group-hover/btn:translate-x-1 transition-transform" />
+          </Button>
+          <Button
             onClick={onViewActivities}
             variant="outline"
             className="group/btn hover:bg-violet-50 hover:border-violet-300 hover:text-violet-700 text-sm"
@@ -529,8 +539,6 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
   const [maxAttendees, setMaxAttendees] = useState("0");
   const [registrationRequired, setRegistrationRequired] = useState(false);
   const [registrationDeadlineDate, setRegistrationDeadlineDate] = useState("");
-  const [registrationDeadlineHour, setRegistrationDeadlineHour] = useState("");
-  const [registrationDeadlineMinute, setRegistrationDeadlineMinute] = useState("");
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
 
@@ -609,16 +617,12 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
 
     let registrationDeadlineDateTime: Date | null = null;
     if (registrationRequired) {
-      if (!registrationDeadlineDate || registrationDeadlineHour === "" || registrationDeadlineMinute === "") {
+      if (!registrationDeadlineDate) {
         setError("Registration deadline is required when registration is enabled.");
         return;
       }
 
-      registrationDeadlineDateTime = buildDateTime(
-        registrationDeadlineDate,
-        registrationDeadlineHour,
-        registrationDeadlineMinute
-      );
+      registrationDeadlineDateTime = new Date(`${registrationDeadlineDate}T23:59:00`);
 
       if (!registrationDeadlineDateTime) {
         setError("Please select a valid registration deadline.");
@@ -917,36 +921,14 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
                     <label className="text-sm font-medium text-foreground">
                       Registration Deadline
                     </label>
-                    <div className="mt-1.5 grid grid-cols-3 gap-2">
-                      <input
-                        type="date"
-                        value={registrationDeadlineDate}
-                        min={todayDate}
-                        max={functionDate || undefined}
-                        onChange={(e) => setRegistrationDeadlineDate(e.target.value)}
-                        className="col-span-1 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      />
-                      <select
-                        value={registrationDeadlineHour}
-                        onChange={(e) => setRegistrationDeadlineHour(e.target.value)}
-                        className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      >
-                        <option value="">Hour</option>
-                        {hourOptions.map((hour) => (
-                          <option key={hour} value={hour}>{hour}</option>
-                        ))}
-                      </select>
-                      <select
-                        value={registrationDeadlineMinute}
-                        onChange={(e) => setRegistrationDeadlineMinute(e.target.value)}
-                        className="h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      >
-                        <option value="">Minute</option>
-                        {minuteOptions.map((minute) => (
-                          <option key={minute} value={minute}>{minute}</option>
-                        ))}
-                      </select>
-                    </div>
+                    <input
+                      type="date"
+                      value={registrationDeadlineDate}
+                      min={todayDate}
+                      max={functionDate || undefined}
+                      onChange={(e) => setRegistrationDeadlineDate(e.target.value)}
+                      className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    />
                   </div>
                 </div>
               )}
@@ -1026,12 +1008,18 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
 interface EditEventModalProps {
   event: EventFunctionListItem;
   onClose: () => void;
-  onUpdate: (payload: CreateEventFunctionPayload) => Promise<void>;
+  onUpdate: (payload: UpdateEventFunctionPayload) => Promise<void>;
   onUploadImage: (eventId: number, file: File) => Promise<void>;
 }
 
 const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventModalProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toDateInputValue = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
 
   const [functionName, setFunctionName] = useState(event.name);
   const [functionDescription, setFunctionDescription] = useState(event.description || "");
@@ -1044,6 +1032,10 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
   const [functionVenue, setFunctionVenue] = useState(event.venue);
   const [category, setCategory] = useState(event.category);
   const [maxAttendees, setMaxAttendees] = useState(event.maxAttendees?.toString() || "0");
+  const [registrationRequired, setRegistrationRequired] = useState(event.registrationRequired ?? false);
+  const [registrationDeadline, setRegistrationDeadline] = useState(
+    event.registrationDeadline ? toDateInputValue(new Date(event.registrationDeadline)) : ""
+  );
   const [isFeatured, setIsFeatured] = useState(event.isFeatured || false);
   const [isPublic, setIsPublic] = useState(event.isPublic !== false);
 
@@ -1092,6 +1084,35 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
       return;
     }
 
+    const startDateTime = new Date(functionDate);
+    if (Number.isNaN(startDateTime.getTime())) {
+      setError("Please select a valid event start date and time.");
+      return;
+    }
+
+    if (registrationRequired) {
+      if (!registrationDeadline) {
+        setError("Registration deadline is required when registration is enabled.");
+        return;
+      }
+
+      const registrationDeadlineDateTime = new Date(`${registrationDeadline}T23:59:00`);
+      if (Number.isNaN(registrationDeadlineDateTime.getTime())) {
+        setError("Please select a valid registration deadline.");
+        return;
+      }
+
+      if (registrationDeadlineDateTime < new Date()) {
+        setError("Registration deadline cannot be in the past.");
+        return;
+      }
+
+      if (registrationDeadlineDateTime >= startDateTime) {
+        setError("Registration deadline must be before event start date/time.");
+        return;
+      }
+    }
+
     setUpdating(true);
     setError("");
 
@@ -1104,10 +1125,12 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
         venue: functionVenue,
         category,
         maxAttendees: parseInt(maxAttendees) || 0,
-        registrationRequired: false,
+        registrationRequired,
+        registrationDeadline: registrationRequired && registrationDeadline
+          ? new Date(`${registrationDeadline}T23:59:00`).toISOString()
+          : undefined,
         isFeatured,
         isPublic,
-        activities: [],
       });
 
       if (selectedImage) {
@@ -1256,6 +1279,53 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
                 rows={3}
                 className="w-full mt-1.5 border border-border rounded-lg px-3 py-2 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
+            </div>
+          </div>
+
+          <div className="border border-border rounded-lg p-4 bg-muted/30">
+            <h4 className="font-semibold text-foreground mb-4 flex items-center gap-2">
+              <Users className="h-4 w-4 text-violet-600" />
+              Registration Settings
+            </h4>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm font-medium text-foreground">
+                    Registration Required
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    Users must register to attend
+                  </p>
+                </div>
+                <Switch
+                  checked={registrationRequired}
+                  onCheckedChange={setRegistrationRequired}
+                />
+              </div>
+
+              {registrationRequired && (
+                <div className="grid md:grid-cols-2 gap-4 pt-2">
+                  <div>
+                    <label className="text-sm font-medium text-foreground">Max Attendees</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={maxAttendees}
+                      onChange={(e) => setMaxAttendees(e.target.value)}
+                      className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-foreground">Registration Deadline</label>
+                    <input
+                      type="date"
+                      value={registrationDeadline}
+                      onChange={(e) => setRegistrationDeadline(e.target.value)}
+                      className="w-full mt-1.5 h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

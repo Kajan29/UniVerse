@@ -121,8 +121,12 @@ const UpcomingEventsSection = () => {
                 const catColor = categoryColors[event.category] ?? "bg-gray-100 text-gray-700";
                 const availableSeats = event.availableSeats;
                 const seatsLeft =
-                  availableSeats === -1
+                  !event.registrationRequired
                     ? null
+                    : !event.registrationOpen
+                    ? "Registration closed"
+                    : availableSeats === -1
+                    ? "Registration open"
                     : availableSeats === 0
                     ? "Full"
                     : `${availableSeats} seats left`;
@@ -146,7 +150,7 @@ const UpcomingEventsSection = () => {
                         {dateLabel}
                       </div>
                       {/* Registration status */}
-                      {event.registrationOpen && (
+                      {event.registrationRequired && event.registrationOpen && (
                         <div className="absolute top-3 right-3 bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-lg shadow">
                           Open
                         </div>
@@ -176,13 +180,13 @@ const UpcomingEventsSection = () => {
                       <div className="flex flex-wrap gap-1.5 mt-3">
                         {seatsLeft && (
                           <span className={`text-xs px-2 py-0.5 rounded-full border font-medium
-                            ${seatsLeft === "Full"
+                            ${seatsLeft === "Full" || seatsLeft === "Registration closed"
                               ? "bg-red-50 text-red-600 border-red-200"
                               : "bg-blue-50 text-blue-600 border-blue-200"}`}>
                             {seatsLeft === "Full" ? "Full" : seatsLeft}
                           </span>
                         )}
-                        {event.registrationRequired && availableSeats !== 0 && (
+                        {event.registrationRequired && event.registrationOpen && availableSeats !== 0 && (
                           <span className="text-xs px-2 py-0.5 rounded-full border bg-violet-50 text-violet-600 border-violet-200 font-medium">
                             Registration Required
                           </span>
@@ -191,10 +195,10 @@ const UpcomingEventsSection = () => {
 
                       {/* CTA */}
                       <Link
-                        to="/events"
+                        to={`/events/${event.id}`}
                         className="mt-3 text-primary text-xs font-semibold inline-flex items-center gap-1 hover:gap-2 transition-all group-hover:text-primary/80"
                       >
-                        {event.registrationOpen ? "Register Now" : "Learn More"}
+                        {event.registrationRequired && event.registrationOpen ? "Register Now" : "Learn More"}
                         <ArrowRight className="h-3 w-3" />
                       </Link>
                     </div>

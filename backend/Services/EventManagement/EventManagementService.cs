@@ -1335,6 +1335,215 @@ public class EventManagementService : IEventManagementService
         return ServiceResult.Ok(approve ? "Volunteer request approved." : "Volunteer request rejected.");
     }
 
+    public async Task<ServiceResult<List<EventVolunteerServiceDetailDto>>> GetEventVolunteerServicesAsync(int eventId)
+    {
+        var eventExists = await _context.EventFunctions
+            .AsNoTracking()
+            .AnyAsync(e => e.Id == eventId);
+
+        if (!eventExists)
+            return ServiceResult<List<EventVolunteerServiceDetailDto>>.Fail("Event not found.");
+
+        var services = await _context.EventVolunteerServices
+            .AsNoTracking()
+            .Include(s => s.Applications)
+                .ThenInclude(a => a.User)
+            .Where(s => s.EventFunctionId == eventId)
+            .OrderBy(s => s.StartTime ?? DateTime.MaxValue)
+            .ThenByDescending(s => s.CreatedAt)
+            .Select(s => new EventVolunteerServiceDetailDto
+            {
+                Id = s.Id,
+                EventFunctionId = s.EventFunctionId,
+                ServiceType = s.ServiceType,
+                Title = s.Title,
+                Description = s.Description,
+                VolunteersNeeded = s.VolunteersNeeded,
+                VolunteersConfirmed = s.VolunteersConfirmed,
+                Status = s.Status,
+                StartTime = s.StartTime,
+                EndTime = s.EndTime,
+                EstimatedHours = s.EstimatedHours,
+                SpecialRequirements = s.SpecialRequirements,
+                CreatedAt = s.CreatedAt,
+                CreatedByUserId = s.CreatedByUserId,
+                Applications = s.Applications
+                    .OrderByDescending(a => a.AppliedAt)
+                    .Select(a => new EventVolunteerServiceApplicationDto
+                    {
+                        Id = a.Id,
+                        EventVolunteerServiceId = a.EventVolunteerServiceId,
+                        UserId = a.UserId,
+                        UserName = a.User != null ? $"{a.User.FirstName} {a.User.LastName}".Trim() : "Unknown",
+                        UserEmail = a.User != null ? a.User.Email : string.Empty,
+                        StudentId = a.User != null ? a.User.StudentId : null,
+                        Notes = a.Notes,
+                        Status = a.Status,
+                        AppliedAt = a.AppliedAt,
+                        ReviewedByUserId = a.ReviewedByUserId,
+                        ReviewedAt = a.ReviewedAt
+                    })
+                    .ToList()
+            })
+            .ToListAsync();
+
+        return ServiceResult<List<EventVolunteerServiceDetailDto>>.Ok(services);
+    }
+
+    public async Task<ServiceResult<EventVolunteerServiceDetailDto>> CreateEventVolunteerServiceAsync(int eventId, CreateEventVolunteerServiceDto dto, int createdByUserId)
+    {
+        var eventFunction = await _context.EventFunctions
+            .FirstOrDefaultAsync(e => e.Id == eventId);
+
+        if (eventFunction == null)
+            return ServiceResult<EventVolunteerServiceDetailDto>.Fail("Event not found.");
+
+        if (string.IsNullOrWhiteSpace(dto.Title))
+            return ServiceResult<EventVolunteerServiceDetailDto>.Fail("Service title is required.");
+
+        if (dto.VolunteersNeeded < 1)
+            return ServiceResult<EventVolunteerServiceDetailDto>.Fail("Volunteers needed must be at least 1.");
+
+        var service = new EventVolunteerService
+        {
+            EventFunctionId = eventId,
+            ServiceType = string.IsNullOrWhiteSpace(dto.ServiceType) ? EventVolunteerServiceType.Other : dto.ServiceType.Trim(),
+            Title = dto.Title.Trim(),
+            Description = dto.Description?.Trim() ?? string.Empty,
+            VolunteersNeeded = dto.VolunteersNeeded,
+            VolunteersConfirmed = 0,
+            Status = EventVolunteerServiceStatus.Open,
+            StartTime = dto.StartTime,
+            EndTime = dto.EndTime,
+            EstimatedHours = dto.EstimatedHours,
+            SpecialRequirements = dto.SpecialRequirements?.Trim(),
+            CreatedByUserId = createdByUserId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.EventVolunteerServices.Add(service);
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<EventVolunteerServiceDetailDto>.Ok(new EventVolunteerServiceDetailDto
+        {
+            Id = service.Id,
+            EventFunctionId = service.EventFunctionId,
+            ServiceType = service.ServiceType,
+            Title = service.Title,
+            Description = service.Description,
+            VolunteersNeeded = service.VolunteersNeeded,
+            VolunteersConfirmed = service.VolunteersConfirmed,
+            Status = service.Status,
+            StartTime = service.StartTime,
+            EndTime = service.EndTime,
+            EstimatedHours = service.EstimatedHours,
+            SpecialRequirements = service.SpecialRequirements,
+            CreatedAt = service.CreatedAt,
+            CreatedByUserId = service.CreatedByUserId,
+            Applications = new List<EventVolunteerServiceApplicationDto>()
+        });
+    }
+
+    public async Task<ServiceResult> DeleteEventVolunteerServiceAsync(int serviceId)
+    {
+        var service = await _context.EventVolunteerServices
+            .FirstOrDefaultAsync(s => s.Id == serviceId);
+
+        if (service == null)
+            return ServiceResult.Fail("Volunteer service not found.");
+
+        _context.EventVolunteerServices.Remove(service);
+        await _context.SaveChangesAsync();
+        return ServiceResult.Ok("Volunteer service deleted successfully.");
+    }
+
+    public async Task<ServiceResult> ApplyForEventVolunteerServiceAsync(int serviceId, int userId, string? notes = null)
+    {
+        var service = await _context.EventVolunteerServices
+            .Include(s => s.Applications)
+            .FirstOrDefaultAsync(s => s.Id == serviceId);
+
+        if (service == null)
+            return ServiceResult.Fail("Volunteer service not found.");
+
+        if (service.Status != EventVolunteerServiceStatus.Open)
+            return ServiceResult.Fail("This volunteer service is no longer open.");
+
+        if (service.VolunteersConfirmed >= service.VolunteersNeeded)
+            return ServiceResult.Fail("This volunteer service is full.");
+
+        var existingApplication = service.Applications.FirstOrDefault(a => a.UserId == userId);
+
+        if (existingApplication != null)
+        {
+            if (existingApplication.Status == EventVolunteerApplicationStatus.Pending)
+                return ServiceResult.Fail("You already have a pending request for this service.");
+
+            if (existingApplication.Status == EventVolunteerApplicationStatus.Approved)
+                return ServiceResult.Fail("You are already approved for this service.");
+
+            existingApplication.Status = EventVolunteerApplicationStatus.Pending;
+            existingApplication.Notes = notes?.Trim();
+            existingApplication.AppliedAt = DateTime.UtcNow;
+            existingApplication.ReviewedByUserId = null;
+            existingApplication.ReviewedAt = null;
+        }
+        else
+        {
+            _context.EventVolunteerServiceApplications.Add(new EventVolunteerServiceApplication
+            {
+                EventVolunteerServiceId = serviceId,
+                UserId = userId,
+                Notes = notes?.Trim(),
+                Status = EventVolunteerApplicationStatus.Pending,
+                AppliedAt = DateTime.UtcNow
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        return ServiceResult.Ok("Volunteer service request submitted successfully. Awaiting review.");
+    }
+
+    public async Task<ServiceResult> ReviewEventVolunteerServiceApplicationAsync(int applicationId, bool approve, int reviewedByUserId)
+    {
+        var application = await _context.EventVolunteerServiceApplications
+            .Include(a => a.EventVolunteerService)
+            .FirstOrDefaultAsync(a => a.Id == applicationId);
+
+        if (application == null)
+            return ServiceResult.Fail("Volunteer service request not found.");
+
+        if (application.Status != EventVolunteerApplicationStatus.Pending)
+            return ServiceResult.Fail("Only pending volunteer service requests can be reviewed.");
+
+        var service = application.EventVolunteerService;
+        if (service == null)
+            return ServiceResult.Fail("Volunteer service not found.");
+
+        if (approve)
+        {
+            if (service.VolunteersConfirmed >= service.VolunteersNeeded)
+                return ServiceResult.Fail("Cannot approve request. Volunteer service is already full.");
+
+            application.Status = EventVolunteerApplicationStatus.Approved;
+            service.VolunteersConfirmed++;
+            if (service.VolunteersConfirmed >= service.VolunteersNeeded)
+            {
+                service.Status = EventVolunteerServiceStatus.Filled;
+            }
+        }
+        else
+        {
+            application.Status = EventVolunteerApplicationStatus.Rejected;
+        }
+
+        application.ReviewedByUserId = reviewedByUserId;
+        application.ReviewedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return ServiceResult.Ok(approve ? "Volunteer service request approved." : "Volunteer service request rejected.");
+    }
+
     #endregion
 
     #region Helpers

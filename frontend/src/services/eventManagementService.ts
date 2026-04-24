@@ -21,6 +21,11 @@ import type {
   ActivityParticipant,
   MyJoinRequestStatus,
   PublicVolunteerOpportunity,
+  EventVolunteerService,
+  EventVolunteerServiceDetail,
+  CreateEventVolunteerServicePayload,
+  ApplyForEventVolunteerServicePayload,
+  ReviewEventVolunteerServiceApplicationPayload,
 } from '../types/eventManagement';
 
 const BASE_URL = '/event-management';
@@ -104,6 +109,11 @@ export const eventManagementService = {
 
   getPublicEventById: async (eventId: number): Promise<PublicEvent> => {
     const response = await api.get(`${BASE_URL}/public/events/${eventId}`);
+    return response.data;
+  },
+
+  getPublicEventActivities: async (eventId: number): Promise<EventActivity[]> => {
+    const response = await api.get(`${BASE_URL}/public/events/${eventId}/activities`);
     return response.data;
   },
 
@@ -262,6 +272,41 @@ export const eventManagementService = {
 
   reviewVolunteerApplication: async (applicationId: number, approve: boolean): Promise<{ message: string }> => {
     const response = await api.post(`${BASE_URL}/volunteer-applications/${applicationId}/review`, { approve });
+    return response.data;
+  },
+
+  // Event-level Volunteer Services
+  getEventVolunteerServices: async (eventId: number): Promise<EventVolunteerServiceDetail[]> => {
+    const response = await api.get(`${BASE_URL}/events/${eventId}/volunteer-services`);
+    return response.data;
+  },
+
+  createEventVolunteerService: async (
+    eventId: number,
+    payload: CreateEventVolunteerServicePayload
+  ): Promise<EventVolunteerServiceDetail> => {
+    const response = await api.post(`${BASE_URL}/events/${eventId}/volunteer-services`, payload);
+    return response.data;
+  },
+
+  deleteEventVolunteerService: async (serviceId: number): Promise<{ message: string }> => {
+    const response = await api.delete(`${BASE_URL}/volunteer-services/${serviceId}`);
+    return response.data;
+  },
+
+  applyForEventVolunteerService: async (
+    serviceId: number,
+    payload: ApplyForEventVolunteerServicePayload
+  ): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/volunteer-services/${serviceId}/apply`, payload);
+    return response.data;
+  },
+
+  reviewEventVolunteerServiceApplication: async (
+    applicationId: number,
+    payload: ReviewEventVolunteerServiceApplicationPayload
+  ): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/volunteer-service-applications/${applicationId}/review`, payload);
     return response.data;
   },
 

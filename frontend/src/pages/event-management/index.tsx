@@ -23,8 +23,8 @@ import { DashboardOverview } from './pages/DashboardOverview';
 import { MemberManagement } from './pages/MemberManagement';
 import { EventsPage } from './pages/EventsPage';
 import { EventActivitiesPage } from './pages/EventActivitiesPage';
-import { VolunteersPage } from './pages/VolunteersPage';
 import { EventRequestsPage } from './pages/EventRequestsPage';
+import VolunteerServicesPage from './pages/VolunteerServicesPage';
 
 type PageKey = 'dashboard' | 'members' | 'events' | 'eventRequests' | 'volunteers' | 'activities';
 
@@ -33,7 +33,7 @@ const pageTitles: Record<PageKey, string> = {
   members: "Member Management",
   events: "Events",
   eventRequests: "Event Requests",
-  volunteers: "Volunteers",
+  volunteers: "Volunteer Services",
   activities: "Event Activities",
 };
 
@@ -134,20 +134,9 @@ function EventManagementDashboard() {
     }
   };
 
-  const handleUpdateFunction = async (eventId: number, payload: CreateEventFunctionPayload): Promise<EventFunctionDetail> => {
+  const handleUpdateFunction = async (eventId: number, payload: UpdateEventFunctionPayload): Promise<EventFunctionDetail> => {
     try {
-      const updatePayload: UpdateEventFunctionPayload = {
-        name: payload.name,
-        description: payload.description,
-        eventDate: payload.eventDate,
-        endDate: payload.endDate,
-        venue: payload.venue,
-        category: payload.category,
-        maxAttendees: payload.maxAttendees,
-        isFeatured: payload.isFeatured,
-        isPublic: payload.isPublic,
-      };
-      const updatedEvent = await eventManagementService.updateFunction(eventId, updatePayload);
+      const updatedEvent = await eventManagementService.updateFunction(eventId, payload);
       await loadAll();
       return updatedEvent;
     } catch (err: any) {
@@ -215,10 +204,6 @@ function EventManagementDashboard() {
   const handleViewVolunteers = (eventId: number) => {
     setSelectedEventId(eventId);
     setActiveItem('volunteers');
-  };
-
-  const handleSelectVolunteersEvent = (eventId: number | null) => {
-    setSelectedEventId(eventId);
   };
 
   const handleBackToEvents = () => {
@@ -327,14 +312,7 @@ function EventManagementDashboard() {
           </div>
         );
       case 'volunteers':
-        return (
-          <VolunteersPage
-            events={functions}
-            selectedEventId={selectedEventId}
-            onSelectEvent={handleSelectVolunteersEvent}
-            onManageActivities={handleViewActivities}
-          />
-        );
+        return <VolunteerServicesPage />;
       default:
         return null;
     }

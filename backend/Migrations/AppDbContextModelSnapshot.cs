@@ -94,6 +94,75 @@ namespace UniVerse.Api.Migrations
                     b.ToTable("activityparticipants", (string)null);
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.ActivityRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("ActivityCategory")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("ActivityName")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("ActivityType")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int?>("CreatedActivityId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EventFunctionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxParticipants")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewNotes")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ReviewedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedActivityId");
+
+                    b.HasIndex("EventFunctionId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.ToTable("ActivityRequests");
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.AiPosterDesign", b =>
                 {
                     b.Property<int>("Id")
@@ -944,6 +1013,9 @@ namespace UniVerse.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("EstimatedHours")
+                        .HasColumnType("int");
+
                     b.Property<int>("EventActivityId")
                         .HasColumnType("int");
 
@@ -954,6 +1026,9 @@ namespace UniVerse.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("varchar(300)");
+
+                    b.Property<string>("Purpose")
+                        .HasColumnType("longtext");
 
                     b.Property<string>("RoleName")
                         .IsRequired()
@@ -970,6 +1045,106 @@ namespace UniVerse.Api.Migrations
                     b.HasIndex("EventActivityId");
 
                     b.ToTable("eventvolunteeropportunities", (string)null);
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerService", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("EndTime")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("EstimatedHours")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EventFunctionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ServiceType")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("SpecialRequirements")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("StartTime")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("VolunteersConfirmed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VolunteersNeeded")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("EventFunctionId");
+
+                    b.ToTable("EventVolunteerServices");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerServiceApplication", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AppliedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EventVolunteerServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ReviewedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventVolunteerServiceId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("EventVolunteerServiceApplications");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.HeroLayout", b =>
@@ -2642,6 +2817,40 @@ namespace UniVerse.Api.Migrations
                     b.ToTable("tm_points", (string)null);
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.VolunteerOpportunityRequirement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int?>("EventVolunteerOpportunityId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsOptional")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("RequirementName")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("VolunteerOpportunityId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventVolunteerOpportunityId");
+
+                    b.ToTable("VolunteerOpportunityRequirements");
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.ActivityParticipant", b =>
                 {
                     b.HasOne("UniVerse.Api.Models.EventActivity", "EventActivity")
@@ -2659,6 +2868,37 @@ namespace UniVerse.Api.Migrations
                     b.Navigation("EventActivity");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.ActivityRequest", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.EventActivity", "CreatedActivity")
+                        .WithMany()
+                        .HasForeignKey("CreatedActivityId");
+
+                    b.HasOne("UniVerse.Api.Models.EventFunction", "EventFunction")
+                        .WithMany("ActivityRequests")
+                        .HasForeignKey("EventFunctionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId");
+
+                    b.Navigation("CreatedActivity");
+
+                    b.Navigation("EventFunction");
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("ReviewedByUser");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.AiPosterDesign", b =>
@@ -2798,6 +3038,50 @@ namespace UniVerse.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("EventActivity");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerService", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UniVerse.Api.Models.EventFunction", "EventFunction")
+                        .WithMany("VolunteerServices")
+                        .HasForeignKey("EventFunctionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("EventFunction");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerServiceApplication", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.EventVolunteerService", "EventVolunteerService")
+                        .WithMany("Applications")
+                        .HasForeignKey("EventVolunteerServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId");
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EventVolunteerService");
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.HeroLayout", b =>
@@ -3165,6 +3449,15 @@ namespace UniVerse.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("UniVerse.Api.Models.VolunteerOpportunityRequirement", b =>
+                {
+                    b.HasOne("UniVerse.Api.Models.EventVolunteerOpportunity", "EventVolunteerOpportunity")
+                        .WithMany("Requirements")
+                        .HasForeignKey("EventVolunteerOpportunityId");
+
+                    b.Navigation("EventVolunteerOpportunity");
+                });
+
             modelBuilder.Entity("UniVerse.Api.Models.Authentication.User", b =>
                 {
                     b.Navigation("ClubMemberships");
@@ -3186,10 +3479,21 @@ namespace UniVerse.Api.Migrations
                 {
                     b.Navigation("Activities");
 
+                    b.Navigation("ActivityRequests");
+
                     b.Navigation("Registrations");
+
+                    b.Navigation("VolunteerServices");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerOpportunity", b =>
+                {
+                    b.Navigation("Applications");
+
+                    b.Navigation("Requirements");
+                });
+
+            modelBuilder.Entity("UniVerse.Api.Models.EventVolunteerService", b =>
                 {
                     b.Navigation("Applications");
                 });

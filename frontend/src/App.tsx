@@ -37,6 +37,7 @@ import TeamDetailsPage from './pages/SportsHub/TeamDetailsPage';
 import PlayerPerformancePage from './pages/SportsHub/PlayerPerformancePage';
 import Gallery from './pages/Gallery';
 import Events from './pages/Events';
+import EventDetails from './pages/EventDetails';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import SupportTickets from './pages/SupportTickets';
@@ -213,6 +214,7 @@ function App() {
           <Route path="/sports/players/:playerId" element={<PlayerPerformancePage />} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/events" element={<Events />} />
+          <Route path="/events/:id" element={<EventDetails />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
 

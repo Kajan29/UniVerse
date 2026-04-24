@@ -96,6 +96,8 @@ public class EventFunction
     public User? CreatedByUser { get; set; }
     public ICollection<EventActivity> Activities { get; set; } = new List<EventActivity>();
     public ICollection<EventRegistration> Registrations { get; set; } = new List<EventRegistration>();
+    public ICollection<EventVolunteerService> VolunteerServices { get; set; } = new List<EventVolunteerService>();
+    public ICollection<ActivityRequest> ActivityRequests { get; set; } = new List<ActivityRequest>();
 }
 
 public class EventRegistration
@@ -164,11 +166,14 @@ public class EventVolunteerOpportunity
     public int NeededCount { get; set; }
     public int ConfirmedCount { get; set; }
     public string Status { get; set; } = VolunteerOpportunityStatus.Open;
+    public string? Purpose { get; set; } = string.Empty; // Purpose of the volunteer role
+    public int? EstimatedHours { get; set; } // Estimated hours for the volunteer role
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public EventActivity? EventActivity { get; set; }
     public ICollection<EventVolunteerApplication> Applications { get; set; } = new List<EventVolunteerApplication>();
+    public ICollection<VolunteerOpportunityRequirement> Requirements { get; set; } = new List<VolunteerOpportunityRequirement>();
 }
 
 public class EventVolunteerApplication
@@ -202,5 +207,128 @@ public class EventMemberRequest
 
     public User? User { get; set; }
     public User? RequestedByUser { get; set; }
+    public User? ReviewedByUser { get; set; }
+}
+
+// Activity Request Status
+public static class ActivityRequestStatus
+{
+    public const string Pending = "Pending";
+    public const string Approved = "Approved";
+    public const string Rejected = "Rejected";
+
+    public static readonly string[] All = { Pending, Approved, Rejected };
+}
+
+// Activity Request - User requests to create or suggest an activity
+public class ActivityRequest
+{
+    public int Id { get; set; }
+    public int EventFunctionId { get; set; }
+    public int RequestedByUserId { get; set; }
+    public string ActivityName { get; set; } = string.Empty;
+    public string ActivityCategory { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public string ActivityType { get; set; } = Models.ActivityType.Group; // Solo or Group
+    public int MaxParticipants { get; set; } = 0; // 0 = unlimited
+    public string Status { get; set; } = ActivityRequestStatus.Pending;
+    
+    public int? ReviewedByUserId { get; set; }
+    public string? ReviewNotes { get; set; }
+    public int? CreatedActivityId { get; set; } // References the EventActivity if approved
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReviewedAt { get; set; }
+
+    public EventFunction? EventFunction { get; set; }
+    public User? RequestedByUser { get; set; }
+    public User? ReviewedByUser { get; set; }
+    public EventActivity? CreatedActivity { get; set; }
+}
+
+// Volunteer Opportunity Requirement - Sub-forms for specific requirements
+public class VolunteerOpportunityRequirement
+{
+    public int Id { get; set; }
+    public int VolunteerOpportunityId { get; set; }
+    public string RequirementName { get; set; } = string.Empty; // e.g., "First Aid Certification", "Age 18+"
+    public string Description { get; set; } = string.Empty;
+    public string Type { get; set; } = "Skill"; // Skill, Certification, Age, Equipment, etc.
+    public bool IsOptional { get; set; } = false;
+
+    public EventVolunteerOpportunity? EventVolunteerOpportunity { get; set; }
+}
+
+// Event-Level Volunteer Service Status
+public static class EventVolunteerServiceStatus
+{
+    public const string Open = "Open";
+    public const string Closed = "Closed";
+    public const string Filled = "Filled";
+
+    public static readonly string[] All = { Open, Closed, Filled };
+}
+
+// Service Types for event volunteer needs
+public static class EventVolunteerServiceType
+{
+    public const string Security = "Security";
+    public const string Setup = "Setup & Logistics";
+    public const string Coordination = "Coordination";
+    public const string Registration = "Registration Desk";
+    public const string Catering = "Catering & Food";
+    public const string Technical = "Technical Support";
+    public const string Photography = "Photography & Media";
+    public const string Cleanup = "Cleanup & Teardown";
+    public const string Medical = "Medical Support";
+    public const string Transportation = "Transportation";
+    public const string Other = "Other";
+
+    public static readonly string[] All = {
+        Security, Setup, Coordination, Registration, Catering,
+        Technical, Photography, Cleanup, Medical, Transportation, Other
+    };
+}
+
+// Event-Level Volunteer Service Request
+public class EventVolunteerService
+{
+    public int Id { get; set; }
+    public int EventFunctionId { get; set; }
+    public string ServiceType { get; set; } = EventVolunteerServiceType.Other; // Security, Logistics, Setup, etc.
+    public string Title { get; set; } = string.Empty; // e.g., "Security Team Lead"
+    public string Description { get; set; } = string.Empty;
+    public int VolunteersNeeded { get; set; } // How many volunteers needed
+    public int VolunteersConfirmed { get; set; } = 0;
+    public string Status { get; set; } = EventVolunteerServiceStatus.Open;
+    public DateTime? StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+    public int? EstimatedHours { get; set; }
+    public string? SpecialRequirements { get; set; } // Requirements or qualifications needed
+    public int CreatedByUserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
+
+    public EventFunction? EventFunction { get; set; }
+    public User? CreatedByUser { get; set; }
+    public ICollection<EventVolunteerServiceApplication> Applications { get; set; } = new List<EventVolunteerServiceApplication>();
+}
+
+// Volunteer Application for Event Service
+public class EventVolunteerServiceApplication
+{
+    public int Id { get; set; }
+    public int EventVolunteerServiceId { get; set; }
+    public int UserId { get; set; }
+    public string? Notes { get; set; }
+    public string Status { get; set; } = EventVolunteerApplicationStatus.Pending; // Pending, Approved, Rejected
+    public DateTime AppliedAt { get; set; } = DateTime.UtcNow;
+    public int? ReviewedByUserId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+
+    public EventVolunteerService? EventVolunteerService { get; set; }
+    public User? User { get; set; }
     public User? ReviewedByUser { get; set; }
 }

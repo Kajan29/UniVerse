@@ -86,7 +86,11 @@ public class EventManagementController : ControllerBase
                 CurrentAttendees = f.Registrations.Count(r => r.Status == EventRegistrationStatus.Registered),
                 AvailableSeats = f.MaxAttendees > 0 ? f.MaxAttendees - f.Registrations.Count(r => r.Status == EventRegistrationStatus.Registered) : -1,
                 f.RegistrationRequired,
-                RegistrationOpen = f.Status == EventFunctionStatus.Open && (!f.RegistrationDeadline.HasValue || f.RegistrationDeadline.Value > now),
+                RegistrationOpen =
+                    f.RegistrationRequired &&
+                    (f.Status == EventFunctionStatus.Open || f.Status == EventFunctionStatus.Planning) &&
+                    (!f.RegistrationDeadline.HasValue || f.RegistrationDeadline.Value > now) &&
+                    (f.MaxAttendees == 0 || f.Registrations.Count(r => r.Status == EventRegistrationStatus.Registered) < f.MaxAttendees),
                 f.RegistrationDeadline,
                 f.IsFeatured
             })
@@ -119,6 +123,21 @@ public class EventManagementController : ControllerBase
         if (!result.Success)
             return NotFound(new { message = result.Message });
 
+        return Ok(result.Data);
+    }
+
+    [HttpGet("public/events/{eventId:int}/activities")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetPublicEventActivities(int eventId)
+    {
+        var eventExists = await _context.EventFunctions
+            .AsNoTracking()
+            .AnyAsync(f => f.Id == eventId && f.IsPublic && f.Status != EventFunctionStatus.Cancelled);
+
+        if (!eventExists)
+            return NotFound(new { message = "Event not found." });
+
+        var result = await _service.GetActivitiesAsync(eventId);
         return Ok(result.Data);
     }
 
@@ -714,6 +733,74 @@ public class EventManagementController : ControllerBase
         if (allowed is not null) return allowed;
 
         var result = await _service.ReviewVolunteerApplicationAsync(applicationId, dto.Approve, GetUserId());
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpGet("events/{eventId:int}/volunteer-services")]
+    [Authorize]
+    public async Task<IActionResult> GetEventVolunteerServices(int eventId)
+    {
+        var result = await _service.GetEventVolunteerServicesAsync(eventId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(result.Data);
+    }
+
+    [HttpPost("events/{eventId:int}/volunteer-services")]
+    [Authorize]
+    public async Task<IActionResult> CreateEventVolunteerService(int eventId, [FromBody] CreateEventVolunteerServiceDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Invalid volunteer service data." });
+
+        var result = await _service.CreateEventVolunteerServiceAsync(eventId, dto, GetUserId());
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(result.Data);
+    }
+
+    [HttpDelete("volunteer-services/{serviceId:int}")]
+    [Authorize]
+    public async Task<IActionResult> DeleteEventVolunteerService(int serviceId)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.DeleteEventVolunteerServiceAsync(serviceId);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpPost("volunteer-services/{serviceId:int}/apply")]
+    [Authorize]
+    public async Task<IActionResult> ApplyForEventVolunteerService(int serviceId, [FromBody] ApplyForEventVolunteerServiceDto? dto)
+    {
+        var userId = GetUserId();
+        if (userId <= 0)
+            return Unauthorized(new { message = "Invalid user context." });
+
+        var result = await _service.ApplyForEventVolunteerServiceAsync(serviceId, userId, dto?.Notes);
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+        return Ok(new { message = result.Message });
+    }
+
+    [HttpPost("volunteer-service-applications/{applicationId:int}/review")]
+    [Authorize]
+    public async Task<IActionResult> ReviewEventVolunteerServiceApplication(int applicationId, [FromBody] ReviewEventVolunteerServiceApplicationDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.ReviewEventVolunteerServiceApplicationAsync(applicationId, dto.Approve, GetUserId());
         if (!result.Success)
             return BadRequest(new { message = result.Message });
         return Ok(new { message = result.Message });

@@ -30,6 +30,10 @@ public class AppDbContext : DbContext
     public DbSet<EventMemberRequest> EventMemberRequests { get; set; }
     public DbSet<EventRegistration> EventRegistrations { get; set; }
     public DbSet<ActivityParticipant> ActivityParticipants { get; set; }
+    public DbSet<ActivityRequest> ActivityRequests { get; set; }
+    public DbSet<VolunteerOpportunityRequirement> VolunteerOpportunityRequirements { get; set; }
+    public DbSet<EventVolunteerService> EventVolunteerServices { get; set; }
+    public DbSet<EventVolunteerServiceApplication> EventVolunteerServiceApplications { get; set; }
     public DbSet<StudyRoomLayout> StudyRoomLayouts { get; set; }
     public DbSet<StudySeatBooking> StudySeatBookings { get; set; }
     public DbSet<StudySeatBookingReport> StudySeatBookingReports { get; set; }

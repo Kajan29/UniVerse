@@ -1,8 +1,13 @@
-import { useMemo, useState } from "react";
-import { CheckCircle2, Filter, Loader2, Search, UserRound, XCircle } from "lucide-react";
+import { useState, useMemo } from "react";
+import {
+  CheckCircle2, XCircle, Filter, Loader2, Search, UserRound,
+  AlertCircle, Clock, TrendingUp, Users, Sparkles, HandHeart,
+  Mail, Calendar, Phone, FileText
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "../../../utils/cn";
 import type { EventRegistrationRequest } from "../../../types/eventManagement";
 
 interface EventRequestsPageProps {
@@ -11,9 +16,67 @@ interface EventRequestsPageProps {
   onReview: (registrationId: number, approve: boolean) => Promise<void>;
 }
 
+interface UnifiedRequest {
+  id: number;
+  type: "registration" | "activity" | "volunteer" | "member";
+  eventName: string;
+  userName: string;
+  userEmail: string;
+  status: "Pending" | "Approved" | "Rejected";
+  requestedAt: Date;
+  details: any;
+}
+
+const requestTypeConfig = {
+  registration: {
+    icon: UserRound,
+    label: "Event Registration",
+    color: "bg-blue-100 text-blue-800 border-blue-200",
+    bgGradient: "from-blue-50 to-blue-100",
+  },
+  activity: {
+    icon: Sparkles,
+    label: "Activity Request",
+    color: "bg-purple-100 text-purple-800 border-purple-200",
+    bgGradient: "from-purple-50 to-purple-100",
+  },
+  volunteer: {
+    icon: HandHeart,
+    label: "Volunteer Application",
+    color: "bg-red-100 text-red-800 border-red-200",
+    bgGradient: "from-red-50 to-red-100",
+  },
+  member: {
+    icon: Users,
+    label: "Member Request",
+    color: "bg-green-100 text-green-800 border-green-200",
+    bgGradient: "from-green-50 to-green-100",
+  },
+};
+
+const statusConfig = {
+  Pending: {
+    icon: Clock,
+    label: "Pending Review",
+    color: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  },
+  Approved: {
+    icon: CheckCircle2,
+    label: "Approved",
+    color: "bg-green-100 text-green-800 border-green-200",
+  },
+  Rejected: {
+    icon: XCircle,
+    label: "Rejected",
+    color: "bg-red-100 text-red-800 border-red-200",
+  },
+};
+
 export const EventRequestsPage = ({ requests, loading, onReview }: EventRequestsPageProps) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<string>("All");
+  const [selectedType, setSelectedType] = useState<string>("All");
+  const [selectedStatus, setSelectedStatus] = useState<string>("All");
   const [reviewingId, setReviewingId] = useState<number | null>(null);
 
   const eventOptions = useMemo(() => {
@@ -26,6 +89,8 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
 
     return requests.filter((item) => {
       const eventMatch = selectedEvent === "All" || item.eventName === selectedEvent;
+      const typeMatch = selectedType === "All" || selectedType === "registration";
+      const statusMatch = selectedStatus === "All" || item.status === selectedStatus;
       const searchMatch =
         !query ||
         item.userName.toLowerCase().includes(query) ||
@@ -33,9 +98,20 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
         (item.studentId ?? "").toLowerCase().includes(query) ||
         item.eventName.toLowerCase().includes(query);
 
-      return eventMatch && searchMatch;
+      return eventMatch && typeMatch && statusMatch && searchMatch;
     });
-  }, [requests, searchQuery, selectedEvent]);
+  }, [requests, searchQuery, selectedEvent, selectedType, selectedStatus]);
+
+  const stats = useMemo(() => {
+    return {
+      total: requests.length,
+      pending: requests.filter((r) => r.status === "Pending").length,
+      approved: requests.filter((r) => r.status === "Approved").length,
+      rejected: requests.filter((r) => r.status === "Rejected").length,
+      uniqueStudents: new Set(requests.map((item) => item.userId)).size,
+      uniqueEvents: new Set(requests.map((item) => item.eventId)).size,
+    };
+  }, [requests]);
 
   const handleReview = async (registrationId: number, approve: boolean) => {
     setReviewingId(registrationId);
@@ -48,71 +124,137 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-foreground">Event Request Management</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Review student requests for event participation and accept or reject each request.
-        </p>
+        <h1 className="text-3xl font-bold text-gray-900">Request Management</h1>
+        <p className="text-gray-600 mt-1">Unified dashboard for all event-related requests and applications</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Pending Requests</p>
-            <p className="text-3xl font-bold text-amber-600 mt-2">{requests.length}</p>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-blue-700 font-semibold uppercase">Total Requests</p>
+                <p className="text-2xl font-bold text-blue-900 mt-1">{stats.total}</p>
+              </div>
+              <TrendingUp size={28} className="text-blue-400" />
+            </div>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Unique Students</p>
-            <p className="text-3xl font-bold text-violet-600 mt-2">
-              {new Set(requests.map((item) => item.userId)).size}
-            </p>
+
+        <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-yellow-700 font-semibold uppercase">Pending</p>
+                <p className="text-2xl font-bold text-yellow-900 mt-1">{stats.pending}</p>
+              </div>
+              <Clock size={28} className="text-yellow-400" />
+            </div>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Events With Requests</p>
-            <p className="text-3xl font-bold text-blue-600 mt-2">
-              {new Set(requests.map((item) => item.eventId)).size}
-            </p>
+
+        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-green-700 font-semibold uppercase">Approved</p>
+                <p className="text-2xl font-bold text-green-900 mt-1">{stats.approved}</p>
+              </div>
+              <CheckCircle2 size={28} className="text-green-400" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-red-700 font-semibold uppercase">Rejected</p>
+                <p className="text-2xl font-bold text-red-900 mt-1">{stats.rejected}</p>
+              </div>
+              <XCircle size={28} className="text-red-400" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-purple-700 font-semibold uppercase">Students</p>
+                <p className="text-2xl font-bold text-purple-900 mt-1">{stats.uniqueStudents}</p>
+              </div>
+              <Users size={28} className="text-purple-400" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-indigo-50 to-indigo-100 border-indigo-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-indigo-700 font-semibold uppercase">Events</p>
+                <p className="text-2xl font-bold text-indigo-900 mt-1">{stats.uniqueEvents}</p>
+              </div>
+              <Calendar size={28} className="text-indigo-400" />
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by student, email, ID, or event"
-            className="w-full h-10 pl-10 pr-3 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-          />
-        </div>
+      {/* Filters */}
+      <Card>
+        <CardContent className="p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by name, email, ID..."
+                className="w-full h-10 pl-10 pr-3 border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
+              />
+            </div>
 
-        <div className="relative sm:w-64">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <select
-            value={selectedEvent}
-            onChange={(e) => setSelectedEvent(e.target.value)}
-            className="w-full h-10 pl-10 pr-3 border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
-          >
-            {eventOptions.map((option) => (
-              <option key={option} value={option}>
-                {option === "All" ? "All Events" : option}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+            <div className="relative">
+              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <select
+                value={selectedEvent}
+                onChange={(e) => setSelectedEvent(e.target.value)}
+                className="w-full h-10 pl-10 pr-3 border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
+              >
+                {eventOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option === "All" ? "All Events" : option}
+                  </option>
+                ))}
+              </select>
+            </div>
 
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="h-10 px-3 border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
+            >
+              <option value="All">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Requests List */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <UserRound className="h-5 w-5 text-violet-600" />
-            Pending Event Requests
-            <Badge className="bg-amber-100 text-amber-700 border-amber-200 ml-1">{filteredRequests.length}</Badge>
+            Event Requests
+            <Badge className="bg-violet-100 text-violet-700 border-violet-200 ml-1">{filteredRequests.length}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>

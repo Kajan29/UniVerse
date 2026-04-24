@@ -8,7 +8,7 @@ import { SectionLabel, SectionHeading } from "@/components/landing/SectionCompon
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { eventManagementService } from "@/services/eventManagementService";
-import type { PublicEvent, PublicVolunteerOpportunity } from "@/types/eventManagement";
+import type { EventVolunteerServiceDetail, PublicEvent } from "@/types/eventManagement";
 import { useAuth } from "@/context/AuthContext";
 import JoinEventTeam from "@/components/events/JoinEventTeam";
 
@@ -101,7 +101,7 @@ const Events = () => {
   const [registering, setRegistering] = useState<number | null>(null);
   const [volunteerModalOpen, setVolunteerModalOpen] = useState(false);
   const [volunteerEvent, setVolunteerEvent] = useState<PublicEvent | null>(null);
-  const [volunteerRoles, setVolunteerRoles] = useState<PublicVolunteerOpportunity[]>([]);
+  const [volunteerRoles, setVolunteerRoles] = useState<EventVolunteerServiceDetail[]>([]);
   const [selectedOpportunityId, setSelectedOpportunityId] = useState("");
   const [volunteerNotes, setVolunteerNotes] = useState("");
   const [volunteerLoading, setVolunteerLoading] = useState(false);
@@ -181,9 +181,9 @@ const Events = () => {
     try {
       await eventManagementService.registerForEvent(eventId);
       await loadEvents();
-      alert("Event request submitted. Wait for Event Management approval.");
+      alert("Event registration submitted. Wait for Event Management approval.");
     } catch (err: any) {
-      alert(err?.response?.data?.message || "Failed to register.");
+      alert(err?.response?.data?.message || "Failed to register for the event.");
     } finally {
       setRegistering(null);
     }
@@ -205,13 +205,16 @@ const Events = () => {
     setVolunteerSuccess("");
 
     try {
-      const roles = await eventManagementService.getPublicVolunteerOpportunities(event.id);
-      setVolunteerRoles(roles);
-      if (roles.length > 0) {
-        setSelectedOpportunityId(String(roles[0].id));
+      const services = await eventManagementService.getEventVolunteerServices(event.id);
+      const openServices = services.filter(
+        (service) => service.status === "Open" && service.volunteersConfirmed < service.volunteersNeeded
+      );
+      setVolunteerRoles(openServices);
+      if (openServices.length > 0) {
+        setSelectedOpportunityId(String(openServices[0].id));
       }
     } catch (err: any) {
-      setVolunteerError(err?.response?.data?.message || "Failed to load volunteer roles.");
+      setVolunteerError(err?.response?.data?.message || "Failed to load volunteer services.");
     } finally {
       setVolunteerLoading(false);
     }
@@ -228,7 +231,9 @@ const Events = () => {
     setVolunteerSuccess("");
 
     try {
-      await eventManagementService.applyForVolunteer(Number(selectedOpportunityId), volunteerNotes.trim() || undefined);
+      await eventManagementService.applyForEventVolunteerService(Number(selectedOpportunityId), {
+        notes: volunteerNotes.trim() || undefined,
+      });
       setVolunteerSuccess("Volunteer request submitted. Wait for approval from Event Management leadership.");
       setVolunteerNotes("");
     } catch (err: any) {
@@ -374,11 +379,13 @@ const Events = () => {
                                 : "text-destructive"
                             }`}>
                               <Users className="h-3 w-3" />
-                              {event.availableSeats === -1
-                                ? "Open registration"
-                                : event.availableSeats > 0
-                                  ? `${event.availableSeats} seats left`
-                                  : "Registration closed"}
+                              {!event.registrationOpen
+                                ? "Registration closed"
+                                : event.availableSeats === -1
+                                  ? "Registration open"
+                                  : event.availableSeats > 0
+                                    ? `${event.availableSeats} seats left`
+                                    : "Registration closed"}
                             </span>
                           ) : (
                             <span className="text-xs font-semibold text-muted-foreground">Free entry</span>
@@ -400,7 +407,7 @@ const Events = () => {
                               {registering === event.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
                               ) : (
-                                <>Request Join <ArrowRight className="h-3 w-3 ml-1" /></>
+                                <>Register Event <ArrowRight className="h-3 w-3 ml-1" /></>
                               )}
                             </Button>
                           ) : (
@@ -434,7 +441,11 @@ const Events = () => {
                   <div className="grid lg:grid-cols-2">
                     <div className="p-8 lg:p-12 flex flex-col justify-center">
                       <span className="text-xs font-bold text-success bg-success/10 px-3 py-1 rounded-full w-fit mb-4">
-                        {featuredEvent.registrationOpen ? "Registrations Open" : "Coming Soon"}
+                        {featuredEvent.registrationRequired
+                          ? featuredEvent.registrationOpen
+                            ? "Registrations Open"
+                            : "Registration Closed"
+                          : "Free Entry"}
                       </span>
                       <h3 className="text-2xl md:text-3xl font-bold font-display text-foreground mb-2">
                         {featuredEvent.name}
@@ -480,7 +491,7 @@ const Events = () => {
                             {registering === featuredEvent.id ? (
                               <Loader2 className="h-5 w-5 animate-spin mr-2" />
                             ) : null}
-                            Send Event Request <ArrowRight className="h-4 w-4 ml-2" />
+                            Register Event <ArrowRight className="h-4 w-4 ml-2" />
                           </Button>
                         ) : (
                           <Button size="lg" asChild>
@@ -591,7 +602,7 @@ const Events = () => {
                         >
                           {volunteerRoles.map((role) => (
                             <option key={role.id} value={String(role.id)}>
-                              {role.activityName} - {role.roleName} ({role.availableSlots} slots)
+                              {role.title} - {role.serviceType} ({Math.max(0, role.volunteersNeeded - role.volunteersConfirmed)} slots)
                             </option>
                           ))}
                         </select>

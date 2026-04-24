@@ -93,6 +93,8 @@ public class EventVolunteerOpportunityDto
     public int NeededCount { get; set; }
     public int ConfirmedCount { get; set; }
     public string Status { get; set; } = string.Empty;
+    public string? Purpose { get; set; }
+    public int? EstimatedHours { get; set; }
 }
 
 public class EventFunctionDetailDto
@@ -398,6 +400,104 @@ public class EventRegistrationResponseDto
     public DateTime RegisteredAt { get; set; }
 }
 
+// Activity Request DTOs
+public class ActivityRequestDto
+{
+    public int Id { get; set; }
+    public int EventFunctionId { get; set; }
+    public string EventName { get; set; } = string.Empty;
+    public int RequestedByUserId { get; set; }
+    public string RequestedByUserName { get; set; } = string.Empty;
+    public string RequestedByUserEmail { get; set; } = string.Empty;
+    public string ActivityName { get; set; } = string.Empty;
+    public string ActivityCategory { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public string ActivityType { get; set; } = "Group";
+    public int MaxParticipants { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? ReviewNotes { get; set; }
+    public int? ReviewedByUserId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class CreateActivityRequestDto
+{
+    [Required]
+    [MaxLength(120)]
+    public string ActivityName { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(80)]
+    public string ActivityCategory { get; set; } = string.Empty;
+
+    [MaxLength(400)]
+    public string Description { get; set; } = string.Empty;
+
+    [Required]
+    public DateTime StartTime { get; set; }
+
+    [Required]
+    public DateTime EndTime { get; set; }
+
+    [MaxLength(20)]
+    public string ActivityType { get; set; } = "Group";
+
+    [Range(0, 1000)]
+    public int MaxParticipants { get; set; } = 0;
+}
+
+public class ReviewActivityRequestDto
+{
+    [Required]
+    public bool Approve { get; set; }
+
+    [MaxLength(400)]
+    public string? ReviewNotes { get; set; }
+}
+
+// Volunteer Opportunity Requirement DTOs
+public class VolunteerOpportunityRequirementDto
+{
+    public int Id { get; set; }
+    public string RequirementName { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public bool IsOptional { get; set; }
+}
+
+public class CreateVolunteerRequirementDto
+{
+    [Required]
+    [MaxLength(120)]
+    public string RequirementName { get; set; } = string.Empty;
+
+    [MaxLength(300)]
+    public string Description { get; set; } = string.Empty;
+
+    [MaxLength(30)]
+    public string Type { get; set; } = "Skill";
+
+    public bool IsOptional { get; set; } = false;
+}
+
+// Updated Volunteer Opportunity DTO with requirements
+public class EventVolunteerOpportunityDetailDto : EventVolunteerOpportunityDto
+{
+    public string? Purpose { get; set; }
+    public int? EstimatedHours { get; set; }
+    public List<VolunteerOpportunityRequirementDto> Requirements { get; set; } = new();
+}
+
+public class CreateVolunteerOpportunityDetailDto : CreateVolunteerOpportunityDto
+{
+    public string? Purpose { get; set; }
+    public int? EstimatedHours { get; set; }
+    public List<CreateVolunteerRequirementDto> Requirements { get; set; } = new();
+}
+
 public class MarkAttendanceDto
 {
     [Required]
@@ -466,6 +566,108 @@ public class ApplyForVolunteerDto
 }
 
 public class ReviewVolunteerApplicationDto
+{
+    [Required]
+    public bool Approve { get; set; }
+}
+
+// Event-Level Volunteer Service DTOs
+public class EventVolunteerServiceDto
+{
+    public int Id { get; set; }
+    public int EventFunctionId { get; set; }
+    public string ServiceType { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public int VolunteersNeeded { get; set; }
+    public int VolunteersConfirmed { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime? StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+    public int? EstimatedHours { get; set; }
+    public string? SpecialRequirements { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int CreatedByUserId { get; set; }
+}
+
+public class EventVolunteerServiceDetailDto : EventVolunteerServiceDto
+{
+    public List<EventVolunteerServiceApplicationDto> Applications { get; set; } = new();
+}
+
+public class CreateEventVolunteerServiceDto
+{
+    [Required]
+    [MaxLength(50)]
+    public string ServiceType { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(100)]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string Description { get; set; } = string.Empty;
+
+    [Required]
+    [Range(1, 1000)]
+    public int VolunteersNeeded { get; set; }
+
+    public DateTime? StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+
+    [Range(1, 200)]
+    public int? EstimatedHours { get; set; }
+
+    [MaxLength(400)]
+    public string? SpecialRequirements { get; set; }
+}
+
+public class UpdateEventVolunteerServiceDto
+{
+    [MaxLength(100)]
+    public string? Title { get; set; }
+
+    [MaxLength(500)]
+    public string? Description { get; set; }
+
+    [Range(1, 1000)]
+    public int? VolunteersNeeded { get; set; }
+
+    public DateTime? StartTime { get; set; }
+    public DateTime? EndTime { get; set; }
+
+    [Range(1, 200)]
+    public int? EstimatedHours { get; set; }
+
+    [MaxLength(400)]
+    public string? SpecialRequirements { get; set; }
+
+    [MaxLength(20)]
+    public string? Status { get; set; }
+}
+
+public class EventVolunteerServiceApplicationDto
+{
+    public int Id { get; set; }
+    public int EventVolunteerServiceId { get; set; }
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string UserEmail { get; set; } = string.Empty;
+    public string? StudentId { get; set; }
+    public string? Notes { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime AppliedAt { get; set; }
+    public int? ReviewedByUserId { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+}
+
+public class ApplyForEventVolunteerServiceDto
+{
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
+public class ReviewEventVolunteerServiceApplicationDto
 {
     [Required]
     public bool Approve { get; set; }

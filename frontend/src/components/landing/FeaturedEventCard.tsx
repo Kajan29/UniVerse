@@ -88,6 +88,7 @@ const FeaturedEventCard = () => {
 
   const seatsInfo = (() => {
     if (!featuredEvent.registrationRequired) return null;
+    if (!featuredEvent.registrationOpen) return { label: "Registration closed", color: "text-red-600" };
     if (featuredEvent.availableSeats === -1) return { label: "Unlimited spots", color: "text-green-600" };
     if (featuredEvent.availableSeats === 0) return { label: "Fully booked", color: "text-red-500" };
     return { label: `${featuredEvent.availableSeats} spots left`, color: "text-blue-600" };
@@ -116,9 +117,13 @@ const FeaturedEventCard = () => {
               <div className="absolute inset-y-0 left-0 w-1 bg-primary" />
 
               {/* Status badge */}
-              {featuredEvent.registrationOpen && !isPast ? (
+              {featuredEvent.registrationRequired && featuredEvent.registrationOpen && !isPast ? (
                 <span className="inline-flex items-center rounded-full bg-success/15 px-4 py-1.5 text-sm font-semibold text-success self-start">
                   Registrations Open
+                </span>
+              ) : featuredEvent.registrationRequired && !isPast ? (
+                <span className="inline-flex items-center rounded-full bg-red-50 px-4 py-1.5 text-sm font-semibold text-red-700 self-start">
+                  Registration Closed
                 </span>
               ) : isPast ? (
                 <span className="inline-flex items-center rounded-full bg-muted px-4 py-1.5 text-sm font-semibold text-muted-foreground self-start">
@@ -192,14 +197,14 @@ const FeaturedEventCard = () => {
               {/* CTA */}
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  to="/events"
+                  to={`/events/${featuredEvent.id}`}
                   className="inline-flex items-center gap-2 rounded-xl bg-primary px-7 py-3.5 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                 >
-                  {featuredEvent.registrationOpen && !isPast ? "Register Now" : "View Event"}
+                  {featuredEvent.registrationRequired && featuredEvent.registrationOpen && !isPast ? "Register Now" : "View Event"}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  to="/events"
+                  to={`/events/${featuredEvent.id}`}
                   className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-6 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-muted"
                 >
                   <HandHeart className="h-4 w-4 text-green-600" />

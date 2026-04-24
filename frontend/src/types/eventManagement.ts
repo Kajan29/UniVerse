@@ -299,6 +299,83 @@ export const EVENT_STATUSES = [
   'Cancelled'
 ] as const;
 
+// Activity Request Types
+export interface ActivityRequestDto {
+  id: number;
+  eventFunctionId: number;
+  eventName: string;
+  requestedByUserId: number;
+  requestedByUserName: string;
+  requestedByUserEmail: string;
+  activityName: string;
+  activityCategory: string;
+  description: string;
+  startTime: string;
+  endTime: string;
+  activityType: 'Group' | 'Single';
+  maxParticipants: number;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  reviewNotes?: string;
+  reviewedByUserId?: number;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface CreateActivityRequestPayload {
+  activityName: string;
+  activityCategory: string;
+  description: string;
+  startTime: string;
+  endTime: string;
+  activityType: 'Group' | 'Single';
+  maxParticipants: number;
+}
+
+export interface ReviewActivityRequestPayload {
+  approve: boolean;
+  reviewNotes?: string;
+}
+
+// Volunteer Opportunity Requirement Types
+export interface VolunteerOpportunityRequirement {
+  id?: number;
+  requirementName: string;
+  description: string;
+  type: 'Skill' | 'Certification' | 'Age' | 'Equipment' | 'Experience' | 'Other';
+  isOptional: boolean;
+}
+
+export interface VolunteerOpportunityRequirementDto {
+  id: number;
+  requirementName: string;
+  description: string;
+  type: string;
+  isOptional: boolean;
+}
+
+export interface CreateVolunteerRequirementPayload {
+  requirementName: string;
+  description: string;
+  type: string;
+  isOptional: boolean;
+}
+
+// Enhanced Volunteer Opportunity Types
+export interface EventVolunteerOpportunityDetail extends EventVolunteerOpportunity {
+  purpose?: string;
+  estimatedHours?: number;
+  requirements?: VolunteerOpportunityRequirementDto[];
+}
+
+export interface CreateVolunteerOpportunityDetailPayload {
+  roleName: string;
+  notes: string;
+  neededCount: number;
+  purpose?: string;
+  estimatedHours?: number;
+  requirements?: CreateVolunteerRequirementPayload[];
+}
+
 export const ACTIVITY_TYPES = [
   'Group',
   'Single'
@@ -326,4 +403,86 @@ export interface MyJoinRequestStatus {
   requestStatus?: string;
   requestedAt?: string;
   reason?: string;
+}
+
+// Event-Level Volunteer Service Types
+export const EVENT_VOLUNTEER_SERVICE_TYPES = [
+  'Security',
+  'Setup & Logistics',
+  'Coordination',
+  'Registration Desk',
+  'Catering & Food',
+  'Technical Support',
+  'Photography & Media',
+  'Cleanup & Teardown',
+  'Medical Support',
+  'Transportation',
+  'Other'
+] as const;
+
+export type EventVolunteerServiceType = typeof EVENT_VOLUNTEER_SERVICE_TYPES[number];
+
+export interface EventVolunteerService {
+  id: number;
+  eventFunctionId: number;
+  serviceType: EventVolunteerServiceType;
+  title: string;
+  description: string;
+  volunteersNeeded: number;
+  volunteersConfirmed: number;
+  status: 'Open' | 'Closed' | 'Filled';
+  startTime?: string;
+  endTime?: string;
+  estimatedHours?: number;
+  specialRequirements?: string;
+  createdAt: string;
+  createdByUserId: number;
+}
+
+export interface EventVolunteerServiceDetail extends EventVolunteerService {
+  applications: EventVolunteerServiceApplication[];
+}
+
+export interface EventVolunteerServiceApplication {
+  id: number;
+  eventVolunteerServiceId: number;
+  userId: number;
+  userName: string;
+  userEmail: string;
+  studentId?: string;
+  notes?: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  appliedAt: string;
+  reviewedByUserId?: number;
+  reviewedAt?: string;
+}
+
+export interface CreateEventVolunteerServicePayload {
+  serviceType: EventVolunteerServiceType;
+  title: string;
+  description: string;
+  volunteersNeeded: number;
+  startTime?: string;
+  endTime?: string;
+  estimatedHours?: number;
+  specialRequirements?: string;
+}
+
+export interface UpdateEventVolunteerServicePayload {
+  title?: string;
+  description?: string;
+  volunteersNeeded?: number;
+  startTime?: string;
+  endTime?: string;
+  estimatedHours?: number;
+  specialRequirements?: string;
+  status?: 'Open' | 'Closed' | 'Filled';
+}
+
+export interface ApplyForEventVolunteerServicePayload {
+  notes?: string;
+}
+
+export interface ReviewEventVolunteerServiceApplicationPayload {
+  approve: boolean;
 }
