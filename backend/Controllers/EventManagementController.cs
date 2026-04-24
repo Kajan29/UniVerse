@@ -417,7 +417,7 @@ public class EventManagementController : ControllerBase
         var allowed = await EnsureEventLeaderOrAdminAsync();
         if (allowed is not null) return allowed;
 
-        var result = await _service.ReviewRegistrationRequestAsync(registrationId, dto.Approve, GetUserId());
+        var result = await _service.ReviewRegistrationRequestAsync(registrationId, dto, GetUserId());
         if (!result.Success)
             return BadRequest(new { message = result.Message });
 
@@ -732,7 +732,7 @@ public class EventManagementController : ControllerBase
         var allowed = await EnsureEventLeaderOrAdminAsync();
         if (allowed is not null) return allowed;
 
-        var result = await _service.ReviewVolunteerApplicationAsync(applicationId, dto.Approve, GetUserId());
+        var result = await _service.ReviewVolunteerApplicationAsync(applicationId, dto, GetUserId());
         if (!result.Success)
             return BadRequest(new { message = result.Message });
         return Ok(new { message = result.Message });
@@ -800,7 +800,7 @@ public class EventManagementController : ControllerBase
         var allowed = await EnsureEventLeaderOrAdminAsync();
         if (allowed is not null) return allowed;
 
-        var result = await _service.ReviewEventVolunteerServiceApplicationAsync(applicationId, dto.Approve, GetUserId());
+        var result = await _service.ReviewEventVolunteerServiceApplicationAsync(applicationId, dto, GetUserId());
         if (!result.Success)
             return BadRequest(new { message = result.Message });
         return Ok(new { message = result.Message });

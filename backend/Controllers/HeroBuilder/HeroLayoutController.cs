@@ -40,9 +40,7 @@ public class HeroLayoutController : ControllerBase
     public async Task<IActionResult> GetActiveLayout()
     {
         var layout = await _layoutService.GetActiveLayoutAsync();
-        return layout == null
-            ? NotFound(new { message = "No active layout found" })
-            : Ok(layout);
+        return Ok(layout);
     }
 
     [HttpGet("display-config")]

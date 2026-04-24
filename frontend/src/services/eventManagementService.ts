@@ -15,6 +15,7 @@ import type {
   EventRegistrationRequest,
   EventRegistrationResponse,
   EventRegistrationStatusResponse,
+  EventReviewPayload,
   EventActivity,
   CreateEventActivityPayload,
   UpdateEventActivityPayload,
@@ -88,8 +89,8 @@ export const eventManagementService = {
     return response.data;
   },
 
-  reviewRegistrationRequest: async (registrationId: number, approve: boolean): Promise<{ message: string }> => {
-    const response = await api.post(`${BASE_URL}/registrations/${registrationId}/review`, { approve });
+  reviewRegistrationRequest: async (registrationId: number, payload: EventReviewPayload): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/registrations/${registrationId}/review`, payload);
     return response.data;
   },
 
@@ -270,8 +271,8 @@ export const eventManagementService = {
     return response.data;
   },
 
-  reviewVolunteerApplication: async (applicationId: number, approve: boolean): Promise<{ message: string }> => {
-    const response = await api.post(`${BASE_URL}/volunteer-applications/${applicationId}/review`, { approve });
+  reviewVolunteerApplication: async (applicationId: number, payload: EventReviewPayload): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/volunteer-applications/${applicationId}/review`, payload);
     return response.data;
   },
 

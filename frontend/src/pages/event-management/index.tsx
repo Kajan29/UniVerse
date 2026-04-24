@@ -4,6 +4,7 @@ import { cn } from '../../utils/cn';
 import eventManagementService from '../../services/eventManagementService';
 import type {
   EventRegistrationRequest,
+  EventReviewPayload,
   EventClubMember,
   EventDashboardStats,
   EventFunctionListItem,
@@ -186,9 +187,9 @@ function EventManagementDashboard() {
     }
   };
 
-  const handleReviewRegistrationRequest = async (registrationId: number, approve: boolean) => {
+  const handleReviewRegistrationRequest = async (registrationId: number, payload: EventReviewPayload) => {
     try {
-      await eventManagementService.reviewRegistrationRequest(registrationId, approve);
+      await eventManagementService.reviewRegistrationRequest(registrationId, payload);
       await loadAll();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to review event request.');

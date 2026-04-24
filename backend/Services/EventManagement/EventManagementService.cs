@@ -1,19 +1,26 @@
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.EventManagement;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.Models;
 using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Services.Auth;
+using UniVerse.Api.Services.Email;
+using UniVerse.Api.Services.Notifications;
 
 namespace UniVerse.Api.Services.EventManagement;
 
 public class EventManagementService : IEventManagementService
 {
     private readonly AppDbContext _context;
+    private readonly INotificationService _notificationService;
+    private readonly IEmailService _emailService;
 
-    public EventManagementService(AppDbContext context)
+    public EventManagementService(AppDbContext context, INotificationService notificationService, IEmailService emailService)
     {
         _context = context;
+        _notificationService = notificationService;
+        _emailService = emailService;
     }
 
     #region Dashboard
@@ -367,6 +374,28 @@ public class EventManagementService : IEventManagementService
 
         await _context.SaveChangesAsync();
 
+        var user = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user != null)
+        {
+            await NotifyEventLeadershipAsync(new NotificationMessageDto
+            {
+                Type = "event-registration-request-submitted",
+                Title = "New event registration request",
+                Message = $"{FormatUserName(user)} requested to join {function.Name}.",
+                Data = new
+                {
+                    registrationId = existingReg.Id,
+                    eventId = function.Id,
+                    eventName = function.Name,
+                    userId = user.Id,
+                    requestType = "registration"
+                }
+            });
+        }
+
         return ServiceResult<EventRegistrationResponseDto>.Ok(new EventRegistrationResponseDto
         {
             RegistrationId = existingReg.Id,
@@ -428,10 +457,11 @@ public class EventManagementService : IEventManagementService
         return ServiceResult<List<EventRegistrationRequestItemDto>>.Ok(requests);
     }
 
-    public async Task<ServiceResult> ReviewRegistrationRequestAsync(int registrationId, bool approve, int reviewedByUserId)
+    public async Task<ServiceResult> ReviewRegistrationRequestAsync(int registrationId, ReviewEventRegistrationRequestDto dto, int reviewedByUserId)
     {
         var registration = await _context.EventRegistrations
             .Include(r => r.EventFunction)
+            .Include(r => r.User)
             .FirstOrDefaultAsync(r => r.Id == registrationId);
 
         if (registration == null)
@@ -444,7 +474,7 @@ public class EventManagementService : IEventManagementService
         if (eventFunction == null)
             return ServiceResult.Fail("Event not found for this request.");
 
-        if (approve)
+        if (dto.Approve)
         {
             if (eventFunction.MaxAttendees > 0)
             {
@@ -464,7 +494,48 @@ public class EventManagementService : IEventManagementService
 
         registration.AttendedAt = null;
         await _context.SaveChangesAsync();
-        return ServiceResult.Ok(approve ? "Event request approved." : "Event request rejected.");
+
+        if (registration.User != null)
+        {
+            await _notificationService.NotifyUserAsync(registration.UserId, new NotificationMessageDto
+            {
+                Type = dto.Approve ? "event-registration-approved" : "event-registration-rejected",
+                Title = dto.Approve ? "Event registration approved" : "Event registration rejected",
+                Message = BuildReviewNotificationMessage(
+                    dto.Approve,
+                    $"{eventFunction.Name} registration",
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.ReviewMessage),
+                Data = new
+                {
+                    registrationId = registration.Id,
+                    eventId = eventFunction.Id,
+                    eventName = eventFunction.Name,
+                    approved = dto.Approve,
+                    meetingTime = dto.MeetingTime,
+                    meetingLocation = dto.MeetingLocation,
+                    reviewMessage = dto.ReviewMessage
+                }
+            });
+
+            if (!string.IsNullOrWhiteSpace(registration.User.Email))
+            {
+                await _emailService.SendEventRequestReviewEmailAsync(
+                    registration.User.Email,
+                    registration.User.FirstName,
+                    eventFunction.Name,
+                    "event registration",
+                    dto.Approve,
+                    dto.ReviewMessage,
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.MeetingNotes,
+                    dto.ArrivalInstructions);
+            }
+        }
+
+        return ServiceResult.Ok(dto.Approve ? "Event request approved." : "Event request rejected.");
     }
 
     public async Task<ServiceResult<List<EventRegistrationDto>>> GetEventRegistrationsAsync(int eventId)
@@ -1248,6 +1319,8 @@ public class EventManagementService : IEventManagementService
     {
         var opportunity = await _context.EventVolunteerOpportunities
             .Include(v => v.Applications)
+            .Include(v => v.EventActivity)
+                .ThenInclude(a => a!.EventFunction)
             .FirstOrDefaultAsync(v => v.Id == opportunityId);
 
         if (opportunity == null)
@@ -1292,13 +1365,39 @@ public class EventManagementService : IEventManagementService
             opportunity.Status = VolunteerOpportunityStatus.Open;
 
         await _context.SaveChangesAsync();
+
+        var user = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user != null)
+        {
+            await NotifyEventLeadershipAsync(new NotificationMessageDto
+            {
+                Type = "event-volunteer-request-submitted",
+                Title = "New volunteer application",
+                Message = $"{FormatUserName(user)} applied for {opportunity.RoleName} in {opportunity.EventActivity?.Name ?? "an activity"}.",
+                Data = new
+                {
+                    opportunityId = opportunity.Id,
+                    activityId = opportunity.EventActivityId,
+                    eventId = opportunity.EventActivity?.EventFunctionId,
+                    requestType = "activity-volunteer",
+                    userId = user.Id
+                }
+            });
+        }
+
         return ServiceResult.Ok("Volunteer request submitted successfully. Awaiting review.");
     }
 
-    public async Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, bool approve, int reviewedByUserId)
+    public async Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, ReviewVolunteerApplicationDto dto, int reviewedByUserId)
     {
         var application = await _context.EventVolunteerApplications
             .Include(a => a.EventVolunteerOpportunity)
+                .ThenInclude(v => v!.EventActivity)
+                    .ThenInclude(a => a!.EventFunction)
+            .Include(a => a.User)
             .FirstOrDefaultAsync(a => a.Id == applicationId);
 
         if (application == null)
@@ -1311,7 +1410,7 @@ public class EventManagementService : IEventManagementService
         if (opportunity == null)
             return ServiceResult.Fail("Volunteer role not found.");
 
-        if (approve)
+        if (dto.Approve)
         {
             if (opportunity.ConfirmedCount >= opportunity.NeededCount)
                 return ServiceResult.Fail("Cannot approve request. Volunteer role is already full.");
@@ -1332,7 +1431,54 @@ public class EventManagementService : IEventManagementService
         application.ReviewedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
-        return ServiceResult.Ok(approve ? "Volunteer request approved." : "Volunteer request rejected.");
+
+        if (application.User != null)
+        {
+            var eventName = opportunity.EventActivity?.EventFunction?.Name ?? "the event";
+            var requestLabel = $"{opportunity.RoleName} volunteer role";
+
+            await _notificationService.NotifyUserAsync(application.UserId, new NotificationMessageDto
+            {
+                Type = dto.Approve ? "activity-volunteer-approved" : "activity-volunteer-rejected",
+                Title = dto.Approve ? "Volunteer request approved" : "Volunteer request rejected",
+                Message = BuildReviewNotificationMessage(
+                    dto.Approve,
+                    requestLabel,
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.ReviewMessage),
+                Data = new
+                {
+                    applicationId = application.Id,
+                    eventId = opportunity.EventActivity?.EventFunctionId,
+                    eventName,
+                    activityId = opportunity.EventActivityId,
+                    activityName = opportunity.EventActivity?.Name,
+                    roleName = opportunity.RoleName,
+                    approved = dto.Approve,
+                    meetingTime = dto.MeetingTime,
+                    meetingLocation = dto.MeetingLocation,
+                    reviewMessage = dto.ReviewMessage
+                }
+            });
+
+            if (!string.IsNullOrWhiteSpace(application.User.Email))
+            {
+                await _emailService.SendEventRequestReviewEmailAsync(
+                    application.User.Email,
+                    application.User.FirstName,
+                    eventName,
+                    requestLabel,
+                    dto.Approve,
+                    dto.ReviewMessage,
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.MeetingNotes,
+                    dto.ArrivalInstructions);
+            }
+        }
+
+        return ServiceResult.Ok(dto.Approve ? "Volunteer request approved." : "Volunteer request rejected.");
     }
 
     public async Task<ServiceResult<List<EventVolunteerServiceDetailDto>>> GetEventVolunteerServicesAsync(int eventId)
@@ -1461,6 +1607,7 @@ public class EventManagementService : IEventManagementService
     {
         var service = await _context.EventVolunteerServices
             .Include(s => s.Applications)
+            .Include(s => s.EventFunction)
             .FirstOrDefaultAsync(s => s.Id == serviceId);
 
         if (service == null)
@@ -1501,13 +1648,38 @@ public class EventManagementService : IEventManagementService
         }
 
         await _context.SaveChangesAsync();
+
+        var user = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user != null)
+        {
+            await NotifyEventLeadershipAsync(new NotificationMessageDto
+            {
+                Type = "event-service-request-submitted",
+                Title = "New volunteer service request",
+                Message = $"{FormatUserName(user)} applied for {service.Title} in {service.EventFunction?.Name ?? "an event"}.",
+                Data = new
+                {
+                    serviceId = service.Id,
+                    eventId = service.EventFunctionId,
+                    eventName = service.EventFunction?.Name,
+                    requestType = "event-volunteer-service",
+                    userId = user.Id
+                }
+            });
+        }
+
         return ServiceResult.Ok("Volunteer service request submitted successfully. Awaiting review.");
     }
 
-    public async Task<ServiceResult> ReviewEventVolunteerServiceApplicationAsync(int applicationId, bool approve, int reviewedByUserId)
+    public async Task<ServiceResult> ReviewEventVolunteerServiceApplicationAsync(int applicationId, ReviewEventVolunteerServiceApplicationDto dto, int reviewedByUserId)
     {
         var application = await _context.EventVolunteerServiceApplications
             .Include(a => a.EventVolunteerService)
+                .ThenInclude(s => s!.EventFunction)
+            .Include(a => a.User)
             .FirstOrDefaultAsync(a => a.Id == applicationId);
 
         if (application == null)
@@ -1520,7 +1692,7 @@ public class EventManagementService : IEventManagementService
         if (service == null)
             return ServiceResult.Fail("Volunteer service not found.");
 
-        if (approve)
+        if (dto.Approve)
         {
             if (service.VolunteersConfirmed >= service.VolunteersNeeded)
                 return ServiceResult.Fail("Cannot approve request. Volunteer service is already full.");
@@ -1541,12 +1713,117 @@ public class EventManagementService : IEventManagementService
         application.ReviewedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
-        return ServiceResult.Ok(approve ? "Volunteer service request approved." : "Volunteer service request rejected.");
+
+        if (application.User != null)
+        {
+            var eventName = service.EventFunction?.Name ?? "the event";
+
+            await _notificationService.NotifyUserAsync(application.UserId, new NotificationMessageDto
+            {
+                Type = dto.Approve ? "event-service-request-approved" : "event-service-request-rejected",
+                Title = dto.Approve ? "Volunteer service request approved" : "Volunteer service request rejected",
+                Message = BuildReviewNotificationMessage(
+                    dto.Approve,
+                    service.Title,
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.ReviewMessage),
+                Data = new
+                {
+                    applicationId = application.Id,
+                    serviceId = service.Id,
+                    eventId = service.EventFunctionId,
+                    eventName,
+                    serviceTitle = service.Title,
+                    approved = dto.Approve,
+                    meetingTime = dto.MeetingTime,
+                    meetingLocation = dto.MeetingLocation,
+                    reviewMessage = dto.ReviewMessage
+                }
+            });
+
+            if (!string.IsNullOrWhiteSpace(application.User.Email))
+            {
+                await _emailService.SendEventRequestReviewEmailAsync(
+                    application.User.Email,
+                    application.User.FirstName,
+                    eventName,
+                    service.Title,
+                    dto.Approve,
+                    dto.ReviewMessage,
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.MeetingNotes,
+                    dto.ArrivalInstructions);
+            }
+        }
+
+        return ServiceResult.Ok(dto.Approve ? "Volunteer service request approved." : "Volunteer service request rejected.");
     }
 
     #endregion
 
     #region Helpers
+
+    private async Task NotifyEventLeadershipAsync(NotificationMessageDto notification)
+    {
+        var leadershipUserIds = await _context.ClubMemberships
+            .AsNoTracking()
+            .Where(m =>
+                m.ClubType == Clubs.EventManagement &&
+                m.IsActive &&
+                (m.Position == ClubPositions.President ||
+                 m.Position == ClubPositions.VicePresident ||
+                 m.Position == ClubPositions.Secretary ||
+                 m.Position == ClubPositions.Treasurer))
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToListAsync();
+
+        foreach (var userId in leadershipUserIds)
+        {
+            await _notificationService.NotifyUserAsync(userId, notification);
+        }
+    }
+
+    private static string FormatUserName(User user)
+    {
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
+        return string.IsNullOrWhiteSpace(fullName) ? user.Email : fullName;
+    }
+
+    private static string BuildReviewNotificationMessage(
+        bool approved,
+        string requestLabel,
+        DateTime? meetingTime,
+        string? meetingLocation,
+        string? reviewMessage)
+    {
+        var statusLead = approved
+            ? $"Your {requestLabel} was approved."
+            : $"Your {requestLabel} was rejected.";
+
+        var details = new List<string>();
+
+        if (approved && meetingTime.HasValue)
+        {
+            details.Add($"Meeting: {meetingTime.Value:MMMM dd, yyyy 'at' HH:mm} UTC");
+        }
+
+        if (approved && !string.IsNullOrWhiteSpace(meetingLocation))
+        {
+            details.Add($"Location: {meetingLocation.Trim()}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(reviewMessage))
+        {
+            details.Add(reviewMessage.Trim());
+        }
+
+        return details.Count == 0
+            ? statusLead
+            : $"{statusLead} {string.Join(" ", details)}";
+    }
 
     private static string? ValidateFunctionFields(
         string? name,

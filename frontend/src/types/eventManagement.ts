@@ -268,6 +268,15 @@ export interface EventRegistrationStatusResponse {
   status?: string;
 }
 
+export interface EventReviewPayload {
+  approve: boolean;
+  reviewMessage?: string;
+  meetingTime?: string;
+  meetingLocation?: string;
+  meetingNotes?: string;
+  arrivalInstructions?: string;
+}
+
 export interface PublicVolunteerOpportunity {
   id: number;
   activityId: number;
@@ -485,4 +494,9 @@ export interface ApplyForEventVolunteerServicePayload {
 
 export interface ReviewEventVolunteerServiceApplicationPayload {
   approve: boolean;
+  reviewMessage?: string;
+  meetingTime?: string;
+  meetingLocation?: string;
+  meetingNotes?: string;
+  arrivalInstructions?: string;
 }

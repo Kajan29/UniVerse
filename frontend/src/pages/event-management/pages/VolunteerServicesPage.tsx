@@ -23,11 +23,13 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import eventManagementService from '@/services/eventManagementService';
 import {
+  EventReviewPayload,
   EVENT_VOLUNTEER_SERVICE_TYPES,
   EventFunctionListItem,
   EventVolunteerServiceDetail,
   EventVolunteerServiceType,
 } from '@/types/eventManagement';
+import EventApprovalDialog from '../components/EventApprovalDialog';
 
 type DraftServiceItem = {
   id: string;
@@ -69,6 +71,8 @@ export default function VolunteerServicesPage() {
   const [draftServices, setDraftServices] = useState<DraftServiceItem[]>([createDraftItem()]);
 
   const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{ applicationId: number; label: string } | null>(null);
+  const [reviewApprove, setReviewApprove] = useState(true);
 
   const selectedEventName = useMemo(
     () => events.find((e) => String(e.id) === selectedEventId)?.name ?? 'Event',
@@ -239,14 +243,17 @@ export default function VolunteerServicesPage() {
     }
   };
 
-  const handleReviewApplication = async (applicationId: number, approve: boolean) => {
-    setReviewingId(applicationId);
+  const handleReviewApplication = async (payload: EventReviewPayload) => {
+    if (!reviewTarget) return;
+
+    setReviewingId(reviewTarget.applicationId);
     setError('');
     setSuccess('');
     try {
-      await eventManagementService.reviewEventVolunteerServiceApplication(applicationId, { approve });
-      setSuccess(approve ? 'Volunteer request approved.' : 'Volunteer request rejected.');
+      await eventManagementService.reviewEventVolunteerServiceApplication(reviewTarget.applicationId, payload);
+      setSuccess(payload.approve ? 'Volunteer request approved.' : 'Volunteer request rejected.');
       await loadServices(Number(selectedEventId));
+      setReviewTarget(null);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to review volunteer request.');
     } finally {
@@ -673,7 +680,13 @@ export default function VolunteerServicesPage() {
                             <Button
                               size="sm"
                               className="flex-1"
-                              onClick={() => handleReviewApplication(app.id, true)}
+                              onClick={() => {
+                                setReviewTarget({
+                                  applicationId: app.id,
+                                  label: `${app.userName} - ${selectedService.title}`,
+                                });
+                                setReviewApprove(true);
+                              }}
                               disabled={reviewingId === app.id}
                             >
                               Approve
@@ -682,7 +695,13 @@ export default function VolunteerServicesPage() {
                               size="sm"
                               variant="outline"
                               className="flex-1"
-                              onClick={() => handleReviewApplication(app.id, false)}
+                              onClick={() => {
+                                setReviewTarget({
+                                  applicationId: app.id,
+                                  label: `${app.userName} - ${selectedService.title}`,
+                                });
+                                setReviewApprove(false);
+                              }}
                               disabled={reviewingId === app.id}
                             >
                               Reject
@@ -738,6 +757,19 @@ export default function VolunteerServicesPage() {
           )}
         </div>
       </div>
+
+      <EventApprovalDialog
+        open={reviewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReviewTarget(null);
+          }
+        }}
+        targetLabel={reviewTarget?.label ?? 'Volunteer request'}
+        approve={reviewApprove}
+        submitting={reviewTarget !== null && reviewingId === reviewTarget.applicationId}
+        onSubmit={handleReviewApplication}
+      />
     </div>
   );
 }

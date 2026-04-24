@@ -1,65 +1,75 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Clock, Calendar, MapPin, Users, Loader2, AlertCircle, HandHeart, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  Clock,
+  HandHeart,
+  Loader2,
+  MapPin,
+  Users,
+  X,
+} from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import HeroSection from "@/components/landing/HeroSection";
-import { SectionLabel, SectionHeading } from "@/components/landing/SectionComponents";
+import { SectionHeading, SectionLabel } from "@/components/landing/SectionComponents";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { eventManagementService } from "@/services/eventManagementService";
 import type { EventVolunteerServiceDetail, PublicEvent } from "@/types/eventManagement";
 import { useAuth } from "@/context/AuthContext";
 import JoinEventTeam from "@/components/events/JoinEventTeam";
+import EventRelatedPages from "@/components/events/EventRelatedPages";
 
-// Skeleton components for loading states
 const EventCardSkeleton = () => (
-  <div className="bg-card rounded-xl overflow-hidden shadow-card">
-    <Skeleton className="h-44 w-full rounded-none" />
-    <div className="p-5">
-      <Skeleton className="h-5 w-20 rounded-full" />
-      <Skeleton className="mt-2 h-5 w-full" />
-      <Skeleton className="mt-1 h-5 w-3/4" />
-      <Skeleton className="mt-2 h-4 w-1/2" />
-      <div className="flex items-center justify-between mt-4">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-8 w-20 rounded-md" />
+  <div className="overflow-hidden rounded-[28px] border border-border bg-card shadow-sm">
+    <Skeleton className="h-52 w-full rounded-none" />
+    <div className="p-6">
+      <Skeleton className="h-6 w-32 rounded-full" />
+      <Skeleton className="mt-4 h-7 w-full" />
+      <Skeleton className="mt-2 h-7 w-2/3" />
+      <Skeleton className="mt-4 h-4 w-3/4" />
+      <div className="mt-5 flex justify-between">
+        <Skeleton className="h-8 w-28 rounded-full" />
+        <Skeleton className="h-9 w-24 rounded-xl" />
       </div>
     </div>
   </div>
 );
 
 const FilterSkeleton = () => (
-  <div className="flex flex-wrap gap-2 mb-8">
-    {[1, 2, 3, 4, 5].map((i) => (
-      <Skeleton key={i} className="h-10 w-24 rounded-full" />
-    ))}
+  <div className="mb-10 rounded-[28px] border border-border bg-card p-5 shadow-sm">
+    <Skeleton className="h-5 w-24 rounded-full" />
+    <Skeleton className="mt-4 h-10 w-72" />
+    <Skeleton className="mt-3 h-4 w-full max-w-2xl" />
+    <div className="mt-6 flex flex-wrap gap-2">
+      {[1, 2, 3, 4, 5].map((item) => (
+        <Skeleton key={item} className="h-10 w-24 rounded-full" />
+      ))}
+    </div>
   </div>
 );
 
 const FeaturedEventSkeleton = () => (
-  <section className="py-16 bg-surface">
+  <section className="bg-surface py-16">
     <div className="container mx-auto px-4">
-      <div className="bg-card rounded-xl overflow-hidden shadow-card border-l-4 border-l-primary">
+      <div className="overflow-hidden rounded-[32px] border border-border bg-card shadow-xl">
         <div className="grid lg:grid-cols-2">
           <div className="p-8 lg:p-12">
-            <Skeleton className="h-6 w-36 rounded-full" />
+            <Skeleton className="h-6 w-32 rounded-full" />
+            <Skeleton className="mt-4 h-4 w-28 rounded-full" />
             <Skeleton className="mt-4 h-10 w-3/4" />
-            <Skeleton className="mt-2 h-10 w-1/2" />
-            <Skeleton className="mt-4 h-5 w-full" />
-            <Skeleton className="mt-2 h-5 w-4/5" />
-            <div className="flex items-center gap-4 mt-4">
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="h-5 w-32" />
-            </div>
-            <div className="flex gap-6 mt-6">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-16 w-16" />
+            <Skeleton className="mt-3 h-5 w-full" />
+            <Skeleton className="mt-2 h-5 w-5/6" />
+            <div className="mt-6 flex gap-4">
+              {[1, 2, 3].map((item) => (
+                <Skeleton key={item} className="h-20 w-20 rounded-2xl" />
               ))}
             </div>
-            <Skeleton className="mt-6 h-12 w-40 rounded-lg" />
           </div>
-          <Skeleton className="h-64 lg:h-auto rounded-none" />
+          <Skeleton className="h-72 rounded-none lg:h-auto" />
         </div>
       </div>
     </div>
@@ -67,18 +77,18 @@ const FeaturedEventSkeleton = () => (
 );
 
 const PastEventsSkeleton = () => (
-  <section className="py-16 bg-surface">
+  <section className="bg-surface py-16">
     <div className="container mx-auto px-4">
-      <Skeleton className="h-4 w-16 mb-2" />
-      <Skeleton className="h-8 w-32 mb-8" />
+      <Skeleton className="mb-4 h-5 w-20 rounded-full" />
+      <Skeleton className="mb-8 h-10 w-48" />
       <div className="space-y-3">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="bg-card rounded-lg p-4 flex items-center justify-between shadow-card">
+        {[1, 2, 3].map((item) => (
+          <div key={item} className="flex items-center justify-between rounded-[24px] border border-border bg-card p-4 shadow-sm">
             <div className="flex items-center gap-4">
-              <Skeleton className="w-12 h-12 rounded-lg" />
+              <Skeleton className="h-14 w-14 rounded-2xl" />
               <div>
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="mt-1 h-3 w-32" />
+                <Skeleton className="h-5 w-52" />
+                <Skeleton className="mt-2 h-4 w-64" />
               </div>
             </div>
             <Skeleton className="h-4 w-24" />
@@ -130,6 +140,7 @@ const Events = () => {
   const loadData = async () => {
     setLoading(true);
     setError("");
+
     try {
       const [eventsData, categoriesData] = await Promise.all([
         eventManagementService.getPublicEvents(),
@@ -140,7 +151,6 @@ const Events = () => {
       setCategories(["All", ...categoriesData]);
       isInitialLoadCompleted.current = true;
 
-      // Load non-critical sections after the main events grid is visible.
       void Promise.allSettled([
         eventManagementService.getFeaturedEvents(),
         eventManagementService.getPastEvents(5),
@@ -207,7 +217,7 @@ const Events = () => {
     try {
       const services = await eventManagementService.getEventVolunteerServices(event.id);
       const openServices = services.filter(
-        (service) => service.status === "Open" && service.volunteersConfirmed < service.volunteersNeeded
+        (service) => service.status === "Open" && service.volunteersConfirmed < service.volunteersNeeded,
       );
       setVolunteerRoles(openServices);
       if (openServices.length > 0) {
@@ -256,11 +266,20 @@ const Events = () => {
   const getCountdown = (dateStr: string) => {
     const diff = new Date(dateStr).getTime() - Date.now();
     if (diff <= 0) return null;
+
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
     const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
     const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    return { days: String(days).padStart(2, "0"), hours: String(hours).padStart(2, "0"), mins: String(mins).padStart(2, "0") };
+
+    return {
+      days: String(days).padStart(2, "0"),
+      hours: String(hours).padStart(2, "0"),
+      mins: String(mins).padStart(2, "0"),
+    };
   };
+
+  const resolveEventImage = (event: PublicEvent) =>
+    event.thumbnailUrl || event.imageUrl || "/images/events-hero.jpg";
 
   const featuredEvent = featuredEvents[0];
   const countdown = featuredEvent ? getCountdown(featuredEvent.eventDate) : null;
@@ -271,9 +290,11 @@ const Events = () => {
 
       <HeroSection
         backgroundImage="/images/events-hero.jpg"
+        overlayClass="bg-gradient-to-br from-slate-950/85 via-slate-900/75 to-amber-950/75"
         title="University Events"
-        subtitle="Register, participate, and stay updated"
+        subtitle="Register, participate, volunteer, and stay connected with everything happening on campus."
         breadcrumb={{ label: "Home", current: "Events" }}
+        minHeight="min-h-[62vh]"
       >
         <div className="flex max-w-md">
           <input
@@ -281,21 +302,20 @@ const Events = () => {
             placeholder="Search events..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 bg-primary-foreground/10 border border-primary-foreground/20 rounded-l-full px-5 py-3 text-primary-foreground text-sm placeholder:text-primary-foreground/40"
+            className="flex-1 rounded-l-full border border-primary-foreground/20 bg-primary-foreground/10 px-5 py-3 text-sm text-primary-foreground placeholder:text-primary-foreground/40"
           />
-          <Button className="rounded-r-full rounded-l-none px-6">Search</Button>
+          <Button className="rounded-l-none rounded-r-full px-6">Search</Button>
         </div>
       </HeroSection>
 
-      {/* Loading State with Skeletons */}
       {loading && (
         <>
-          <section className="py-16 bg-background">
+          <section className="bg-background py-16">
             <div className="container mx-auto px-4">
               <FilterSkeleton />
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <EventCardSkeleton key={i} />
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((item) => (
+                  <EventCardSkeleton key={item} />
                 ))}
               </div>
             </div>
@@ -306,8 +326,8 @@ const Events = () => {
       )}
 
       {error && !loading && (
-        <div className="py-12 container mx-auto px-4">
-          <div className="flex items-center gap-3 bg-destructive/10 border border-destructive/30 text-destructive rounded-lg px-4 py-3">
+        <div className="container mx-auto px-4 py-12">
+          <div className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive">
             <AlertCircle className="h-5 w-5" />
             <span>{error}</span>
             <Button variant="outline" size="sm" onClick={loadData} className="ml-auto">
@@ -319,65 +339,102 @@ const Events = () => {
 
       {!loading && !error && (
         <>
-          {/* Filters + Grid */}
-          <section className="py-16 bg-background">
+          <section className="bg-background py-16">
             <div className="container mx-auto px-4">
-              <div className="flex flex-wrap gap-2 mb-8">
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setActiveFilter(cat)}
-                    className={`px-5 py-2 rounded-full text-sm font-semibold transition-all
-                      ${activeFilter === cat ? "bg-primary text-primary-foreground" : "bg-surface text-foreground hover:bg-primary/10"}`}
-                  >
-                    {cat}
-                  </button>
-                ))}
+              <div className="mb-10 rounded-[28px] border border-border bg-gradient-to-br from-amber-50 via-white to-slate-50 p-5 shadow-sm">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <SectionLabel label="Discover" />
+                    <SectionHeading className="text-2xl md:text-3xl">Upcoming Event Lineup</SectionHeading>
+                    <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground md:text-base">
+                      Filter the latest campus programs, open the full event detail page, or send a volunteer request if you want to help.
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-amber-100 bg-white px-5 py-4 shadow-sm">
+                    <p className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Results</p>
+                    <p className="mt-2 text-3xl font-bold text-foreground">{events.length}</p>
+                    <p className="text-sm text-muted-foreground">events in view</p>
+                  </div>
+                </div>
+
+                <div className="mt-6 flex flex-wrap gap-2">
+                  {categories.map((category) => (
+                    <button
+                      key={category}
+                      onClick={() => setActiveFilter(category)}
+                      className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${
+                        activeFilter === category
+                          ? "bg-primary text-primary-foreground shadow-md"
+                          : "bg-white text-foreground shadow-sm hover:bg-primary/10"
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {events.length === 0 ? (
-                <div className="text-center py-16 bg-surface rounded-xl">
-                  <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-foreground mb-2">No Events Found</h3>
-                  <p className="text-muted-foreground text-sm">
+                <div className="rounded-[28px] bg-surface py-16 text-center">
+                  <Calendar className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+                  <h3 className="mb-2 text-lg font-semibold text-foreground">No Events Found</h3>
+                  <p className="text-sm text-muted-foreground">
                     {search ? "Try a different search term." : "Check back later for upcoming events."}
                   </p>
                 </div>
               ) : (
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {events.map((event) => (
-                    <div key={event.id} className="bg-card rounded-xl overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all">
+                    <div
+                      key={event.id}
+                      className="group overflow-hidden rounded-[28px] border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
+                    >
                       <div
-                        className="relative h-44 bg-cover bg-center bg-muted"
-                        style={{ backgroundImage: event.imageUrl ? `url('${event.thumbnailUrl || event.imageUrl}')` : `url('/images/event-default.jpg')` }}
+                        className="relative h-52 bg-cover bg-center bg-muted"
+                        style={{ backgroundImage: `url('${resolveEventImage(event)}')` }}
                       >
-                        <div className="absolute top-3 left-3 bg-primary text-primary-foreground text-xs font-bold px-3 py-1.5 rounded-lg">
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/10 to-transparent" />
+                        <div className="absolute left-4 top-4 rounded-2xl bg-white/95 px-3 py-2 text-xs font-bold text-slate-900 shadow-sm">
                           {formatDate(event.eventDate)}
                         </div>
                         {event.isFeatured && (
-                          <div className="absolute top-3 right-3 bg-yellow-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+                          <div className="absolute right-4 top-4 rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-slate-900 shadow-sm">
                             Featured
                           </div>
                         )}
+                        <div className="absolute bottom-4 left-4 right-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-900">
+                              {event.category}
+                            </span>
+                            <span className="rounded-full bg-slate-900/75 px-3 py-1 text-xs font-medium text-white backdrop-blur">
+                              {event.registrationRequired ? "Registration Event" : "Open Access"}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="p-5">
-                        <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                          {event.category}
-                        </span>
-                        <h4 className="font-semibold text-foreground mt-2 font-sans line-clamp-2">{event.name}</h4>
 
-                        <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                          <MapPin className="h-3 w-3" />
+                      <div className="p-6">
+                        <h4 className="line-clamp-2 font-sans text-xl font-semibold text-foreground">{event.name}</h4>
+                        <p className="mt-3 line-clamp-2 text-sm leading-7 text-muted-foreground">
+                          {event.description || "Join this university event and explore activities, registrations, and volunteer roles."}
+                        </p>
+
+                        <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+                          <MapPin className="h-4 w-4" />
                           <span className="truncate">{event.venue}</span>
                         </div>
 
-                        <div className="flex items-center justify-between mt-4">
+                        <div className="mt-5 flex items-center justify-between gap-3">
                           {event.registrationRequired ? (
-                            <span className={`text-xs font-semibold flex items-center gap-1 ${
-                              event.registrationOpen && event.availableSeats !== 0
-                                ? "text-success"
-                                : "text-destructive"
-                            }`}>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                                event.registrationOpen && event.availableSeats !== 0
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-red-50 text-red-700"
+                              }`}
+                            >
                               <Users className="h-3 w-3" />
                               {!event.registrationOpen
                                 ? "Registration closed"
@@ -396,32 +453,35 @@ const Events = () => {
                           </Button>
                         </div>
 
-                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {event.registrationRequired ? (
                             <Button
                               size="sm"
                               onClick={() => handleRegister(event.id)}
                               disabled={registering === event.id || !event.registrationOpen || event.availableSeats === 0}
-                              className="w-full"
+                              className="w-full rounded-xl"
                             >
                               {registering === event.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
                               ) : (
-                                <>Register Event <ArrowRight className="h-3 w-3 ml-1" /></>
+                                <>
+                                  Register Event <ArrowRight className="ml-1 h-3 w-3" />
+                                </>
                               )}
                             </Button>
                           ) : (
-                            <Button size="sm" variant="outline" className="w-full" asChild>
+                            <Button size="sm" variant="outline" className="w-full rounded-xl" asChild>
                               <Link to={`/events/${event.id}`}>View Details</Link>
                             </Button>
                           )}
+
                           <Button
                             size="sm"
                             variant="outline"
-                            className="w-full border-green-200 text-green-700 hover:bg-green-50"
+                            className="w-full rounded-xl border-green-200 text-green-700 hover:bg-green-50"
                             onClick={() => openVolunteerRequestModal(event)}
                           >
-                            <HandHeart className="h-3.5 w-3.5 mr-1.5" />
+                            <HandHeart className="mr-1.5 h-3.5 w-3.5" />
                             Volunteer Request
                           </Button>
                         </div>
@@ -433,48 +493,48 @@ const Events = () => {
             </div>
           </section>
 
-          {/* Featured Event */}
           {featuredEvent && (
-            <section className="py-16 bg-surface">
+            <section className="bg-surface py-16">
               <div className="container mx-auto px-4">
-                <div className="bg-card rounded-xl overflow-hidden shadow-card border-l-4 border-l-primary">
+                <div className="overflow-hidden rounded-[32px] border border-border bg-card shadow-xl">
                   <div className="grid lg:grid-cols-2">
-                    <div className="p-8 lg:p-12 flex flex-col justify-center">
-                      <span className="text-xs font-bold text-success bg-success/10 px-3 py-1 rounded-full w-fit mb-4">
+                    <div className="flex flex-col justify-center bg-gradient-to-br from-white via-amber-50/60 to-slate-50 p-8 lg:p-12">
+                      <span className="mb-4 w-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                         {featuredEvent.registrationRequired
                           ? featuredEvent.registrationOpen
                             ? "Registrations Open"
                             : "Registration Closed"
                           : "Free Entry"}
                       </span>
-                      <h3 className="text-2xl md:text-3xl font-bold font-display text-foreground mb-2">
+                      <SectionLabel label="Featured Event" />
+                      <h3 className="mb-3 text-2xl font-bold font-display text-foreground md:text-4xl">
                         {featuredEvent.name}
                       </h3>
-                      <p className="text-muted-foreground text-sm mb-4 line-clamp-3">
+                      <p className="mb-5 text-sm leading-7 text-muted-foreground md:text-base">
                         {featuredEvent.description || "Join us for this exciting university event!"}
                       </p>
 
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
-                        <span className="flex items-center gap-1">
+                      <div className="mb-6 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                        <span className="flex items-center gap-1 rounded-full bg-white px-4 py-2 shadow-sm">
                           <Calendar className="h-4 w-4" />
                           {formatFullDate(featuredEvent.eventDate)}
                         </span>
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1 rounded-full bg-white px-4 py-2 shadow-sm">
                           <MapPin className="h-4 w-4" />
                           {featuredEvent.venue}
                         </span>
                       </div>
 
                       {countdown && (
-                        <div className="flex gap-6 mb-6">
+                        <div className="mb-6 flex gap-4">
                           {[
                             { label: "Days", value: countdown.days },
                             { label: "Hours", value: countdown.hours },
-                            { label: "Mins", value: countdown.mins }
-                          ].map((t) => (
-                            <div key={t.label} className="text-center">
-                              <div className="text-3xl font-bold text-primary font-display">{t.value}</div>
-                              <div className="text-xs text-muted-foreground">{t.label}</div>
+                            { label: "Mins", value: countdown.mins },
+                          ].map((item) => (
+                            <div key={item.label} className="min-w-[84px] rounded-2xl border border-border bg-white px-4 py-3 text-center shadow-sm">
+                              <div className="font-display text-3xl font-bold text-primary">{item.value}</div>
+                              <div className="text-xs text-muted-foreground">{item.label}</div>
                             </div>
                           ))}
                         </div>
@@ -486,35 +546,37 @@ const Events = () => {
                             size="lg"
                             className="w-fit"
                             onClick={() => handleRegister(featuredEvent.id)}
-                            disabled={registering === featuredEvent.id || !featuredEvent.registrationOpen || featuredEvent.availableSeats === 0}
+                            disabled={
+                              registering === featuredEvent.id ||
+                              !featuredEvent.registrationOpen ||
+                              featuredEvent.availableSeats === 0
+                            }
                           >
                             {registering === featuredEvent.id ? (
-                              <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                             ) : null}
-                            Register Event <ArrowRight className="h-4 w-4 ml-2" />
+                            Register Event <ArrowRight className="ml-2 h-4 w-4" />
                           </Button>
                         ) : (
                           <Button size="lg" asChild>
                             <Link to={`/events/${featuredEvent.id}`}>View Details</Link>
                           </Button>
                         )}
+
                         <Button
                           size="lg"
                           variant="outline"
                           className="border-green-200 text-green-700 hover:bg-green-50"
                           onClick={() => openVolunteerRequestModal(featuredEvent)}
                         >
-                          <HandHeart className="h-4 w-4 mr-2" /> Volunteer Request
+                          <HandHeart className="mr-2 h-4 w-4" /> Volunteer Request
                         </Button>
                       </div>
                     </div>
+
                     <div
-                      className="h-64 lg:h-auto bg-cover bg-center"
-                      style={{
-                        backgroundImage: featuredEvent.imageUrl
-                          ? `url('${featuredEvent.imageUrl}')`
-                          : "url('/images/events-hero.jpg')"
-                      }}
+                      className="h-72 bg-cover bg-center lg:h-auto"
+                      style={{ backgroundImage: `url('${resolveEventImage(featuredEvent)}')` }}
                     />
                   </div>
                 </div>
@@ -522,30 +584,33 @@ const Events = () => {
             </section>
           )}
 
-          {/* Past Events */}
           {pastEvents.length > 0 && (
-            <section className="py-16 bg-surface">
+            <section className="bg-surface py-16">
               <div className="container mx-auto px-4">
                 <SectionLabel label="Archive" />
                 <SectionHeading>Past Events</SectionHeading>
                 <div className="mt-8 space-y-3">
                   {pastEvents.map((event) => (
-                    <div key={event.id} className="bg-card rounded-lg p-4 flex items-center justify-between shadow-card">
+                    <div
+                      key={event.id}
+                      className="flex flex-col gap-4 rounded-[24px] border border-border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md md:flex-row md:items-center md:justify-between"
+                    >
                       <div className="flex items-center gap-4">
                         <div
-                          className="w-12 h-12 rounded-lg bg-cover bg-center bg-muted flex-shrink-0"
-                          style={{ backgroundImage: event.thumbnailUrl ? `url('${event.thumbnailUrl}')` : undefined }}
+                          className="h-14 w-14 flex-shrink-0 rounded-2xl bg-cover bg-center bg-muted"
+                          style={{ backgroundImage: `url('${resolveEventImage(event)}')` }}
                         >
-                          {!event.thumbnailUrl && <Clock className="h-5 w-5 text-muted-foreground m-auto" />}
+                          {!event.thumbnailUrl && !event.imageUrl && <Clock className="m-auto h-5 w-5 text-muted-foreground" />}
                         </div>
                         <div>
-                          <h4 className="font-semibold text-foreground text-sm font-sans">{event.name}</h4>
-                          <span className="text-xs text-muted-foreground">
-                            {formatFullDate(event.eventDate)} · {event.currentAttendees} attended
-                          </span>
+                          <h4 className="font-sans text-base font-semibold text-foreground">{event.name}</h4>
+                          <span className="text-xs text-muted-foreground">{formatFullDate(event.eventDate)} | {event.currentAttendees} attended</span>
                         </div>
                       </div>
-                      <Link to={`/events/${event.id}`} className="text-primary text-sm font-semibold inline-flex items-center gap-1 hover:gap-2 transition-all">
+                      <Link
+                        to={`/events/${event.id}`}
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-primary transition-all hover:gap-2"
+                      >
                         View Recap <ArrowRight className="h-3 w-3" />
                       </Link>
                     </div>
@@ -557,38 +622,40 @@ const Events = () => {
         </>
       )}
 
+      {!loading && !error && (
+        <EventRelatedPages
+          heading="More Pages Connected To Events"
+          description="Explore the other public spaces students usually visit alongside the events hub."
+        />
+      )}
+
       {volunteerModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setVolunteerModalOpen(false)}
-          />
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setVolunteerModalOpen(false)} />
 
-          <div className="relative w-full max-w-lg rounded-2xl bg-card border border-border shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+          <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
-                <h3 className="font-bold text-lg text-foreground">Volunteer Request</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {volunteerEvent?.name ?? "Select role"}
-                </p>
+                <h3 className="text-lg font-bold text-foreground">Volunteer Request</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">{volunteerEvent?.name ?? "Select role"}</p>
               </div>
               <button
                 onClick={() => setVolunteerModalOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="space-y-4 p-5">
               {volunteerLoading ? (
-                <div className="py-8 flex items-center justify-center">
+                <div className="flex justify-center py-8">
                   <Loader2 className="h-7 w-7 animate-spin text-violet-600" />
                 </div>
               ) : (
                 <>
                   {volunteerRoles.length === 0 ? (
-                    <div className="text-sm text-muted-foreground bg-muted/40 border border-border rounded-lg p-4">
+                    <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
                       No open volunteer roles for this event right now.
                     </div>
                   ) : (
@@ -598,7 +665,7 @@ const Events = () => {
                         <select
                           value={selectedOpportunityId}
                           onChange={(e) => setSelectedOpportunityId(e.target.value)}
-                          className="mt-1.5 w-full h-10 border border-border rounded-lg px-3 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                          className="mt-1.5 h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
                         >
                           {volunteerRoles.map((role) => (
                             <option key={role.id} value={String(role.id)}>
@@ -608,7 +675,7 @@ const Events = () => {
                         </select>
                       </div>
 
-                      <div className="text-xs text-muted-foreground bg-violet-50 border border-violet-200 rounded-md p-2.5">
+                      <div className="rounded-md border border-violet-200 bg-violet-50 p-2.5 text-xs text-muted-foreground">
                         Your request will be reviewed by Event Management leadership.
                       </div>
 
@@ -620,20 +687,20 @@ const Events = () => {
                           rows={3}
                           maxLength={500}
                           placeholder="Tell the team your experience or availability"
-                          className="mt-1.5 w-full border border-border rounded-lg px-3 py-2 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none"
+                          className="mt-1.5 w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
                         />
                       </div>
                     </>
                   )}
 
                   {volunteerError && (
-                    <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                    <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                       {volunteerError}
                     </div>
                   )}
 
                   {volunteerSuccess && (
-                    <div className="text-sm text-green-700 bg-green-50 border border-green-200 rounded-md px-3 py-2">
+                    <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
                       {volunteerSuccess}
                     </div>
                   )}
@@ -645,13 +712,13 @@ const Events = () => {
                     <Button
                       onClick={handleVolunteerRequestSubmit}
                       disabled={submittingVolunteer || volunteerRoles.length === 0 || !selectedOpportunityId}
-                      className="bg-green-600 hover:bg-green-700 text-white"
+                      className="bg-green-600 text-white hover:bg-green-700"
                     >
                       {submittingVolunteer ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
                         <>
-                          <HandHeart className="h-4 w-4 mr-1.5" /> Submit Request
+                          <HandHeart className="mr-1.5 h-4 w-4" /> Submit Request
                         </>
                       )}
                     </Button>
@@ -663,7 +730,6 @@ const Events = () => {
         </div>
       )}
 
-      {/* Join Event Management Team Section */}
       <JoinEventTeam />
 
       <Footer />

@@ -1,9 +1,41 @@
-import { useState, useEffect } from "react";
-import { Users, Send, CheckCircle2, Clock, XCircle, Loader2, PartyPopper, ArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  CalendarCheck,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Loader2,
+  Send,
+  Sparkles,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { eventManagementService } from "@/services/eventManagementService";
 import type { MyJoinRequestStatus } from "@/types/eventManagement";
+import { SectionHeading, SectionLabel } from "@/components/landing/SectionComponents";
+
+const benefitCards = [
+  {
+    title: "Plan Campus Events",
+    description: "Help shape the calendar, themes, and student-facing experience for major campus programs.",
+    icon: CalendarCheck,
+    iconClass: "bg-amber-100 text-amber-700",
+  },
+  {
+    title: "Coordinate Teams",
+    description: "Work with volunteers, performers, and activity owners to keep everything running smoothly.",
+    icon: Users,
+    iconClass: "bg-sky-100 text-sky-700",
+  },
+  {
+    title: "Deliver On Event Day",
+    description: "Support registrations, logistics, and live coordination when the event actually happens.",
+    icon: ClipboardCheck,
+    iconClass: "bg-emerald-100 text-emerald-700",
+  },
+];
 
 export default function JoinEventTeam() {
   const { isAuthenticated } = useAuth();
@@ -26,7 +58,7 @@ export default function JoinEventTeam() {
       const data = await eventManagementService.getMyJoinRequestStatus();
       setStatus(data);
     } catch {
-      // silent — user may not have any request
+      // User may not have any request yet.
     } finally {
       setLoading(false);
     }
@@ -37,12 +69,14 @@ export default function JoinEventTeam() {
       setError("Please provide a reason for joining.");
       return;
     }
+
     setSubmitting(true);
     setError("");
     setSuccess("");
+
     try {
       await eventManagementService.selfJoinRequest(reason.trim());
-      setSuccess("Your request has been submitted! The Event Management team will review it shortly.");
+      setSuccess("Your request has been submitted. The Event Management team will review it shortly.");
       setReason("");
       await loadStatus();
     } catch (err: any) {
@@ -52,25 +86,42 @@ export default function JoinEventTeam() {
     }
   };
 
-  // If not logged in, show a call-to-action
   if (!isAuthenticated) {
     return (
-      <section className="py-16 bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 dark:from-violet-950/20 dark:via-purple-950/20 dark:to-indigo-950/20">
+      <section className="bg-gradient-to-br from-amber-50 via-white to-slate-50 py-16">
         <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto text-center">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 flex items-center justify-center mx-auto mb-6 shadow-lg">
-              <Users className="text-white" size={28} />
+          <div className="mx-auto grid max-w-5xl gap-6 overflow-hidden rounded-[32px] border border-border bg-card shadow-xl lg:grid-cols-[1.15fr_0.85fr]">
+            <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 p-8 text-white md:p-10">
+              <SectionLabel label="Event Team" />
+              <SectionHeading className="text-white">Join the Event Management Team</SectionHeading>
+              <p className="mt-4 max-w-xl text-sm leading-7 text-white/75 md:text-base">
+                Be part of the crew that plans major student experiences, coordinates volunteers, and keeps campus events polished from start to finish.
+              </p>
+              <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur">
+                <Sparkles className="h-4 w-4" />
+                Student leadership and hands-on event experience
+              </div>
             </div>
-            <h2 className="text-2xl md:text-3xl font-bold text-foreground font-display mb-3">
-              Join the Event Management Team
-            </h2>
-            <p className="text-muted-foreground mb-6 max-w-xl mx-auto">
-              Become part of the team that organizes and manages university events. Help plan activities,
-              coordinate volunteers, and make campus life exciting!
-            </p>
-            <Button size="lg" onClick={() => (window.location.href = "/login?redirect=/events")}>
-              Sign In to Apply <ArrowRight className="h-4 w-4 ml-2" />
-            </Button>
+
+            <div className="space-y-4 p-8 md:p-10">
+              {benefitCards.map((card) => {
+                const Icon = card.icon;
+
+                return (
+                  <div key={card.title} className="rounded-2xl border border-border bg-slate-50 p-4">
+                    <div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${card.iconClass}`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-4 text-lg font-semibold text-foreground">{card.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{card.description}</p>
+                  </div>
+                );
+              })}
+
+              <Button size="lg" className="mt-2 w-full rounded-xl" onClick={() => (window.location.href = "/login?redirect=/events")}>
+                Sign In to Apply
+              </Button>
+            </div>
           </div>
         </div>
       </section>
@@ -79,171 +130,182 @@ export default function JoinEventTeam() {
 
   if (loading) {
     return (
-      <section className="py-16 bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 dark:from-violet-950/20 dark:via-purple-950/20 dark:to-indigo-950/20">
+      <section className="bg-gradient-to-br from-amber-50 via-white to-slate-50 py-16">
         <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto text-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-violet-500 mx-auto" />
-            <p className="text-muted-foreground mt-3 text-sm">Loading...</p>
+          <div className="mx-auto max-w-4xl rounded-[32px] border border-border bg-card px-6 py-16 text-center shadow-sm">
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+            <p className="mt-3 text-sm text-muted-foreground">Loading your membership status...</p>
           </div>
         </div>
       </section>
     );
   }
 
-  // Already a member
   if (status?.isAlreadyMember) {
     return (
-      <section className="py-16 bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 dark:from-green-950/20 dark:via-emerald-950/20 dark:to-teal-950/20">
+      <section className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 py-16">
         <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto">
-            <div className="bg-card rounded-2xl border border-green-200 dark:border-green-800 p-8 text-center shadow-sm">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center mx-auto mb-5 shadow-lg">
-                <CheckCircle2 className="text-white" size={28} />
-              </div>
-              <h3 className="text-xl font-bold text-foreground mb-2">You're a Team Member!</h3>
-              <p className="text-muted-foreground text-sm">
-                You are already part of the Event Management team. Visit the{" "}
-                <a href="/events-manage" className="text-violet-600 hover:underline font-medium">
-                  management dashboard
-                </a>{" "}
-                to manage events.
-              </p>
+          <div className="mx-auto max-w-3xl rounded-[32px] border border-emerald-200 bg-card p-8 text-center shadow-sm">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-emerald-500 text-white shadow-lg">
+              <CheckCircle2 className="h-8 w-8" />
             </div>
+            <SectionLabel label="Membership Active" />
+            <SectionHeading>You are already on the team</SectionHeading>
+            <p className="mt-4 text-sm leading-7 text-muted-foreground md:text-base">
+              You already belong to Event Management. Open the dashboard to manage events, activities, volunteers, and requests.
+            </p>
+            <Button className="mt-6 rounded-xl" onClick={() => (window.location.href = "/events-manage")}>
+              Open Event Dashboard
+            </Button>
           </div>
         </div>
       </section>
     );
   }
 
-  // Has a pending request
   if (status?.hasPendingRequest) {
     return (
-      <section className="py-16 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 dark:from-amber-950/20 dark:via-yellow-950/20 dark:to-orange-950/20">
+      <section className="bg-gradient-to-br from-amber-50 via-white to-orange-50 py-16">
         <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto">
-            <div className="bg-card rounded-2xl border border-amber-200 dark:border-amber-800 p-8 text-center shadow-sm">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center mx-auto mb-5 shadow-lg">
-                <Clock className="text-white" size={28} />
-              </div>
-              <h3 className="text-xl font-bold text-foreground mb-2">Request Pending</h3>
-              <p className="text-muted-foreground text-sm mb-4">
-                Your request to join the Event Management team is being reviewed.
-                You'll be notified once the leadership team takes action.
-              </p>
-              <div className="inline-flex items-center gap-2 bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 px-4 py-2 rounded-full text-sm font-medium">
-                <Clock size={14} />
-                Submitted {status.requestedAt ? new Date(status.requestedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "recently"}
-              </div>
-              {status.reason && (
-                <p className="mt-4 text-xs text-muted-foreground bg-muted rounded-lg p-3 max-w-md mx-auto">
-                  <span className="font-medium">Your reason:</span> {status.reason}
-                </p>
-              )}
+          <div className="mx-auto max-w-3xl rounded-[32px] border border-amber-200 bg-card p-8 shadow-sm">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-500 text-white shadow-lg">
+              <Clock className="h-8 w-8" />
             </div>
+            <div className="mt-6 text-center">
+              <SectionLabel label="Pending Review" />
+              <SectionHeading>Your request is under review</SectionHeading>
+              <p className="mt-4 text-sm leading-7 text-muted-foreground md:text-base">
+                Event Management leadership is reviewing your application. You will be notified once the team has made a decision.
+              </p>
+            </div>
+
+            <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              <div className="flex items-center gap-2 font-medium">
+                <Clock className="h-4 w-4" />
+                Submitted{" "}
+                {status.requestedAt
+                  ? new Date(status.requestedAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })
+                  : "recently"}
+              </div>
+            </div>
+
+            {status.reason && (
+              <div className="mt-4 rounded-2xl border border-border bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Your reason</p>
+                <p className="mt-2 text-sm leading-7 text-foreground">{status.reason}</p>
+              </div>
+            )}
           </div>
         </div>
       </section>
     );
   }
 
-  // Previously rejected — can re-apply
   const wasRejected = status?.requestStatus === "Rejected";
 
-  // Show the join form
   return (
-    <section className="py-16 bg-gradient-to-br from-violet-50 via-purple-50 to-indigo-50 dark:from-violet-950/20 dark:via-purple-950/20 dark:to-indigo-950/20">
+    <section className="bg-gradient-to-br from-amber-50 via-white to-slate-50 py-16">
       <div className="container mx-auto px-4">
-        <div className="max-w-3xl mx-auto">
-          <div className="bg-card rounded-2xl border border-violet-200 dark:border-violet-800 overflow-hidden shadow-sm">
-            {/* Header */}
-            <div className="bg-gradient-to-r from-violet-600 to-purple-700 p-8 text-center">
-              <div className="w-14 h-14 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto mb-4">
-                <PartyPopper className="text-white" size={24} />
-              </div>
-              <h2 className="text-2xl font-bold text-white mb-2">Join the Event Management Team</h2>
-              <p className="text-violet-100 text-sm max-w-lg mx-auto">
-                Help organize university events, coordinate activities, manage volunteers,
-                and create memorable campus experiences for everyone.
+        <div className="mx-auto max-w-5xl overflow-hidden rounded-[32px] border border-border bg-card shadow-xl">
+          <div className="grid lg:grid-cols-[1fr_1.1fr]">
+            <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 p-8 text-white md:p-10">
+              <SectionLabel label="Join Us" />
+              <SectionHeading className="text-white">Build memorable campus events</SectionHeading>
+              <p className="mt-4 text-sm leading-7 text-white/75 md:text-base">
+                This team helps bring university programs to life, from early planning all the way to registration desks, live coordination, and post-event wrap-up.
               </p>
+
+              <div className="mt-8 space-y-4">
+                {benefitCards.map((card) => {
+                  const Icon = card.icon;
+
+                  return (
+                    <div key={card.title} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10">
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-white">{card.title}</p>
+                          <p className="text-sm text-white/65">{card.description}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Form */}
-            <div className="p-8">
+            <div className="p-8 md:p-10">
               {wasRejected && (
-                <div className="mb-6 flex items-center gap-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-xl px-4 py-3 text-sm">
-                  <XCircle size={16} />
-                  Your previous request was rejected. You can submit a new one.
+                <div className="mb-6 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <XCircle className="h-4 w-4" />
+                  Your previous request was rejected. You can submit a new application now.
                 </div>
               )}
 
-              {/* What you'll do */}
-              <div className="grid sm:grid-cols-3 gap-4 mb-8">
-                {[
-                  { icon: "🎯", title: "Plan Events", desc: "Help organize and plan exciting campus events" },
-                  { icon: "🤝", title: "Coordinate Teams", desc: "Work with volunteers and activity coordinators" },
-                  { icon: "🌟", title: "Lead Activities", desc: "Manage event activities and registrations" },
-                ].map((item) => (
-                  <div key={item.title} className="text-center p-4 rounded-xl bg-muted/50 border border-border">
-                    <span className="text-2xl">{item.icon}</span>
-                    <h4 className="font-semibold text-sm text-foreground mt-2">{item.title}</h4>
-                    <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
-                  </div>
-                ))}
+              <div>
+                <h3 className="text-2xl font-semibold text-foreground">Application Form</h3>
+                <p className="mt-2 text-sm leading-7 text-muted-foreground">
+                  Tell the team why you want to join, what experience you can bring, and how you want to contribute.
+                </p>
               </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="text-sm font-medium text-foreground mb-1.5 block">
-                    Why do you want to join? <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={reason}
-                    onChange={(e) => {
-                      setReason(e.target.value);
-                      if (error) setError("");
-                    }}
-                    placeholder="Tell us about your interest in event management, relevant experience, and what you'd like to contribute..."
-                    rows={4}
-                    maxLength={400}
-                    className="w-full border border-border rounded-xl px-4 py-3 bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none"
-                  />
-                  <div className="flex justify-between mt-1">
-                    <span className="text-xs text-muted-foreground">{reason.length}/400</span>
-                  </div>
+              <div className="mt-6">
+                <label className="mb-2 block text-sm font-medium text-foreground">
+                  Why do you want to join? <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="Tell us about your interest in event management, relevant experience, and the kind of work you would like to help with..."
+                  rows={6}
+                  maxLength={400}
+                  className="w-full resize-none rounded-2xl border border-border bg-background px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <div className="mt-2 flex justify-end">
+                  <span className="text-xs text-muted-foreground">{reason.length}/400</span>
                 </div>
-
-                {error && (
-                  <div className="flex items-center gap-2 text-red-600 dark:text-red-400 text-sm bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-xl px-4 py-3">
-                    <XCircle size={14} />
-                    {error}
-                  </div>
-                )}
-
-                {success && (
-                  <div className="flex items-center gap-2 text-green-600 dark:text-green-400 text-sm bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-xl px-4 py-3">
-                    <CheckCircle2 size={14} />
-                    {success}
-                  </div>
-                )}
-
-                <Button
-                  onClick={handleSubmit}
-                  disabled={submitting || !reason.trim()}
-                  className="w-full h-12 text-base bg-gradient-to-r from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-4 w-4 mr-2" />
-                      Submit Join Request
-                    </>
-                  )}
-                </Button>
               </div>
+
+              {error && (
+                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <XCircle className="h-4 w-4" />
+                  {error}
+                </div>
+              )}
+
+              {success && (
+                <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" />
+                  {success}
+                </div>
+              )}
+
+              <Button
+                onClick={handleSubmit}
+                disabled={submitting || !reason.trim()}
+                className="mt-6 h-12 w-full rounded-xl text-base"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="mr-2 h-4 w-4" />
+                    Submit Join Request
+                  </>
+                )}
+              </Button>
             </div>
           </div>
         </div>

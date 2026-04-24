@@ -11,7 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "../../../utils/cn";
 import eventManagementService from "../../../services/eventManagementService";
-import type { EventActivity, EventFunctionDetail, EventFunctionListItem } from "../../../types/eventManagement";
+import type {
+  EventActivity,
+  EventFunctionDetail,
+  EventFunctionListItem,
+  EventReviewPayload,
+} from "../../../types/eventManagement";
 
 interface VolunteerOpportunity {
   id: number;
@@ -159,7 +164,8 @@ export const VolunteersPage = ({
   const handleReviewApplication = async (applicationId: number, approve: boolean) => {
     setReviewingId(applicationId);
     try {
-      await eventManagementService.reviewVolunteerApplication(applicationId, approve);
+      const payload: EventReviewPayload = { approve };
+      await eventManagementService.reviewVolunteerApplication(applicationId, payload);
       await loadVolunteers();
     } catch (err: any) {
       setError(err?.response?.data?.message || "Failed to review application.");

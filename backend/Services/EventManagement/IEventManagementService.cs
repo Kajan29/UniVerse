@@ -28,7 +28,7 @@ public interface IEventManagementService
     Task<ServiceResult> CancelRegistrationAsync(int eventId, int userId);
     Task<ServiceResult<bool>> IsUserRegisteredAsync(int eventId, int userId);
     Task<ServiceResult<List<EventRegistrationRequestItemDto>>> GetPendingRegistrationRequestsAsync();
-    Task<ServiceResult> ReviewRegistrationRequestAsync(int registrationId, bool approve, int reviewedByUserId);
+    Task<ServiceResult> ReviewRegistrationRequestAsync(int registrationId, ReviewEventRegistrationRequestDto dto, int reviewedByUserId);
     Task<ServiceResult<List<EventRegistrationDto>>> GetEventRegistrationsAsync(int eventId);
     Task<ServiceResult> MarkAttendanceAsync(int registrationId, bool attended, int markedByUserId);
 
@@ -69,12 +69,12 @@ public interface IEventManagementService
     Task<ServiceResult> DeleteVolunteerOpportunityAsync(int opportunityId);
     Task<ServiceResult<List<PublicVolunteerOpportunityDto>>> GetPublicVolunteerOpportunitiesAsync(int eventId);
     Task<ServiceResult> ApplyForVolunteerAsync(int opportunityId, int userId, string? notes = null);
-    Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, bool approve, int reviewedByUserId);
+    Task<ServiceResult> ReviewVolunteerApplicationAsync(int applicationId, ReviewVolunteerApplicationDto dto, int reviewedByUserId);
 
     // Event-level volunteer services
     Task<ServiceResult<List<EventVolunteerServiceDetailDto>>> GetEventVolunteerServicesAsync(int eventId);
     Task<ServiceResult<EventVolunteerServiceDetailDto>> CreateEventVolunteerServiceAsync(int eventId, CreateEventVolunteerServiceDto dto, int createdByUserId);
     Task<ServiceResult> DeleteEventVolunteerServiceAsync(int serviceId);
     Task<ServiceResult> ApplyForEventVolunteerServiceAsync(int serviceId, int userId, string? notes = null);
-    Task<ServiceResult> ReviewEventVolunteerServiceApplicationAsync(int applicationId, bool approve, int reviewedByUserId);
+    Task<ServiceResult> ReviewEventVolunteerServiceApplicationAsync(int applicationId, ReviewEventVolunteerServiceApplicationDto dto, int reviewedByUserId);
 }

@@ -510,6 +510,20 @@ public class ReviewEventRegistrationRequestDto
 {
     [Required]
     public bool Approve { get; set; }
+
+    [MaxLength(500)]
+    public string? ReviewMessage { get; set; }
+
+    public DateTime? MeetingTime { get; set; }
+
+    [MaxLength(200)]
+    public string? MeetingLocation { get; set; }
+
+    [MaxLength(500)]
+    public string? MeetingNotes { get; set; }
+
+    [MaxLength(500)]
+    public string? ArrivalInstructions { get; set; }
 }
 
 // Categories response
@@ -569,6 +583,20 @@ public class ReviewVolunteerApplicationDto
 {
     [Required]
     public bool Approve { get; set; }
+
+    [MaxLength(500)]
+    public string? ReviewMessage { get; set; }
+
+    public DateTime? MeetingTime { get; set; }
+
+    [MaxLength(200)]
+    public string? MeetingLocation { get; set; }
+
+    [MaxLength(500)]
+    public string? MeetingNotes { get; set; }
+
+    [MaxLength(500)]
+    public string? ArrivalInstructions { get; set; }
 }
 
 // Event-Level Volunteer Service DTOs
@@ -671,4 +699,18 @@ public class ReviewEventVolunteerServiceApplicationDto
 {
     [Required]
     public bool Approve { get; set; }
+
+    [MaxLength(500)]
+    public string? ReviewMessage { get; set; }
+
+    public DateTime? MeetingTime { get; set; }
+
+    [MaxLength(200)]
+    public string? MeetingLocation { get; set; }
+
+    [MaxLength(500)]
+    public string? MeetingNotes { get; set; }
+
+    [MaxLength(500)]
+    public string? ArrivalInstructions { get; set; }
 }

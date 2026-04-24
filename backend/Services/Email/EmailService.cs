@@ -467,6 +467,90 @@ public class EmailService : IEmailService
         await SendEmailAsync(email, subject, body);
     }
 
+    public async Task SendEventRequestReviewEmailAsync(
+        string email,
+        string firstName,
+        string eventName,
+        string requestLabel,
+        bool approved,
+        string? reviewMessage = null,
+        DateTime? meetingTimeUtc = null,
+        string? meetingLocation = null,
+        string? meetingNotes = null,
+        string? arrivalInstructions = null)
+    {
+        var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";
+        var subject = approved
+            ? $"UniVerse - {requestLabel} approved"
+            : $"UniVerse - {requestLabel} update";
+
+        var meetingBlock = approved && (
+            meetingTimeUtc.HasValue ||
+            !string.IsNullOrWhiteSpace(meetingLocation) ||
+            !string.IsNullOrWhiteSpace(meetingNotes) ||
+            !string.IsNullOrWhiteSpace(arrivalInstructions));
+
+        var content = $@"
+            <p style='color:#1e293b;font-size:16px;margin:0 0 20px;line-height:1.6;'>Hello <strong>{firstName}</strong>,</p>
+            <p style='color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;'>
+                Your <strong>{requestLabel}</strong> for <strong>{eventName}</strong> has been
+                <strong style='color:{(approved ? "#059669" : "#dc2626")};'>{(approved ? "approved" : "rejected")}</strong>.
+            </p>
+            {(string.IsNullOrWhiteSpace(reviewMessage) ? string.Empty : $@"
+            <div style='background:{(approved ? "#ecfdf5" : "#fef2f2")};border-radius:12px;padding:18px 20px;margin-bottom:24px;border-left:4px solid {(approved ? "#10b981" : "#ef4444")};'>
+                <p style='color:#334155;font-size:14px;font-weight:600;margin:0 0 8px;'>Message from Event Management</p>
+                <p style='color:#475569;font-size:14px;line-height:1.6;margin:0;'>{reviewMessage}</p>
+            </div>")}
+            {(meetingBlock ? $@"
+            <div style='background:#eff6ff;border-radius:16px;padding:24px;margin-bottom:24px;border:1px solid #bfdbfe;'>
+                <p style='color:#1d4ed8;font-size:16px;font-weight:700;margin:0 0 14px;'>Meeting Details</p>
+                {(meetingTimeUtc.HasValue ? $@"
+                <p style='color:#334155;font-size:14px;margin:0 0 10px;line-height:1.6;'>
+                    <strong>Time:</strong> {meetingTimeUtc.Value:MMMM dd, yyyy 'at' HH:mm} UTC
+                </p>" : string.Empty)}
+                {(!string.IsNullOrWhiteSpace(meetingLocation) ? $@"
+                <p style='color:#334155;font-size:14px;margin:0 0 10px;line-height:1.6;'>
+                    <strong>Location:</strong> {meetingLocation}
+                </p>" : string.Empty)}
+                {(!string.IsNullOrWhiteSpace(meetingNotes) ? $@"
+                <p style='color:#334155;font-size:14px;margin:0 0 10px;line-height:1.6;'>
+                    <strong>Meeting Notes:</strong> {meetingNotes}
+                </p>" : string.Empty)}
+                {(!string.IsNullOrWhiteSpace(arrivalInstructions) ? $@"
+                <p style='color:#334155;font-size:14px;margin:0;line-height:1.6;'>
+                    <strong>Arrival Instructions:</strong> {arrivalInstructions}
+                </p>" : string.Empty)}
+            </div>" : string.Empty)}
+            <div style='background:#f8fafc;border-radius:12px;padding:18px 20px;margin-bottom:24px;border:1px solid #e2e8f0;'>
+                <p style='color:#475569;font-size:14px;margin:0;line-height:1.6;'>
+                    {(approved
+                        ? "Please keep this information ready and arrive on time if meeting details were provided."
+                        : "If you need more details, please check your notifications or contact the Event Management team.")}
+                </p>
+            </div>
+            <table cellpadding='0' cellspacing='0' border='0' width='100%'>
+                <tr>
+                    <td align='center'>
+                        <a href='{baseUrl}/events' style='display:inline-block;background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 100%);color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:16px 42px;border-radius:12px;box-shadow:0 4px 14px rgba(79,70,229,0.35);'>
+                            View Events
+                        </a>
+                    </td>
+                </tr>
+            </table>";
+
+        var body = GetEmailWrapper(
+            approved
+                ? "linear-gradient(135deg,#059669 0%,#10b981 50%,#34d399 100%)"
+                : "linear-gradient(135deg,#dc2626 0%,#ef4444 50%,#f97316 100%)",
+            approved ? "OK" : "!",
+            approved ? "Request Approved" : "Request Update",
+            eventName,
+            content
+        );
+
+        await SendEmailAsync(email, subject, body);
+    }
+
     public async Task SendStudentCredentialsAsync(string email, string firstName, string studentId, string password)
     {
         var baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL") ?? _config["App:BaseUrl"] ?? "http://localhost:5173";

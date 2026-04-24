@@ -8,12 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "../../../utils/cn";
-import type { EventRegistrationRequest } from "../../../types/eventManagement";
+import type { EventRegistrationRequest, EventReviewPayload } from "../../../types/eventManagement";
+import EventApprovalDialog from "../components/EventApprovalDialog";
 
 interface EventRequestsPageProps {
   requests: EventRegistrationRequest[];
   loading: boolean;
-  onReview: (registrationId: number, approve: boolean) => Promise<void>;
+  onReview: (registrationId: number, payload: EventReviewPayload) => Promise<void>;
 }
 
 interface UnifiedRequest {
@@ -78,6 +79,8 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
   const [selectedType, setSelectedType] = useState<string>("All");
   const [selectedStatus, setSelectedStatus] = useState<string>("All");
   const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<EventRegistrationRequest | null>(null);
+  const [reviewApprove, setReviewApprove] = useState(true);
 
   const eventOptions = useMemo(() => {
     const unique = Array.from(new Set(requests.map((item) => item.eventName))).sort();
@@ -113,10 +116,13 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
     };
   }, [requests]);
 
-  const handleReview = async (registrationId: number, approve: boolean) => {
-    setReviewingId(registrationId);
+  const handleReview = async (payload: EventReviewPayload) => {
+    if (!reviewTarget) return;
+
+    setReviewingId(reviewTarget.registrationId);
     try {
-      await onReview(registrationId, approve);
+      await onReview(reviewTarget.registrationId, payload);
+      setReviewTarget(null);
     } finally {
       setReviewingId(null);
     }
@@ -296,7 +302,10 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
                     <Button
                       variant="outline"
                       className="border-red-200 text-red-700 hover:bg-red-50"
-                      onClick={() => handleReview(request.registrationId, false)}
+                      onClick={() => {
+                        setReviewTarget(request);
+                        setReviewApprove(false);
+                      }}
                       disabled={reviewingId === request.registrationId}
                     >
                       {reviewingId === request.registrationId ? (
@@ -309,7 +318,10 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
                     </Button>
                     <Button
                       className="bg-green-600 hover:bg-green-700 text-white"
-                      onClick={() => handleReview(request.registrationId, true)}
+                      onClick={() => {
+                        setReviewTarget(request);
+                        setReviewApprove(true);
+                      }}
                       disabled={reviewingId === request.registrationId}
                     >
                       {reviewingId === request.registrationId ? (
@@ -327,6 +339,21 @@ export const EventRequestsPage = ({ requests, loading, onReview }: EventRequests
           )}
         </CardContent>
       </Card>
+
+      <EventApprovalDialog
+        open={reviewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReviewTarget(null);
+          }
+        }}
+        targetLabel={
+          reviewTarget ? `${reviewTarget.userName} - ${reviewTarget.eventName}` : "Event request"
+        }
+        approve={reviewApprove}
+        submitting={reviewTarget !== null && reviewingId === reviewTarget.registrationId}
+        onSubmit={handleReview}
+      />
     </div>
   );
 };

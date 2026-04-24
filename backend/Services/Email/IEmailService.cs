@@ -12,6 +12,17 @@ public interface IEmailService
     Task SendStudentCredentialsAsync(string email, string firstName, string studentId, string password);
     Task SendAdminCredentialsAsync(string email, string firstName, string password, bool isSuperAdmin);
     Task SendApprovalNotificationAsync(string email, string firstName, bool approved, string? notes = null);
+    Task SendEventRequestReviewEmailAsync(
+        string email,
+        string firstName,
+        string eventName,
+        string requestLabel,
+        bool approved,
+        string? reviewMessage = null,
+        DateTime? meetingTimeUtc = null,
+        string? meetingLocation = null,
+        string? meetingNotes = null,
+        string? arrivalInstructions = null);
     Task SendPasswordChangedNotificationAsync(string email, string firstName);
     Task<bool> SendAccountBlockedNotificationAsync(string email, string firstName, string reason);
     Task SendStudyAreaRestrictionNotificationAsync(string email, string firstName, string reason, int restrictHours, DateTime restrictedUntilUtc, string? adminNotes = null);
