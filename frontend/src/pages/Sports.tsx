@@ -10,6 +10,13 @@ import type { SportCard } from "@/types/sportsHub";
 
 const relatedPages = [
   {
+    title: "Cricket Live Scores",
+    description: "Track live cricket scores, upcoming fixtures, and match details in real time.",
+    path: "/sports/cricket/live",
+    cta: "Open Cricket Live",
+    icon: "🏏",
+  },
+  {
     title: "Sports Facilities",
     description: "Browse all available grounds, courts and indoor venues with live availability.",
     path: "/sports-manage/facilities",

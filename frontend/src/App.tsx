@@ -35,6 +35,8 @@ import TeamsPage from './pages/SportsHub/TeamsPage';
 import MatchDetailsPage from './pages/SportsHub/MatchDetailsPage';
 import TeamDetailsPage from './pages/SportsHub/TeamDetailsPage';
 import PlayerPerformancePage from './pages/SportsHub/PlayerPerformancePage';
+import CricketLiveDashboardPage from './pages/SportsLive/CricketLiveDashboardPage';
+import CricketMatchDetailsPage from './pages/SportsLive/CricketMatchDetailsPage';
 import Gallery from './pages/Gallery';
 import Events from './pages/Events';
 import EventDetails from './pages/EventDetails';
@@ -212,6 +214,8 @@ function App() {
           <Route path="/sports/matches/:matchId" element={<MatchDetailsPage />} />
           <Route path="/sports/teams/:teamId" element={<TeamDetailsPage />} />
           <Route path="/sports/players/:playerId" element={<PlayerPerformancePage />} />
+          <Route path="/sports/cricket/live" element={<CricketLiveDashboardPage />} />
+          <Route path="/sports/cricket/matches/:matchId" element={<CricketMatchDetailsPage />} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/events" element={<Events />} />
           <Route path="/events/:id" element={<EventDetails />} />

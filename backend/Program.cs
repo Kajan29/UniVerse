@@ -24,6 +24,7 @@ using UniVerse.Api.Repositories.SportsCouncil;
 using UniVerse.Api.Services.Security;
 using UniVerse.Api.Services.Profile;
 using UniVerse.Api.Services.SportsHub;
+using UniVerse.Api.Services.CricketLive;
 
 // Load .env file if present
 Env.Load();
@@ -60,6 +61,7 @@ builder.Services.AddDbContextPool<AppDbContext>(options =>
 // ---- JWT Helper ----
 var jwtHelper = new JwtHelper(jwtSecret, jwtIssuer, jwtAudience, jwtExpiryMinutes, jwtRefreshDays);
 builder.Services.AddSingleton(jwtHelper);
+builder.Services.AddMemoryCache();
 
 // ---- Authentication ----
 builder.Services.AddAuthentication(options =>
@@ -174,6 +176,29 @@ builder.Services.AddScoped<IStudentSportPointsService, StudentSportPointsService
 builder.Services.AddScoped<IFacilityBookingService, FacilityBookingService>();
 builder.Services.AddScoped<ISportsCouncilService, SportsCouncilService>();
 builder.Services.AddScoped<ISportsHubService, SportsHubService>();
+builder.Services.Configure<CricketApiOptions>(builder.Configuration.GetSection(CricketApiOptions.SectionName));
+builder.Services.PostConfigure<CricketApiOptions>(options =>
+{
+    var envApiKey = Environment.GetEnvironmentVariable("CRICKET_API_KEY");
+    var envBaseUrl = Environment.GetEnvironmentVariable("CRICKET_API_BASE_URL");
+
+    if (!string.IsNullOrWhiteSpace(envApiKey))
+    {
+        options.ApiKey = envApiKey;
+    }
+
+    if (!string.IsNullOrWhiteSpace(envBaseUrl))
+    {
+        options.BaseUrl = envBaseUrl;
+    }
+});
+builder.Services.AddHttpClient<ICricketApiClient, CricketApiClient>((sp, client) =>
+{
+    var options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CricketApiOptions>>().Value;
+    client.BaseAddress = new Uri(options.BaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(Math.Max(5, options.TimeoutSeconds));
+});
+builder.Services.AddScoped<ICricketLiveService, CricketLiveService>();
 
 // Team Management services
 builder.Services.AddScoped<ITeamManagementAccessService, TeamManagementAccessService>();
