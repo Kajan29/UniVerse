@@ -11,7 +11,7 @@ import React, { useRef, useEffect, useState, useMemo } from 'react';
 import { Image as KonvaImage, Group, Rect, Transformer } from 'react-konva';
 import Konva from 'konva';
 import useImage from 'use-image';
-import { CanvasElement, isImageProperties, ImageProperties } from '../../types';
+import { AnimationType, CanvasElement, isImageProperties, ImageProperties } from '../../types';
 
 interface ImageElementProps {
   element: CanvasElement;
@@ -21,6 +21,39 @@ interface ImageElementProps {
   onTransformEnd: (attrs: Partial<CanvasElement>) => void;
   onDragEnd: (attrs: { x: number; y: number }) => void;
 }
+
+const getPreviewMotion = (animation: AnimationType, progress: number) => {
+  const easedProgress = Math.max(0, Math.min(progress, 1));
+
+  switch (animation) {
+    case 'fade':
+      return { xOffset: 0, yOffset: 0, scale: 1, opacity: easedProgress };
+    case 'slide-left':
+      return { xOffset: -24 * (1 - easedProgress), yOffset: 0, scale: 1, opacity: easedProgress };
+    case 'slide-right':
+      return { xOffset: 24 * (1 - easedProgress), yOffset: 0, scale: 1, opacity: easedProgress };
+    case 'slide-up':
+      return { xOffset: 0, yOffset: 24 * (1 - easedProgress), scale: 1, opacity: easedProgress };
+    case 'slide-down':
+      return { xOffset: 0, yOffset: -24 * (1 - easedProgress), scale: 1, opacity: easedProgress };
+    case 'scale':
+      return { xOffset: 0, yOffset: 0, scale: 0.92 + easedProgress * 0.08, opacity: easedProgress };
+    default:
+      return { xOffset: 0, yOffset: 0, scale: 1, opacity: 1 };
+  }
+};
+
+const VALID_ANIMATIONS = new Set<AnimationType>(['none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'scale']);
+
+const normalizeAnimation = (value: unknown): AnimationType =>
+  typeof value === 'string' && VALID_ANIMATIONS.has(value as AnimationType)
+    ? (value as AnimationType)
+    : 'none';
+
+const normalizeAnimationDurationMs = (value: unknown): number => {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? Math.max(parsed, 300) : 500;
+};
 
 // Placeholder SVG for empty/loading images
 const PLACEHOLDER_SVG = `data:image/svg+xml,${encodeURIComponent(`
@@ -42,6 +75,38 @@ export const ImageElement: React.FC<ImageElementProps> = ({
 }) => {
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const [previewProgress, setPreviewProgress] = useState(1);
+  const normalizedAnimation = normalizeAnimation(element.animation);
+  const normalizedDurationMs = normalizeAnimationDurationMs(element.animationDuration);
+
+  useEffect(() => {
+    if (!isPreview || normalizedAnimation === 'none') {
+      setPreviewProgress(1);
+      return;
+    }
+
+    setPreviewProgress(0);
+    const startedAt = performance.now();
+
+    const animate = (now: number) => {
+      const nextProgress = Math.min((now - startedAt) / normalizedDurationMs, 1);
+      setPreviewProgress(nextProgress);
+      if (nextProgress < 1) {
+        animationFrameRef.current = requestAnimationFrame(animate);
+      }
+    };
+
+    animationFrameRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      animationFrameRef.current = null;
+    };
+  }, [element.id, isPreview, normalizedAnimation, normalizedDurationMs]);
+
+  const previewMotion = getPreviewMotion(normalizedAnimation, previewProgress);
 
   // Ensure properties is image type
   if (!isImageProperties(element.properties)) {
@@ -138,17 +203,19 @@ export const ImageElement: React.FC<ImageElementProps> = ({
     <>
       <Group
         ref={groupRef}
-        x={element.x}
-        y={element.y}
+        x={element.x + previewMotion.xOffset}
+        y={element.y + previewMotion.yOffset}
         width={element.width}
         height={element.height}
         rotation={element.rotation}
+        scaleX={previewMotion.scale}
+        scaleY={previewMotion.scale}
         draggable={!element.locked && !isPreview}
         onClick={onSelect}
         onTap={onSelect}
         onDragEnd={handleDragEnd}
         onTransformEnd={handleTransformEnd}
-        opacity={element.opacity * props.opacity}
+        opacity={element.opacity * props.opacity * previewMotion.opacity}
         visible={element.visible}
         clipFunc={
           props.cornerRadius > 0

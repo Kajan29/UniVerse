@@ -5,6 +5,8 @@ import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { supportTicketService } from "@/services/supportTicketService";
 import { adminSearchService, SearchResult } from "@/services/adminSearchService";
+import { HeroLayoutApi } from "@/features/hero-builder/services";
+import type { HeroNotificationItem } from "@/features/hero-builder/types";
 import BrandLogo from "../../common/BrandLogo";
 
 interface NavbarProps {
@@ -44,6 +46,7 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
     requesterName: string;
     createdAtUtc: string;
   }>>([]);
+  const [heroNotifications, setHeroNotifications] = useState<HeroNotificationItem[]>([]);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -77,6 +80,24 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
 
     void refreshTicketNotifications();
     const intervalId = window.setInterval(refreshTicketNotifications, 10000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  useEffect(() => {
+    const refreshHeroNotifications = async () => {
+      try {
+        const response = await HeroLayoutApi.getNotifications();
+        setHeroNotifications(response.notifications);
+      } catch {
+        setHeroNotifications([]);
+      }
+    };
+
+    void refreshHeroNotifications();
+    const intervalId = window.setInterval(refreshHeroNotifications, 10000);
 
     return () => {
       window.clearInterval(intervalId);
@@ -153,13 +174,22 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
     setShowSearchResults(false);
   };
 
-  const unreadCount = ticketNotifications.filter((item) => new Date(item.createdAtUtc) > new Date(lastSeenAt)).length;
+  const unreadCount =
+    ticketNotifications.filter((item) => new Date(item.createdAtUtc) > new Date(lastSeenAt)).length
+    + heroNotifications.filter((item) => new Date(item.createdAtUtc) > new Date(lastSeenAt)).length;
 
   const notifTypeColor: Record<string, string> = {
     info: "bg-blue-500",
     warning: "bg-yellow-500",
     error: "bg-red-500",
     success: "bg-green-500",
+  };
+
+  const heroTypeColor = (type: string) => {
+    if (type.includes("pending")) return notifTypeColor.warning;
+    if (type.includes("approved") || type.includes("live")) return notifTypeColor.success;
+    if (type.includes("rejected")) return notifTypeColor.error;
+    return notifTypeColor.info;
   };
 
   const markNotificationsRead = () => {
@@ -319,9 +349,35 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
                 <span className="text-xs text-muted-foreground">{unreadCount} unread</span>
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-border">
-                {ticketNotifications.length === 0 && (
-                  <div className="p-4 text-sm text-muted-foreground">No new support ticket notifications.</div>
+                {ticketNotifications.length === 0 && heroNotifications.length === 0 && (
+                  <div className="p-4 text-sm text-muted-foreground">No new admin notifications.</div>
                 )}
+                {heroNotifications.map((notif) => {
+                  const isUnread = new Date(notif.createdAtUtc) > new Date(lastSeenAt);
+
+                  return (
+                    <div
+                      key={notif.id}
+                      className={cn(
+                        "flex gap-3 p-4 hover:bg-muted/50 cursor-pointer transition-colors",
+                        isUnread && "bg-primary/5"
+                      )}
+                      onClick={() => {
+                        if (onNavigate) {
+                          onNavigate("hero-approvals");
+                        }
+                        setShowNotifications(false);
+                      }}
+                    >
+                      <div className={cn("w-2 h-2 rounded-full mt-1.5 flex-shrink-0", isUnread ? heroTypeColor(notif.type) : notifTypeColor.info)} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground">{notif.title}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 truncate">{notif.message}</p>
+                        <p className="text-[10px] text-muted-foreground mt-1">{new Date(notif.createdAtUtc).toLocaleString()}</p>
+                      </div>
+                    </div>
+                  );
+                })}
                 {ticketNotifications.map((notif) => {
                   const isUnread = new Date(notif.createdAtUtc) > new Date(lastSeenAt);
 
@@ -353,12 +409,12 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
                   className="w-full text-center text-xs font-medium text-primary hover:underline"
                   onClick={() => {
                     if (onNavigate) {
-                      onNavigate("tickets");
+                      onNavigate(heroNotifications.length > 0 ? "hero-approvals" : "tickets");
                     }
                     setShowNotifications(false);
                   }}
                 >
-                  Open Support Tickets
+                  Open Admin Notifications
                 </button>
               </div>
             </div>

@@ -5,6 +5,7 @@ import {
   Shield,
   Palette,
   Database,
+  ImageIcon,
   Mail,
   Lock,
   Save,
@@ -58,6 +59,8 @@ export const SettingsPage = () => {
     maintenanceMode: false,
     debugMode: false,
     cacheEnabled: true,
+    useDefaultHeroImage: false,
+    defaultHeroImageUrl: "/images/hero-campus.jpg",
   });
 
   const [unsavedChanges, setUnsavedChanges] = useState(false);
@@ -320,7 +323,75 @@ export const SettingsPage = () => {
   );
 
   const renderSystemSettings = () => (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/5 via-background to-orange-500/5 p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <ImageIcon className="h-5 w-5" />
+          </div>
+          <div className="flex-1 space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Hero Display Management</h3>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Control whether the homepage shows the admin default hero image or the latest approved Media Club hero customization.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-border bg-card/70 px-4 py-4">
+              <div>
+                <h4 className="text-sm font-medium text-foreground">Use Default Hero Image</h4>
+                <p className="text-xs text-muted-foreground">
+                  Enable this to always show the admin default hero. Disable it to show the approved Media Club hero on the main page.
+                </p>
+              </div>
+              <button
+                onClick={() => handleChange("useDefaultHeroImage", !settings.useDefaultHeroImage)}
+                className={cn(
+                  "relative h-6 w-12 rounded-full transition-colors duration-200",
+                  settings.useDefaultHeroImage ? "bg-primary" : "bg-muted-foreground/30"
+                )}
+              >
+                <span
+                  className={cn(
+                    "absolute top-1 h-4 w-4 rounded-full bg-white transition-transform duration-200",
+                    settings.useDefaultHeroImage ? "translate-x-7" : "translate-x-1"
+                  )}
+                />
+              </button>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Default Hero Image URL</label>
+              <input
+                type="text"
+                value={settings.defaultHeroImageUrl}
+                onChange={(e) => handleChange("defaultHeroImageUrl", e.target.value)}
+                placeholder="/images/hero-campus.jpg"
+                className="w-full rounded-lg border border-border bg-muted px-4 py-2.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                This image is used when the default hero option is enabled, and also as the fallback if there is no approved custom hero yet.
+              </p>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-xl border border-border bg-card/70 p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Homepage Mode</p>
+                <p className="mt-2 text-sm font-medium text-foreground">
+                  {settings.useDefaultHeroImage ? "Default admin hero is active" : "Approved Media Club hero is active"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-card/70 p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Approval Flow</p>
+                <p className="mt-2 text-sm font-medium text-foreground">
+                  Media Club submits, admin previews, then approves or rejects before publishing.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {([
         { key: "maintenanceMode" as const, label: "Maintenance Mode", desc: "Put the site in maintenance mode", danger: true },
         { key: "debugMode" as const, label: "Debug Mode", desc: "Enable debug logging", danger: true },

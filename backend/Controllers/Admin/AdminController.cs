@@ -1525,6 +1525,8 @@ public class AdminController : ControllerBase
                 case "maintenanceMode": result.MaintenanceMode = setting.SettingValue == "true"; break;
                 case "debugMode": result.DebugMode = setting.SettingValue == "true"; break;
                 case "cacheEnabled": result.CacheEnabled = setting.SettingValue == "true"; break;
+                case "useDefaultHeroImage": result.UseDefaultHeroImage = setting.SettingValue == "true"; break;
+                case "defaultHeroImageUrl": result.DefaultHeroImageUrl = setting.SettingValue; break;
             }
         }
         
@@ -1567,6 +1569,8 @@ public class AdminController : ControllerBase
         if (dto.MaintenanceMode.HasValue) settingsToUpdate["maintenanceMode"] = (dto.MaintenanceMode.Value.ToString().ToLower(), "system");
         if (dto.DebugMode.HasValue) settingsToUpdate["debugMode"] = (dto.DebugMode.Value.ToString().ToLower(), "system");
         if (dto.CacheEnabled.HasValue) settingsToUpdate["cacheEnabled"] = (dto.CacheEnabled.Value.ToString().ToLower(), "system");
+        if (dto.UseDefaultHeroImage.HasValue) settingsToUpdate["useDefaultHeroImage"] = (dto.UseDefaultHeroImage.Value.ToString().ToLower(), "system");
+        if (dto.DefaultHeroImageUrl != null) settingsToUpdate["defaultHeroImageUrl"] = (dto.DefaultHeroImageUrl, "system");
         
         foreach (var (key, (value, category)) in settingsToUpdate)
         {
@@ -1627,7 +1631,9 @@ public class AdminController : ControllerBase
             // System
             ["maintenanceMode"] = ("false", "system"),
             ["debugMode"] = ("false", "system"),
-            ["cacheEnabled"] = ("true", "system")
+            ["cacheEnabled"] = ("true", "system"),
+            ["useDefaultHeroImage"] = ("false", "system"),
+            ["defaultHeroImageUrl"] = ("/images/hero-campus.jpg", "system")
         };
         
         // Remove all existing settings

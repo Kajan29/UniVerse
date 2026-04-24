@@ -29,6 +29,7 @@ import {
 } from '../services';
 import { HeroLayoutState, HeroLayoutResponse, ElementProperties } from '../types';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/context/AuthContext';
 import {
   Dialog,
   DialogContent,
@@ -49,7 +50,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Trash2, FileText, Calendar } from 'lucide-react';
+import { Loader2, Trash2, FileText, Calendar, PanelLeftOpen, PanelRightOpen, MonitorPlay } from 'lucide-react';
 
 interface HeroBuilderProps {
   initialLayoutId?: number;
@@ -61,6 +62,7 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
   onSaved,
 }) => {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
 
   // Main canvas state management
   const {
@@ -104,6 +106,10 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
   const [savedLayouts, setSavedLayouts] = useState<HeroLayoutResponse[]>([]);
   const [newLayoutName, setNewLayoutName] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isSubmittingForApproval, setIsSubmittingForApproval] = useState(false);
+  const [currentLayoutMeta, setCurrentLayoutMeta] = useState<HeroLayoutResponse | null>(null);
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(true);
 
   // Track unsaved changes
   useEffect(() => {
@@ -168,12 +174,14 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
   const loadLayoutById = async (id: number) => {
     setIsLoading(true);
     try {
+      const layoutRecord = await HeroLayoutApi.getLayoutRecord(id);
       const layout = await HeroLayoutApi.getLayout(id);
       importLayout(layout);
+      setCurrentLayoutMeta(layoutRecord);
       setHasUnsavedChanges(false);
       toast({
         title: 'Layout Loaded',
-        description: `"${layout.name}" has been loaded successfully.`,
+        description: `"${layoutRecord.name}" has been loaded successfully.`,
       });
     } catch (error) {
       toast({
@@ -200,12 +208,11 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
     }
   };
 
-  // Save layout
-  const handleSave = async () => {
+  const saveCurrentLayout = async (): Promise<HeroLayoutResponse | null> => {
     if (!layoutState.name || layoutState.name === 'Untitled Layout') {
       setNewLayoutName(layoutState.name);
       setShowNameDialog(true);
-      return;
+      return null;
     }
 
     setIsSaving(true);
@@ -213,21 +220,29 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
       const savedLayout = await HeroLayoutApi.saveLayout(layoutState);
       const updatedLayout = { ...layoutState, id: savedLayout.id };
       importLayout(updatedLayout);
+      setCurrentLayoutMeta(savedLayout);
       setHasUnsavedChanges(false);
       onSaved?.(updatedLayout);
       toast({
         title: 'Saved',
         description: `"${layoutState.name}" has been saved successfully.`,
       });
+      return savedLayout;
     } catch (error) {
       toast({
         title: 'Error',
         description: 'Failed to save layout. Please try again.',
         variant: 'destructive',
       });
+      return null;
     } finally {
       setIsSaving(false);
     }
+  };
+
+  // Save layout
+  const handleSave = async () => {
+    await saveCurrentLayout();
   };
 
   // Save with name dialog
@@ -252,12 +267,47 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
     parsed.createdAt = layout.createdAt;
     parsed.updatedAt = layout.updatedAt;
     importLayout(parsed);
+    setCurrentLayoutMeta(layout);
     setShowLoadDialog(false);
     setHasUnsavedChanges(false);
     toast({
       title: 'Layout Loaded',
       description: `"${layout.name}" has been loaded.`,
     });
+  };
+
+  const handlePreviewLayout = (layoutId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    window.open(`/?previewHeroId=${layoutId}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSubmitForApproval = async () => {
+    setIsSubmittingForApproval(true);
+    try {
+      let savedLayout = currentLayoutMeta;
+      if (!savedLayout || hasUnsavedChanges) {
+        savedLayout = await saveCurrentLayout();
+      }
+
+      if (!savedLayout?.id) {
+        return;
+      }
+
+      const submittedLayout = await HeroLayoutApi.submitForApproval(savedLayout.id);
+      setCurrentLayoutMeta(submittedLayout);
+      toast({
+        title: 'Submitted',
+        description: `"${submittedLayout.name}" was sent to admin for approval.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to submit this hero image for approval.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmittingForApproval(false);
+    }
   };
 
   // Delete saved layout
@@ -329,6 +379,14 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
   const handleZoomIn = () => setZoom(editorState.zoom + 0.1);
   const handleZoomOut = () => setZoom(editorState.zoom - 0.1);
   const handleZoomReset = () => setZoom(1);
+  const creatorName = currentLayoutMeta?.createdByUserName || currentLayoutMeta?.createdByAdminName;
+  const submissionStatusLabel = currentLayoutMeta
+    ? currentLayoutMeta.isPublished
+      ? 'Published'
+      : currentLayoutMeta.approvalStatus === 'PendingApproval'
+        ? 'Pending Approval'
+        : currentLayoutMeta.approvalStatus
+    : undefined;
 
   if (isLoading) {
     return (
@@ -342,7 +400,7 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
   }
 
   return (
-    <div className="h-screen flex flex-col bg-gray-100">
+    <div className="h-screen flex flex-col bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.92),_rgba(241,245,249,0.96)_45%,_rgba(226,232,240,1))]">
       {/* Toolbar */}
       <Toolbar
         onAddElement={addElement}
@@ -363,34 +421,69 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
         onZoomOut={handleZoomOut}
         onZoomReset={handleZoomReset}
         onSave={handleSave}
+        onSubmitForApproval={!isAdmin() ? handleSubmitForApproval : undefined}
         onLoad={handleOpenLoadDialog}
         onExport={handleExport}
         onImport={handleImport}
         onClear={handleClear}
         isSaving={isSaving}
+        isSubmittingForApproval={isSubmittingForApproval}
         hasUnsavedChanges={hasUnsavedChanges}
+        submissionStatus={submissionStatusLabel}
+        leftSidebarOpen={leftSidebarOpen}
+        rightSidebarOpen={rightSidebarOpen}
+        onToggleLeftSidebar={() => setLeftSidebarOpen((prev) => !prev)}
+        onToggleRightSidebar={() => setRightSidebarOpen((prev) => !prev)}
       />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Layer Panel (Left Sidebar) */}
-        <div className="w-64 bg-white border-r flex-shrink-0">
-          <LayerPanel
-            elements={sortedElements}
-            selectedElementId={editorState.selectedElementId}
-            onSelectElement={selectElement}
-            onUpdateElement={updateElement}
-            onDeleteElement={deleteElement}
-            onDuplicateElement={duplicateElement}
-            onMoveLayerUp={moveLayerUp}
-            onMoveLayerDown={moveLayerDown}
-            onMoveLayerToTop={moveLayerToTop}
-            onMoveLayerToBottom={moveLayerToBottom}
-          />
+      {currentLayoutMeta && (
+        <div className="border-b border-slate-200 bg-white/70 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-white/60">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+            <span className="rounded-full bg-slate-900 px-3 py-1 font-medium text-white">
+              {currentLayoutMeta.isPublished ? 'Published on homepage' : `Status: ${submissionStatusLabel}`}
+            </span>
+            {creatorName && <span>Created by {creatorName}</span>}
+            {currentLayoutMeta.reviewedByAdminName && <span>Reviewed by {currentLayoutMeta.reviewedByAdminName}</span>}
+            {currentLayoutMeta.reviewNotes && (
+              <span className="text-amber-700">Admin note: {currentLayoutMeta.reviewNotes}</span>
+            )}
+          </div>
         </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3">
+        {/* Layer Panel (Left Sidebar) */}
+        {leftSidebarOpen ? (
+          <div className="flex min-h-0 w-[300px] flex-shrink-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.08)] transition-all duration-300">
+            <LayerPanel
+              elements={sortedElements}
+              selectedElementId={editorState.selectedElementId}
+              onSelectElement={selectElement}
+              onUpdateElement={updateElement}
+              onDeleteElement={deleteElement}
+              onDuplicateElement={duplicateElement}
+              onMoveLayerUp={moveLayerUp}
+              onMoveLayerDown={moveLayerDown}
+              onMoveLayerToTop={moveLayerToTop}
+              onMoveLayerToBottom={moveLayerToBottom}
+            />
+          </div>
+        ) : (
+          <div className="flex items-start">
+            <button
+              type="button"
+              onClick={() => setLeftSidebarOpen(true)}
+              className="mt-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              aria-label="Open layers panel"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
         {/* Canvas (Center) */}
-        <div className="flex-1 overflow-auto">
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[2rem] border border-slate-200 bg-white/40 shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
           <EditorCanvas
             width={layoutState.canvasWidth}
             height={layoutState.canvasHeight}
@@ -410,21 +503,34 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
         </div>
 
         {/* Properties Panel (Right Sidebar) */}
-        <div className="w-80 flex-shrink-0">
-          <PropertiesPanel
-            selectedElement={selectedElement}
-            canvasBackgroundColor={layoutState.backgroundColor}
-            canvasBackgroundImage={layoutState.backgroundImage}
-            gridSize={layoutState.gridSize}
-            onUpdateElement={(updates) =>
-              selectedElement && updateElement(selectedElement.id, updates)
-            }
-            onUpdateElementProperties={handleUpdateElementProperties}
-            onSetCanvasBackground={setCanvasBackground}
-            onSetCanvasBackgroundImage={setCanvasBackgroundImage}
-            onSetGridSize={setGridSize}
-          />
-        </div>
+        {rightSidebarOpen ? (
+          <div className="flex min-h-0 w-[360px] flex-shrink-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.08)] transition-all duration-300">
+            <PropertiesPanel
+              selectedElement={selectedElement}
+              canvasBackgroundColor={layoutState.backgroundColor}
+              canvasBackgroundImage={layoutState.backgroundImage}
+              gridSize={layoutState.gridSize}
+              onUpdateElement={(updates) =>
+                selectedElement && updateElement(selectedElement.id, updates)
+              }
+              onUpdateElementProperties={handleUpdateElementProperties}
+              onSetCanvasBackground={setCanvasBackground}
+              onSetCanvasBackgroundImage={setCanvasBackgroundImage}
+              onSetGridSize={setGridSize}
+            />
+          </div>
+        ) : (
+          <div className="flex items-start">
+            <button
+              type="button"
+              onClick={() => setRightSidebarOpen(true)}
+              className="mt-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              aria-label="Open properties panel"
+            >
+              <PanelRightOpen className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Load Layout Dialog */}
@@ -459,19 +565,33 @@ export const HeroBuilder: React.FC<HeroBuilderProps> = ({
                           <Calendar className="w-3 h-3" />
                           {new Date(layout.updatedAt).toLocaleDateString()}
                         </span>
-                        {layout.createdByAdminName && (
-                          <span>by {layout.createdByAdminName}</span>
+                        {(layout.createdByUserName || layout.createdByAdminName) && (
+                          <span>by {layout.createdByUserName || layout.createdByAdminName}</span>
                         )}
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          {layout.isPublished ? 'Published' : layout.approvalStatus}
+                        </span>
                       </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={(e) => handleDeleteSavedLayout(layout.id, e)}
-                      className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => handlePreviewLayout(layout.id, e)}
+                        className="text-cyan-600 hover:text-cyan-700 hover:bg-cyan-50"
+                        title="Preview on homepage"
+                      >
+                        <MonitorPlay className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => handleDeleteSavedLayout(layout.id, e)}
+                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -21,6 +21,9 @@ export type TextAlign = 'left' | 'center' | 'right';
 /** Font weight options */
 export type FontWeight = 'normal' | 'bold';
 
+/** Supported button icons */
+export type ButtonIcon = 'none' | 'arrow-right' | 'play' | 'calendar' | 'image' | 'sparkles';
+
 // ============================================================================
 // Element Property Interfaces
 // ============================================================================
@@ -34,6 +37,11 @@ export interface TextProperties {
   color: string;
   align: TextAlign;
   lineHeight: number;
+  letterSpacing: number;
+  shadowColor: string;
+  shadowBlur: number;
+  shadowOffsetX: number;
+  shadowOffsetY: number;
 }
 
 /** Properties specific to image elements */
@@ -48,14 +56,23 @@ export interface ImageProperties {
 export interface ButtonProperties {
   label: string;
   fontSize: number;
+  fontFamily: string;
   fontWeight: FontWeight;
   textColor: string;
   backgroundColor: string;
+  hoverTextColor: string;
+  hoverBackgroundColor: string;
   borderRadius: number;
   borderWidth: number;
   borderColor: string;
+  hoverBorderColor: string;
   paddingX: number;
   paddingY: number;
+  linkUrl: string;
+  openInNewTab: boolean;
+  icon: ButtonIcon;
+  shadowColor: string;
+  shadowBlur: number;
 }
 
 /** Union type for all element properties */
@@ -171,16 +188,50 @@ export interface HeroLayoutResponse {
   id: number;
   name: string;
   layoutJson: string;
+  isPublished: boolean;
+  approvalStatus: string;
   createdAt: string;
   updatedAt: string;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
   createdByAdminId?: number;
   createdByAdminName?: string;
+  createdByUserId?: number;
+  createdByUserName?: string;
+  reviewedByAdminId?: number;
+  reviewedByAdminName?: string;
+  reviewNotes?: string | null;
+  thumbnailUrl?: string;
+  version: number;
 }
 
 /** List response for fetching all layouts */
 export interface LayoutListResponse {
   layouts: HeroLayoutResponse[];
   total: number;
+}
+
+export interface ReviewHeroLayoutRequest {
+  reviewNotes?: string;
+  publishImmediately?: boolean;
+}
+
+export interface HeroNotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  targetUrl: string;
+  createdAtUtc: string;
+}
+
+export interface HeroNotificationListResponse {
+  notifications: HeroNotificationItem[];
+}
+
+export interface HeroDisplayConfig {
+  useDefaultHeroImage: boolean;
+  defaultHeroImageUrl: string;
 }
 
 // ============================================================================
@@ -241,6 +292,11 @@ export function createDefaultTextProperties(): TextProperties {
     color: '#000000',
     align: 'left',
     lineHeight: 1.2,
+    letterSpacing: 0,
+    shadowColor: '#000000',
+    shadowBlur: 0,
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
   };
 }
 
@@ -259,14 +315,23 @@ export function createDefaultButtonProperties(): ButtonProperties {
   return {
     label: 'Click Me',
     fontSize: 16,
+    fontFamily: 'Arial',
     fontWeight: 'bold',
     textColor: '#FFFFFF',
     backgroundColor: '#3B82F6',
+    hoverTextColor: '#FFFFFF',
+    hoverBackgroundColor: '#1D4ED8',
     borderRadius: 8,
     borderWidth: 0,
     borderColor: '#000000',
+    hoverBorderColor: '#1D4ED8',
     paddingX: 24,
     paddingY: 12,
+    linkUrl: '/',
+    openInNewTab: false,
+    icon: 'arrow-right',
+    shadowColor: '#1E3A8A',
+    shadowBlur: 6,
   };
 }
 

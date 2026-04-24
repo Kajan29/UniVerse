@@ -7,10 +7,10 @@
  * - Dragging, resizing, and rotation
  */
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Text, Group, Rect, Transformer } from 'react-konva';
 import Konva from 'konva';
-import { CanvasElement, isTextProperties, TextProperties } from '../../types';
+import { AnimationType, CanvasElement, isTextProperties, TextProperties } from '../../types';
 
 interface TextElementProps {
   element: CanvasElement;
@@ -21,6 +21,39 @@ interface TextElementProps {
   onDragEnd: (attrs: { x: number; y: number }) => void;
   onDoubleClick?: () => void;
 }
+
+const getPreviewMotion = (animation: AnimationType, progress: number) => {
+  const easedProgress = Math.max(0, Math.min(progress, 1));
+
+  switch (animation) {
+    case 'fade':
+      return { xOffset: 0, yOffset: 0, scale: 1, opacity: easedProgress };
+    case 'slide-left':
+      return { xOffset: -24 * (1 - easedProgress), yOffset: 0, scale: 1, opacity: easedProgress };
+    case 'slide-right':
+      return { xOffset: 24 * (1 - easedProgress), yOffset: 0, scale: 1, opacity: easedProgress };
+    case 'slide-up':
+      return { xOffset: 0, yOffset: 24 * (1 - easedProgress), scale: 1, opacity: easedProgress };
+    case 'slide-down':
+      return { xOffset: 0, yOffset: -24 * (1 - easedProgress), scale: 1, opacity: easedProgress };
+    case 'scale':
+      return { xOffset: 0, yOffset: 0, scale: 0.92 + easedProgress * 0.08, opacity: easedProgress };
+    default:
+      return { xOffset: 0, yOffset: 0, scale: 1, opacity: 1 };
+  }
+};
+
+const VALID_ANIMATIONS = new Set<AnimationType>(['none', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'scale']);
+
+const normalizeAnimation = (value: unknown): AnimationType =>
+  typeof value === 'string' && VALID_ANIMATIONS.has(value as AnimationType)
+    ? (value as AnimationType)
+    : 'none';
+
+const normalizeAnimationDurationMs = (value: unknown): number => {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? Math.max(parsed, 300) : 500;
+};
 
 export const TextElement: React.FC<TextElementProps> = ({
   element,
@@ -34,6 +67,38 @@ export const TextElement: React.FC<TextElementProps> = ({
   const textRef = useRef<Konva.Text>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const groupRef = useRef<Konva.Group>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const [previewProgress, setPreviewProgress] = useState(1);
+  const normalizedAnimation = normalizeAnimation(element.animation);
+  const normalizedDurationMs = normalizeAnimationDurationMs(element.animationDuration);
+
+  useEffect(() => {
+    if (!isPreview || normalizedAnimation === 'none') {
+      setPreviewProgress(1);
+      return;
+    }
+
+    setPreviewProgress(0);
+    const startedAt = performance.now();
+
+    const animate = (now: number) => {
+      const nextProgress = Math.min((now - startedAt) / normalizedDurationMs, 1);
+      setPreviewProgress(nextProgress);
+      if (nextProgress < 1) {
+        animationFrameRef.current = requestAnimationFrame(animate);
+      }
+    };
+
+    animationFrameRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      animationFrameRef.current = null;
+    };
+  }, [element.id, isPreview, normalizedAnimation, normalizedDurationMs]);
+
+  const previewMotion = getPreviewMotion(normalizedAnimation, previewProgress);
 
   // Ensure properties is text type
   if (!isTextProperties(element.properties)) {
@@ -82,11 +147,13 @@ export const TextElement: React.FC<TextElementProps> = ({
     <>
       <Group
         ref={groupRef}
-        x={element.x}
-        y={element.y}
+        x={element.x + previewMotion.xOffset}
+        y={element.y + previewMotion.yOffset}
         width={element.width}
         height={element.height}
         rotation={element.rotation}
+        scaleX={previewMotion.scale}
+        scaleY={previewMotion.scale}
         draggable={!element.locked && !isPreview}
         onClick={onSelect}
         onTap={onSelect}
@@ -94,7 +161,7 @@ export const TextElement: React.FC<TextElementProps> = ({
         onTransformEnd={handleTransformEnd}
         onDblClick={onDoubleClick}
         onDblTap={onDoubleClick}
-        opacity={element.opacity}
+        opacity={element.opacity * previewMotion.opacity}
         visible={element.visible}
       >
         {/* Selection background when selected */}
@@ -120,6 +187,11 @@ export const TextElement: React.FC<TextElementProps> = ({
           width={element.width}
           height={element.height}
           lineHeight={props.lineHeight}
+          letterSpacing={props.letterSpacing}
+          shadowColor={props.shadowBlur > 0 ? props.shadowColor : undefined}
+          shadowBlur={props.shadowBlur}
+          shadowOffsetX={props.shadowOffsetX}
+          shadowOffsetY={props.shadowOffsetY}
           wrap="word"
           ellipsis={true}
         />

@@ -10,3 +10,4 @@ export { default as StudyAreaCreatorPage } from './StudyAreaCreator';
 export { DatabaseSettingsPage } from './DatabaseSettingsPage';
 export { ReportsAnalyticsPage } from './ReportsAnalyticsPage';
 export { SettingsPage } from './SettingsPage';
+export { default as HeroImageApprovalsPage } from './HeroImageApprovalsPage';

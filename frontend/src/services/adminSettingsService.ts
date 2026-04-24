@@ -24,6 +24,8 @@ export interface SystemSettings {
   maintenanceMode: boolean;
   debugMode: boolean;
   cacheEnabled: boolean;
+  useDefaultHeroImage: boolean;
+  defaultHeroImageUrl: string;
 }
 
 export interface UpdateSystemSettings {
@@ -50,6 +52,8 @@ export interface UpdateSystemSettings {
   maintenanceMode?: boolean;
   debugMode?: boolean;
   cacheEnabled?: boolean;
+  useDefaultHeroImage?: boolean;
+  defaultHeroImageUrl?: string;
 }
 
 export const adminSettingsService = {

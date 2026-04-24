@@ -7,8 +7,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Bold } from 'lucide-react';
-import { ButtonProperties as ButtonPropertiesType, FontWeight } from '../../types';
+import { ButtonProperties as ButtonPropertiesType, ButtonIcon, FontWeight } from '../../types';
 
 interface ButtonPropertiesEditorProps {
   properties: ButtonPropertiesType;
@@ -25,6 +33,25 @@ const BUTTON_PRESETS = [
   { name: 'Outline', bg: 'transparent', text: '#3B82F6', border: '#3B82F6' },
   { name: 'Ghost', bg: 'transparent', text: '#374151', border: 'transparent' },
   { name: 'Dark', bg: '#1F2937', text: '#FFFFFF', border: 'transparent' },
+];
+
+const FONT_FAMILIES = [
+  'Arial',
+  'Helvetica',
+  'Georgia',
+  'Verdana',
+  'Trebuchet MS',
+  'Times New Roman',
+  'Impact',
+];
+
+const BUTTON_ICON_OPTIONS: { value: ButtonIcon; label: string }[] = [
+  { value: 'none', label: 'No Icon' },
+  { value: 'arrow-right', label: 'Arrow Right' },
+  { value: 'play', label: 'Play' },
+  { value: 'calendar', label: 'Calendar' },
+  { value: 'image', label: 'Image' },
+  { value: 'sparkles', label: 'Sparkles' },
 ];
 
 export const ButtonPropertiesEditor: React.FC<ButtonPropertiesEditorProps> = ({
@@ -51,6 +78,46 @@ export const ButtonPropertiesEditor: React.FC<ButtonPropertiesEditorProps> = ({
           onChange={(e) => onChange({ label: e.target.value })}
           placeholder="Button text..."
         />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Font Family</Label>
+          <Select
+            value={properties.fontFamily}
+            onValueChange={(value) => onChange({ fontFamily: value })}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FONT_FAMILIES.map((font) => (
+                <SelectItem key={font} value={font}>
+                  {font}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Icon</Label>
+          <Select
+            value={properties.icon}
+            onValueChange={(value: ButtonIcon) => onChange({ icon: value })}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {BUTTON_ICON_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Presets */}
@@ -147,6 +214,42 @@ export const ButtonPropertiesEditor: React.FC<ButtonPropertiesEditorProps> = ({
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Hover Background</Label>
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={properties.hoverBackgroundColor || properties.backgroundColor}
+              onChange={(e) => onChange({ hoverBackgroundColor: e.target.value })}
+              className="w-8 h-8 rounded border cursor-pointer"
+            />
+            <Input
+              value={properties.hoverBackgroundColor}
+              onChange={(e) => onChange({ hoverBackgroundColor: e.target.value })}
+              className="flex-1 font-mono text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Hover Text</Label>
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={properties.hoverTextColor || properties.textColor}
+              onChange={(e) => onChange({ hoverTextColor: e.target.value })}
+              className="w-8 h-8 rounded border cursor-pointer"
+            />
+            <Input
+              value={properties.hoverTextColor}
+              onChange={(e) => onChange({ hoverTextColor: e.target.value })}
+              className="flex-1 font-mono text-xs"
+            />
+          </div>
+        </div>
+      </div>
+
       {/* Border */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -163,20 +266,38 @@ export const ButtonPropertiesEditor: React.FC<ButtonPropertiesEditorProps> = ({
       </div>
 
       {properties.borderWidth > 0 && (
-        <div className="space-y-2">
-          <Label>Border Color</Label>
-          <div className="flex items-center gap-2">
-            <input
-              type="color"
-              value={properties.borderColor}
-              onChange={(e) => onChange({ borderColor: e.target.value })}
-              className="w-8 h-8 rounded border cursor-pointer"
-            />
-            <Input
-              value={properties.borderColor}
-              onChange={(e) => onChange({ borderColor: e.target.value })}
-              className="flex-1 font-mono text-xs"
-            />
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label>Border Color</Label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={properties.borderColor}
+                onChange={(e) => onChange({ borderColor: e.target.value })}
+                className="w-8 h-8 rounded border cursor-pointer"
+              />
+              <Input
+                value={properties.borderColor}
+                onChange={(e) => onChange({ borderColor: e.target.value })}
+                className="flex-1 font-mono text-xs"
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Hover Border</Label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={properties.hoverBorderColor || properties.borderColor}
+                onChange={(e) => onChange({ hoverBorderColor: e.target.value })}
+                className="w-8 h-8 rounded border cursor-pointer"
+              />
+              <Input
+                value={properties.hoverBorderColor}
+                onChange={(e) => onChange({ hoverBorderColor: e.target.value })}
+                className="flex-1 font-mono text-xs"
+              />
+            </div>
           </div>
         </div>
       )}
@@ -223,6 +344,53 @@ export const ButtonPropertiesEditor: React.FC<ButtonPropertiesEditorProps> = ({
             min={0}
             max={40}
             step={2}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label>Button Link</Label>
+        <Input
+          value={properties.linkUrl}
+          onChange={(e) => onChange({ linkUrl: e.target.value })}
+          placeholder="/about or https://example.com"
+        />
+      </div>
+
+      <div className="flex items-center justify-between rounded-md border px-3 py-2">
+        <div>
+          <p className="text-sm font-medium">Open in new tab</p>
+          <p className="text-xs text-muted-foreground">Useful for external links.</p>
+        </div>
+        <Switch
+          checked={properties.openInNewTab}
+          onCheckedChange={(checked) => onChange({ openInNewTab: checked })}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label>Button Shadow</Label>
+          <span className="text-sm text-muted-foreground">{properties.shadowBlur}px</span>
+        </div>
+        <Slider
+          value={[properties.shadowBlur]}
+          onValueChange={([value]) => onChange({ shadowBlur: value })}
+          min={0}
+          max={30}
+          step={1}
+        />
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            value={properties.shadowColor}
+            onChange={(e) => onChange({ shadowColor: e.target.value })}
+            className="w-8 h-8 rounded border cursor-pointer"
+          />
+          <Input
+            value={properties.shadowColor}
+            onChange={(e) => onChange({ shadowColor: e.target.value })}
+            className="flex-1 font-mono text-xs"
           />
         </div>
       </div>

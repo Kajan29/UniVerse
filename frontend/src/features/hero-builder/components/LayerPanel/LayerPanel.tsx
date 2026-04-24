@@ -112,75 +112,98 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
 
   if (elements.length === 0) {
     return (
-      <div className="h-full flex flex-col">
-        <div className="flex items-center gap-2 p-3 border-b bg-gray-50">
-          <Layers className="w-4 h-4" />
-          <span className="font-medium text-sm">Layers</span>
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-4">
+          <div className="flex items-center gap-2 text-slate-900">
+            <div className="rounded-xl bg-slate-900 p-2 text-white">
+              <Layers className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="block text-sm font-semibold">Layers</span>
+              <span className="text-xs text-slate-500">Organize your hero stack</span>
+            </div>
+          </div>
         </div>
-        <div className="flex-1 flex items-center justify-center text-center p-4">
-          <p className="text-sm text-muted-foreground">
-            No elements yet.
-            <br />
-            Add elements using the toolbar.
-          </p>
+        <div className="flex flex-1 items-center justify-center p-6 text-center">
+          <div className="max-w-[220px]">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-100 text-slate-400">
+              <Layers className="h-7 w-7" />
+            </div>
+            <p className="text-base font-medium text-slate-800">No elements yet</p>
+            <p className="mt-2 text-sm text-slate-500">
+              Use the toolbar to add text, buttons, or images and they will appear here.
+            </p>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between p-3 border-b bg-gray-50">
-        <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4" />
-          <span className="font-medium text-sm">Layers</span>
+      <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <div className="rounded-xl bg-slate-900 p-2 text-white">
+              <Layers className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="block text-sm font-semibold text-slate-900">Layers</span>
+              <span className="text-xs text-slate-500">Top item shows in front</span>
+            </div>
+          </div>
+          <span className="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-600 shadow-sm">{elements.length} items</span>
         </div>
-        <span className="text-xs text-muted-foreground">{elements.length} items</span>
       </div>
 
       {/* Layer List */}
-      <ScrollArea className="flex-1">
-        <div className="p-2 space-y-1">
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-2 p-3">
           {sortedElements.map((element, index) => {
             const isSelected = element.id === selectedElementId;
-            const isFirst = index === 0;
-            const isLast = index === sortedElements.length - 1;
 
             return (
               <div
                 key={element.id}
                 onClick={() => onSelectElement(element.id)}
                 className={`
-                  group flex items-center gap-2 p-2 rounded-lg cursor-pointer
+                  group flex items-center gap-3 rounded-2xl border px-3 py-2.5 cursor-pointer
                   transition-all duration-150
-                  ${isSelected ? 'bg-blue-50 border border-blue-200' : 'hover:bg-gray-50 border border-transparent'}
+                  ${isSelected ? 'border-blue-200 bg-blue-50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}
                   ${!element.visible ? 'opacity-50' : ''}
                 `}
               >
                 {/* Drag Handle (visual only for now) */}
-                <GripVertical className="w-4 h-4 text-gray-400 cursor-grab" />
+                <GripVertical className="h-4 w-4 cursor-grab text-slate-400" />
 
                 {/* Element Icon */}
                 <div
                   className={`
                     w-8 h-8 rounded flex items-center justify-center
-                    ${isSelected ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-600'}
+                    ${isSelected ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}
                   `}
                 >
                   <ElementIcon type={element.type} />
                 </div>
 
                 {/* Element Name */}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{element.name}</p>
-                  <p className="text-xs text-muted-foreground capitalize">{element.type}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-900">{element.name}</p>
+                  <div className="mt-0.5 flex items-center gap-2">
+                    <p className="text-xs capitalize text-slate-500">{element.type}</p>
+                    {element.locked && (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                        Locked
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Quick Actions - Visible on hover or when selected */}
                 <div
                   className={`
-                    flex items-center gap-0.5 transition-opacity
+                    flex items-center gap-0.5 rounded-xl bg-white/80 p-0.5 shadow-sm transition-opacity
                     ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}
                   `}
                 >
@@ -222,10 +245,10 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
 
       {/* Layer Actions (shown when element is selected) */}
       {selectedElementId && (
-        <div className="border-t p-2 bg-gray-50">
-          <p className="text-xs font-medium text-gray-500 mb-2">Layer Actions</p>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1">
+        <div className="border-t border-slate-200 bg-slate-50/80 p-3">
+          <p className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-slate-500">Layer Actions</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-white px-2 py-1.5">
               <ActionButton
                 icon={<ChevronsUp className="w-4 h-4" />}
                 label="Bring to Front"
@@ -259,7 +282,7 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
                 }
               />
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-white px-2 py-1.5">
               <ActionButton
                 icon={<Copy className="w-4 h-4" />}
                 label="Duplicate"

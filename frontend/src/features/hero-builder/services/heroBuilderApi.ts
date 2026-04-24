@@ -6,10 +6,18 @@
  */
 
 import axios from 'axios';
-import { HeroLayoutState, HeroLayoutResponse, LayoutListResponse, SaveLayoutRequest } from '../types';
+import {
+  HeroLayoutState,
+  HeroLayoutResponse,
+  LayoutListResponse,
+  SaveLayoutRequest,
+  ReviewHeroLayoutRequest,
+  HeroNotificationListResponse,
+  HeroDisplayConfig,
+} from '../types';
 
 // API base URL - adjust based on your environment
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 /**
  * API client instance with default configuration
@@ -26,7 +34,7 @@ const apiClient = axios.create({
  * Add auth token to requests if available
  */
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem('accessToken');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -61,12 +69,20 @@ export const HeroLayoutApi = {
    * Get a specific layout by ID
    */
   async getLayout(id: number): Promise<HeroLayoutState> {
-    const response = await apiClient.get<HeroLayoutResponse>(`/${id}`);
-    const layout = JSON.parse(response.data.layoutJson) as HeroLayoutState;
-    layout.id = response.data.id;
-    layout.createdAt = response.data.createdAt;
-    layout.updatedAt = response.data.updatedAt;
+    const response = await this.getLayoutRecord(id);
+    const layout = JSON.parse(response.layoutJson) as HeroLayoutState;
+    layout.id = response.id;
+    layout.createdAt = response.createdAt;
+    layout.updatedAt = response.updatedAt;
     return layout;
+  },
+
+  /**
+   * Get a specific layout metadata record by ID.
+   */
+  async getLayoutRecord(id: number): Promise<HeroLayoutResponse> {
+    const response = await apiClient.get<HeroLayoutResponse>(`/${id}`);
+    return response.data;
   },
 
   /**
@@ -97,6 +113,30 @@ export const HeroLayoutApi = {
   },
 
   /**
+   * Submit a layout for admin approval and homepage publishing.
+   */
+  async submitForApproval(id: number): Promise<HeroLayoutResponse> {
+    const response = await apiClient.post<{ data: HeroLayoutResponse }>(`/${id}/submit-for-approval`);
+    return response.data?.data ?? (response.data as unknown as HeroLayoutResponse);
+  },
+
+  /**
+   * Approve a pending layout.
+   */
+  async approveLayout(id: number, request: ReviewHeroLayoutRequest): Promise<HeroLayoutResponse> {
+    const response = await apiClient.post<{ data: HeroLayoutResponse }>(`/${id}/approve`, request);
+    return response.data?.data ?? (response.data as unknown as HeroLayoutResponse);
+  },
+
+  /**
+   * Reject a pending layout.
+   */
+  async rejectLayout(id: number, request: ReviewHeroLayoutRequest): Promise<HeroLayoutResponse> {
+    const response = await apiClient.post<{ data: HeroLayoutResponse }>(`/${id}/reject`, request);
+    return response.data?.data ?? (response.data as unknown as HeroLayoutResponse);
+  },
+
+  /**
    * Publish a layout (make it active)
    */
   async publishLayout(id: number): Promise<void> {
@@ -119,10 +159,28 @@ export const HeroLayoutApi = {
       if (!response.data) return null;
       const layout = JSON.parse(response.data.layoutJson) as HeroLayoutState;
       layout.id = response.data.id;
+      layout.createdAt = response.data.createdAt;
+      layout.updatedAt = response.data.updatedAt;
       return layout;
     } catch {
       return null;
     }
+  },
+
+  /**
+   * Get public hero display settings used by the homepage.
+   */
+  async getDisplayConfig(): Promise<HeroDisplayConfig> {
+    const response = await apiClient.get<HeroDisplayConfig>('/display-config');
+    return response.data;
+  },
+
+  /**
+   * Get hero-related notifications for the current actor.
+   */
+  async getNotifications(): Promise<HeroNotificationListResponse> {
+    const response = await apiClient.get<HeroNotificationListResponse>('/notifications');
+    return response.data;
   },
 };
 

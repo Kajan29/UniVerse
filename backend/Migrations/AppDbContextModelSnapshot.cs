@@ -978,10 +978,20 @@ namespace UniVerse.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("Draft");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime(6)");
 
                     b.Property<int?>("CreatedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CreatedByUserId")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsDeleted")
@@ -1003,6 +1013,19 @@ namespace UniVerse.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<string>("ReviewNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ReviewedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("ThumbnailUrl")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
@@ -1013,6 +1036,9 @@ namespace UniVerse.Api.Migrations
                     b.Property<int?>("UpdatedByAdminId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Version")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -1020,11 +1046,19 @@ namespace UniVerse.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ApprovalStatus");
+
                     b.HasIndex("CreatedByAdminId");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("IsPublished");
 
+                    b.HasIndex("ReviewedByAdminId");
+
                     b.HasIndex("UpdatedByAdminId");
+
+                    b.HasIndex("UpdatedByUserId");
 
                     b.HasIndex("IsDeleted", "UpdatedAtUtc");
 
@@ -2773,14 +2807,35 @@ namespace UniVerse.Api.Migrations
                         .HasForeignKey("CreatedByAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("UniVerse.Api.Models.Authentication.Admin", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("UniVerse.Api.Models.Authentication.Admin", "UpdatedByAdmin")
                         .WithMany()
                         .HasForeignKey("UpdatedByAdminId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("UniVerse.Api.Models.Authentication.User", "UpdatedByUser")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("CreatedByAdmin");
 
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("ReviewedByAdmin");
+
                     b.Navigation("UpdatedByAdmin");
+
+                    b.Navigation("UpdatedByUser");
                 });
 
             modelBuilder.Entity("UniVerse.Api.Models.MediaGalleryImage", b =>

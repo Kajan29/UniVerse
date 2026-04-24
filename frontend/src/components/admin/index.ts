@@ -18,4 +18,5 @@ export {
   DatabaseSettingsPage,
   ReportsAnalyticsPage,
   SettingsPage,
+  HeroImageApprovalsPage,
 } from './pages';

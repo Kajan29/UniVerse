@@ -311,16 +311,23 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   );
 
   return (
-    <div className="h-full flex flex-col border-l bg-white">
+    <div className="flex h-full min-h-0 flex-col bg-white">
       {/* Header */}
-      <div className="flex items-center gap-2 p-3 border-b bg-gray-50">
-        <Settings className="w-4 h-4" />
-        <span className="font-medium text-sm">Properties</span>
+      <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-4">
+        <div className="flex items-center gap-2">
+          <div className="rounded-xl bg-slate-900 p-2 text-white">
+            <Settings className="h-4 w-4" />
+          </div>
+          <div>
+            <span className="block text-sm font-semibold text-slate-900">Properties</span>
+            <span className="text-xs text-slate-500">Fine tune the selected element</span>
+          </div>
+        </div>
       </div>
 
       {selectedElement ? (
-        <Tabs defaultValue="element" className="flex-1 flex flex-col">
-          <TabsList className="w-full rounded-none border-b">
+        <Tabs defaultValue="element" className="flex min-h-0 flex-1 flex-col">
+          <TabsList className="mx-4 mt-4 grid w-auto grid-cols-3 rounded-2xl bg-slate-100 p-1">
             <TabsTrigger value="element" className="flex-1">
               Element
             </TabsTrigger>
@@ -332,31 +339,34 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
             </TabsTrigger>
           </TabsList>
 
-          <ScrollArea className="flex-1">
-            <TabsContent value="element" className="p-4 mt-0">
+          <ScrollArea className="min-h-0 flex-1">
+            <TabsContent value="element" className="mt-0 p-4">
               {renderElementProperties()}
             </TabsContent>
 
-            <TabsContent value="transform" className="p-4 mt-0">
+            <TabsContent value="transform" className="mt-0 p-4">
               {renderTransformProperties()}
             </TabsContent>
 
-            <TabsContent value="canvas" className="p-4 mt-0">
+            <TabsContent value="canvas" className="mt-0 p-4">
               {renderCanvasSettings()}
             </TabsContent>
           </ScrollArea>
         </Tabs>
       ) : (
-        <ScrollArea className="flex-1">
-          <div className="p-4">
-            <div className="text-center text-muted-foreground text-sm mb-6">
-              <Square className="w-12 h-12 mx-auto mb-2 opacity-20" />
-              <p>Select an element to edit its properties</p>
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="p-5">
+            <div className="mb-8 rounded-3xl border border-slate-200 bg-slate-50/70 px-5 py-8 text-center text-slate-500">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-white text-slate-300 shadow-sm">
+                <Square className="h-7 w-7" />
+              </div>
+              <p className="text-base font-medium text-slate-800">Pick something on the canvas</p>
+              <p className="mt-2 text-sm text-slate-500">Properties will appear here when an element is selected.</p>
             </div>
 
             <Separator className="my-4" />
 
-            <h3 className="font-medium text-sm mb-4">Canvas Settings</h3>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Canvas Settings</h3>
             {renderCanvasSettings()}
           </div>
         </ScrollArea>

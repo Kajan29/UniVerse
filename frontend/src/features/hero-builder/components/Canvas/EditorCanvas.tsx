@@ -164,18 +164,18 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative overflow-auto bg-gray-100 rounded-lg"
+      className="relative h-full overflow-auto rounded-[2rem] bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.9),_rgba(241,245,249,0.95)_52%,_rgba(226,232,240,1))]"
       style={{
         width: '100%',
         height: '100%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '20px',
+        padding: '24px',
       }}
     >
       <div
-        className="shadow-2xl"
+        className="overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(15,23,42,0.16)]"
         style={{
           width: displayWidth,
           height: displayHeight,
@@ -235,7 +235,7 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
 
       {/* Preview mode indicator */}
       {isPreviewActive && (
-        <div className="absolute top-4 left-4 bg-blue-500 text-white px-3 py-1 rounded-full text-sm font-medium shadow-md">
+        <div className="absolute left-5 top-5 rounded-full bg-slate-900 px-3 py-1.5 text-sm font-medium text-white shadow-lg">
           Preview Mode: {previewMode.charAt(0).toUpperCase() + previewMode.slice(1)}
         </div>
       )}

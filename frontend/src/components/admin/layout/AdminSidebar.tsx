@@ -15,6 +15,7 @@ import {
   LifeBuoy,
   Home,
   UserCircle,
+  MonitorPlay,
 } from "lucide-react";
 import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
@@ -34,6 +35,7 @@ const navItems = [
   { id: "club-management", label: "Club Management", icon: Building2 },
   { id: "sports", label: "Sports Management", icon: Trophy },
   { id: "media", label: "Media Club", icon: Camera },
+  { id: "hero-approvals", label: "Hero Image Management", icon: MonitorPlay },
   { id: "events", label: "Event Management", icon: CalendarDays },
   { id: "tickets", label: "Support Tickets", icon: LifeBuoy },
   { id: "bookings", label: "Study Area Bookings", icon: BookOpen },

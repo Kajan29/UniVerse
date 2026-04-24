@@ -161,6 +161,70 @@ export const TextPropertiesEditor: React.FC<TextPropertiesEditorProps> = ({
           step={1}
         />
       </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label>Letter Spacing</Label>
+          <span className="text-sm text-muted-foreground">{properties.letterSpacing}px</span>
+        </div>
+        <Slider
+          value={[properties.letterSpacing]}
+          onValueChange={([value]) => onChange({ letterSpacing: value })}
+          min={-2}
+          max={20}
+          step={1}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label>Text Shadow</Label>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={properties.shadowColor}
+              onChange={(e) => onChange({ shadowColor: e.target.value })}
+              className="w-10 h-10 rounded border cursor-pointer"
+            />
+            <Input
+              value={properties.shadowColor}
+              onChange={(e) => onChange({ shadowColor: e.target.value })}
+              className="font-mono text-xs"
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Blur</span>
+              <span className="text-sm text-muted-foreground">{properties.shadowBlur}px</span>
+            </div>
+            <Slider
+              value={[properties.shadowBlur]}
+              onValueChange={([value]) => onChange({ shadowBlur: value })}
+              min={0}
+              max={30}
+              step={1}
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-xs">Offset X</Label>
+            <Input
+              type="number"
+              value={properties.shadowOffsetX}
+              onChange={(e) => onChange({ shadowOffsetX: Number(e.target.value) || 0 })}
+            />
+          </div>
+          <div>
+            <Label className="text-xs">Offset Y</Label>
+            <Input
+              type="number"
+              value={properties.shadowOffsetY}
+              onChange={(e) => onChange({ shadowOffsetY: Number(e.target.value) || 0 })}
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

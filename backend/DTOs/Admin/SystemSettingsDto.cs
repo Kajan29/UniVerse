@@ -31,6 +31,8 @@ public class SystemSettingsDto
     public bool MaintenanceMode { get; set; } = false;
     public bool DebugMode { get; set; } = false;
     public bool CacheEnabled { get; set; } = true;
+    public bool UseDefaultHeroImage { get; set; } = false;
+    public string DefaultHeroImageUrl { get; set; } = "/images/hero-campus.jpg";
 }
 
 public class UpdateSystemSettingsDto
@@ -64,6 +66,8 @@ public class UpdateSystemSettingsDto
     public bool? MaintenanceMode { get; set; }
     public bool? DebugMode { get; set; }
     public bool? CacheEnabled { get; set; }
+    public bool? UseDefaultHeroImage { get; set; }
+    public string? DefaultHeroImageUrl { get; set; }
 }
 
 public class SettingItemDto

@@ -30,10 +30,18 @@ public class HeroLayoutResponse
     public string Name { get; set; } = string.Empty;
     public string LayoutJson { get; set; } = "{}";
     public bool IsPublished { get; set; }
+    public string ApprovalStatus { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? ReviewedAt { get; set; }
     public int? CreatedByAdminId { get; set; }
     public string? CreatedByAdminName { get; set; }
+    public int? CreatedByUserId { get; set; }
+    public string? CreatedByUserName { get; set; }
+    public int? ReviewedByAdminId { get; set; }
+    public string? ReviewedByAdminName { get; set; }
+    public string? ReviewNotes { get; set; }
     public string? ThumbnailUrl { get; set; }
     public int Version { get; set; }
 }
@@ -61,6 +69,35 @@ public class DuplicateLayoutRequest
     /// </summary>
     [MaxLength(200)]
     public string? Name { get; set; }
+}
+
+public class ReviewHeroLayoutRequest
+{
+    [MaxLength(1000)]
+    public string? ReviewNotes { get; set; }
+
+    public bool PublishImmediately { get; set; } = true;
+}
+
+public class HeroNotificationItemDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public string TargetUrl { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+public class HeroNotificationListResponse
+{
+    public List<HeroNotificationItemDto> Notifications { get; set; } = new();
+}
+
+public class HeroDisplayConfigResponse
+{
+    public bool UseDefaultHeroImage { get; set; }
+    public string DefaultHeroImageUrl { get; set; } = "/images/hero-campus.jpg";
 }
 
 /// <summary>

@@ -15,6 +15,7 @@ import {
   DatabaseSettingsPage,
   ReportsAnalyticsPage,
   SettingsPage,
+  HeroImageApprovalsPage,
 } from "../components/admin";
 import { Menu } from "lucide-react";
 import { cn } from "../utils/cn";
@@ -26,6 +27,7 @@ const pageComponents: Record<string, React.ComponentType> = {
   "club-management": ClubManagementPage,
   sports: SportsManagementPage,
   media: MediaClubPage,
+  "hero-approvals": HeroImageApprovalsPage,
   events: EventManagementPage,
   tickets: SupportTicketsPage,
   bookings: BookingsPage,
@@ -42,6 +44,7 @@ const pageTitles: Record<string, string> = {
   "club-management": "Club Management",
   sports: "Sports Management",
   media: "Media Club",
+  "hero-approvals": "Hero Image Approvals",
   events: "Event Management",
   tickets: "Support Ticket Management",
   bookings: "Study Area Booking Management",

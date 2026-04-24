@@ -560,10 +560,16 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.IsPublished);
             entity.HasIndex(e => new { e.IsDeleted, e.UpdatedAtUtc });
+            entity.HasIndex(e => e.ApprovalStatus);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.LayoutJson).IsRequired().HasColumnType("longtext");
             entity.Property(e => e.IsPublished).HasDefaultValue(false);
             entity.Property(e => e.IsDeleted).HasDefaultValue(false);
+            entity.Property(e => e.ApprovalStatus)
+                .IsRequired()
+                .HasMaxLength(30)
+                .HasDefaultValue(HeroApprovalStatuses.Draft);
+            entity.Property(e => e.ReviewNotes).HasMaxLength(1000);
             entity.Property(e => e.ThumbnailUrl).HasMaxLength(1000);
             entity.Property(e => e.Version).HasDefaultValue(1);
 
@@ -572,9 +578,24 @@ public class AppDbContext : DbContext
                 .HasForeignKey(e => e.CreatedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            entity.HasOne(e => e.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             entity.HasOne(e => e.UpdatedByAdmin)
                 .WithMany()
                 .HasForeignKey(e => e.UpdatedByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.UpdatedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ReviewedByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedByAdminId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 

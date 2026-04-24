@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { studyAreaBookingService } from "@/services/studyAreaBookingService";
 import { bookingNotificationService, type BookingNotificationItem } from "@/services/bookingNotificationService";
+import { HeroLayoutApi } from "@/features/hero-builder/services";
+import type { HeroNotificationItem } from "@/features/hero-builder/types";
 import BrandLogo from "../common/BrandLogo";
 
 const navLinks = [
@@ -20,6 +22,7 @@ const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<BookingNotificationItem[]>([]);
+  const [heroNotifications, setHeroNotifications] = useState<HeroNotificationItem[]>([]);
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, user, isAdmin, hasAnyClubMembership, getClubMemberships } = useAuth();
@@ -27,6 +30,12 @@ const Navbar = () => {
   const mobileNotificationRef = useRef<HTMLDivElement | null>(null);
 
   const userId = user?.id ?? 0;
+  const heroStorageKey = useMemo(() => `hero-notifications-seen-${userId || "guest"}`, [userId]);
+  const [heroSeenAt, setHeroSeenAt] = useState(() => localStorage.getItem(heroStorageKey) || new Date(0).toISOString());
+  const isMediaMember = useMemo(
+    () => getClubMemberships().some((membership) => membership.clubType === "MediaClub"),
+    [getClubMemberships]
+  );
 
   const refreshNotifications = useMemo(() => {
     return () => {
@@ -44,6 +53,10 @@ const Navbar = () => {
   }, [refreshNotifications]);
 
   useEffect(() => {
+    setHeroSeenAt(localStorage.getItem(heroStorageKey) || new Date(0).toISOString());
+  }, [heroStorageKey]);
+
+  useEffect(() => {
     if (!isAuthenticated || !userId) {
       return;
     }
@@ -54,6 +67,38 @@ const Navbar = () => {
     window.addEventListener(eventName, handleChange);
     return () => window.removeEventListener(eventName, handleChange);
   }, [isAuthenticated, refreshNotifications, userId]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId || (!isMediaMember && !isAdmin())) {
+      setHeroNotifications([]);
+      return;
+    }
+
+    let disposed = false;
+
+    const refreshHeroNotifications = async () => {
+      try {
+        const response = await HeroLayoutApi.getNotifications();
+        if (!disposed) {
+          setHeroNotifications(response.notifications);
+        }
+      } catch {
+        if (!disposed) {
+          setHeroNotifications([]);
+        }
+      }
+    };
+
+    void refreshHeroNotifications();
+    const interval = window.setInterval(() => {
+      void refreshHeroNotifications();
+    }, 15000);
+
+    return () => {
+      disposed = true;
+      window.clearInterval(interval);
+    };
+  }, [isAdmin, isAuthenticated, isMediaMember, userId]);
 
   useEffect(() => {
     if (!isAuthenticated || !userId) {
@@ -107,7 +152,8 @@ const Navbar = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [notificationOpen]);
 
-  const unreadCount = notifications.filter((item) => !item.read).length;
+  const unreadCount = notifications.filter((item) => !item.read).length
+    + heroNotifications.filter((item) => new Date(item.createdAtUtc) > new Date(heroSeenAt)).length;
 
   const formatNotificationTime = (isoDate: string): string => {
     const date = new Date(isoDate);
@@ -139,6 +185,12 @@ const Navbar = () => {
     bookingNotificationService.clearForUser(userId);
   };
 
+  const markHeroNotificationsSeen = () => {
+    const nowIso = new Date().toISOString();
+    setHeroSeenAt(nowIso);
+    localStorage.setItem(heroStorageKey, nowIso);
+  };
+
   const handleNotificationClick = (item: BookingNotificationItem) => {
     if (!userId) {
       return;
@@ -149,38 +201,64 @@ const Navbar = () => {
     navigate(item.targetUrl || "/#study-place-booking");
   };
 
+  const handleHeroNotificationClick = (item: HeroNotificationItem) => {
+    markHeroNotificationsSeen();
+    setNotificationOpen(false);
+    navigate(item.targetUrl || "/");
+  };
+
   const renderNotificationDropdown = () => (
     <>
       {notificationOpen && (
         <div className="absolute right-0 mt-2 w-[340px] rounded-xl border border-border bg-card shadow-card-hover">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <p className="text-sm font-semibold text-foreground">Booking Notifications</p>
-            <p className="text-xs text-muted-foreground">{notifications.length}</p>
+            <p className="text-sm font-semibold text-foreground">Notifications</p>
+            <p className="text-xs text-muted-foreground">{notifications.length + heroNotifications.length}</p>
           </div>
 
           <div className="max-h-72 overflow-y-auto">
-            {notifications.length === 0 ? (
+            {notifications.length === 0 && heroNotifications.length === 0 ? (
               <p className="px-3 py-5 text-center text-sm text-muted-foreground">No notifications yet.</p>
             ) : (
-              notifications.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleNotificationClick(item)}
-                  className={`border-b border-border/60 px-3 py-2 last:border-b-0 ${item.read ? "bg-card" : "bg-primary/5"}`}
-                >
-                  <p className="text-sm font-semibold text-foreground">{item.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{item.message}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{formatNotificationTime(item.createdAt)}</p>
-                </button>
-              ))
+              <>
+                {heroNotifications.map((item) => {
+                  const isUnread = new Date(item.createdAtUtc) > new Date(heroSeenAt);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleHeroNotificationClick(item)}
+                      className={`w-full border-b border-border/60 px-3 py-2 text-left ${isUnread ? "bg-primary/5" : "bg-card"}`}
+                    >
+                      <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{item.message}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{formatNotificationTime(item.createdAtUtc)}</p>
+                    </button>
+                  );
+                })}
+                {notifications.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNotificationClick(item)}
+                    className={`w-full border-b border-border/60 px-3 py-2 text-left last:border-b-0 ${item.read ? "bg-card" : "bg-primary/5"}`}
+                  >
+                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{item.message}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{formatNotificationTime(item.createdAt)}</p>
+                  </button>
+                ))}
+              </>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
             <button
               type="button"
-              onClick={handleMarkAllRead}
+              onClick={() => {
+                handleMarkAllRead();
+                markHeroNotificationsSeen();
+              }}
               className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
             >
               Mark all read

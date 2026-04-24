@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   CalendarDays,
@@ -6,12 +7,16 @@ import {
   Clock3,
   Eye,
   EyeOff,
+  ExternalLink,
   FolderOpen,
   HardDrive,
   ImagePlus,
   Loader2,
+  MonitorPlay,
+  PencilLine,
   RefreshCw,
   Search,
+  Send,
   ShieldAlert,
   Trash2,
   Upload,
@@ -20,7 +25,9 @@ import {
 } from "lucide-react";
 import { mediaGalleryService } from "@/services/mediaGalleryService";
 import { mediaAnalyticsService, type MediaAnalyticsResponse } from "@/services/mediaAnalyticsService";
+import { HeroLayoutApi } from "@/features/hero-builder/services";
 import type { GalleryImage } from "@/types/media";
+import type { HeroLayoutResponse } from "@/features/hero-builder/types";
 
 const categories = ["All", "Events", "Sports", "General", "Media Club", "Academic", "AI Generated"];
 
@@ -39,13 +46,18 @@ const formatFileSize = (bytes: number) => {
 };
 
 export const MediaClubPage = () => {
+  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [analytics, setAnalytics] = useState<MediaAnalyticsResponse | null>(null);
+  const [heroLayouts, setHeroLayouts] = useState<HeroLayoutResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [heroLoading, setHeroLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [heroActionId, setHeroActionId] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [heroError, setHeroError] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState<"all" | "visible" | "restricted">("all");
@@ -57,20 +69,37 @@ export const MediaClubPage = () => {
   const [uploadTags, setUploadTags] = useState("");
 
   const loadDashboard = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const [galleryData, analyticsData] = await Promise.all([
-        mediaGalleryService.list(true),
-        mediaAnalyticsService.getAnalytics(),
-      ]);
-      setImages(galleryData);
-      setAnalytics(analyticsData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load media dashboard.");
-    } finally {
-      setLoading(false);
+    setLoading(true);
+    setHeroLoading(true);
+    setError("");
+    setHeroError("");
+
+    const [galleryResult, analyticsResult, heroResult] = await Promise.allSettled([
+      mediaGalleryService.list(true),
+      mediaAnalyticsService.getAnalytics(),
+      HeroLayoutApi.getAllLayouts(1, 100),
+    ]);
+
+    if (galleryResult.status === "fulfilled") {
+      setImages(galleryResult.value);
+    } else {
+      setError(galleryResult.reason instanceof Error ? galleryResult.reason.message : "Failed to load media dashboard.");
     }
+
+    if (analyticsResult.status === "fulfilled") {
+      setAnalytics(analyticsResult.value);
+    } else {
+      setError(analyticsResult.reason instanceof Error ? analyticsResult.reason.message : "Failed to load media analytics.");
+    }
+
+    if (heroResult.status === "fulfilled") {
+      setHeroLayouts(heroResult.value.layouts);
+    } else {
+      setHeroError(heroResult.reason instanceof Error ? heroResult.reason.message : "Failed to load hero layouts.");
+    }
+
+    setLoading(false);
+    setHeroLoading(false);
   };
 
   useEffect(() => {
@@ -98,6 +127,11 @@ export const MediaClubPage = () => {
   const restrictedCount = images.length - visibleCount;
   const latestImage = images[0] ?? null;
   const hasFilters = search.trim() || categoryFilter !== "All" || statusFilter !== "all";
+  const sortedHeroLayouts = useMemo(
+    () => [...heroLayouts].sort((left, right) => +new Date(right.updatedAt) - +new Date(left.updatedAt)),
+    [heroLayouts]
+  );
+  const heroLayoutsToShow = sortedHeroLayouts.slice(0, 6);
 
   const clearFilters = () => {
     setSearch("");
@@ -160,6 +194,23 @@ export const MediaClubPage = () => {
       setError(err instanceof Error ? err.message : "Failed to upload media.");
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleEditHeroLayout = (layoutId: number) => {
+    navigate(`/media/hero?id=${layoutId}`);
+  };
+
+  const handleSubmitHeroLayout = async (layoutId: number) => {
+    try {
+      setHeroActionId(layoutId);
+      setHeroError("");
+      await HeroLayoutApi.submitForApproval(layoutId);
+      await loadDashboard();
+    } catch (err) {
+      setHeroError(err instanceof Error ? err.message : "Failed to submit hero image for approval.");
+    } finally {
+      setHeroActionId(null);
     }
   };
 
@@ -317,6 +368,79 @@ export const MediaClubPage = () => {
                 <p className="mt-1 text-2xl font-bold text-red-500">{restrictedCount}</p>
                 <p className="mt-1 text-xs text-muted-foreground">items hidden from students</p>
               </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-foreground">Hero Image Management</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Load, edit, and submit hero layouts from one place.</p>
+              </div>
+              <MonitorPlay size={18} className="text-primary" />
+            </div>
+
+            {heroError && (
+              <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-700">
+                {heroError}
+              </div>
+            )}
+
+            <div className="mt-4 space-y-3">
+              {heroLoading ? (
+                <div className="flex items-center justify-center rounded-xl border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">
+                  <Loader2 size={16} className="mr-2 animate-spin" /> Loading hero layouts...
+                </div>
+              ) : heroLayoutsToShow.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">
+                  No hero layouts found yet. Create one in the hero builder to manage it here.
+                </div>
+              ) : (
+                heroLayoutsToShow.map((layout) => (
+                  <div key={layout.id} className="rounded-xl border border-border bg-muted/30 p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">{layout.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {layout.isPublished ? "Published" : layout.approvalStatus} · Updated {new Date(layout.updatedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${layout.isPublished ? "bg-cyan-500/10 text-cyan-700" : layout.approvalStatus === "Approved" ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>
+                        {layout.isPublished ? "Live" : layout.approvalStatus}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleEditHeroLayout(layout.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/10"
+                      >
+                        <PencilLine size={12} />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSubmitHeroLayout(layout.id)}
+                        disabled={heroActionId === layout.id || layout.approvalStatus === "PendingApproval"}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/15 disabled:opacity-60"
+                      >
+                        {heroActionId === layout.id ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+                        Submit for approval
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/media/hero?id=${layout.id}`)}
+                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                    >
+                      Open in builder
+                      <ExternalLink size={11} />
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 

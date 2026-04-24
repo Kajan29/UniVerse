@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { to: '/media/members', label: 'Members', icon: Users },
   { to: '/media/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/media/hero', label: 'Hero Customizer', icon: MonitorPlay },
+  { to: '/media/hero-management', label: 'Hero Management', icon: MonitorPlay },
   { to: '/media/ai-poster', label: 'AI Poster Studio', icon: Sparkles },
   { to: '/media/ai-poster-publish', label: 'Publish Posters', icon: Send },
   { to: '/media/ai-poster-management', label: 'Poster History', icon: History },
