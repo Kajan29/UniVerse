@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import {
   Plus, Calendar, MapPin, Users, Star, Globe, Clock, Eye, Trash2,
   Search, Filter, X, Upload, Image as ImageIcon, Loader2, PartyPopper,
-  ChevronRight, CalendarDays, MoreVertical, Edit2, AlertTriangle, Check, HandHeart
+  ChevronRight, CalendarDays, MoreVertical, Edit2, AlertTriangle, Check, HandHeart, Home
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ interface EventsPageProps {
   onUploadImage: (eventId: number, file: File) => Promise<void>;
   onDelete: (eventId: number) => Promise<void>;
   onEdit?: (eventId: number, payload: UpdateEventFunctionPayload) => Promise<EventFunctionDetail>;
+  onToggleHomePage?: (eventId: number, showOnHomePage: boolean) => Promise<EventFunctionDetail>;
   onViewActivities: (eventId: number) => void;
   onViewVolunteers: (eventId: number) => void;
 }
@@ -54,6 +55,7 @@ export const EventsPage = ({
   onUploadImage,
   onDelete,
   onEdit,
+  onToggleHomePage,
   onViewActivities,
   onViewVolunteers,
 }: EventsPageProps) => {
@@ -173,6 +175,11 @@ export const EventsPage = ({
                 setSelectedEvent(event);
                 setShowDeleteConfirm(true);
               }}
+              onToggleHomePage={
+                onToggleHomePage
+                  ? () => onToggleHomePage(event.id, !event.showOnHomePage)
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -236,10 +243,12 @@ interface EventCardProps {
   onViewVolunteers: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onToggleHomePage?: () => Promise<unknown> | void;
 }
 
-const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete }: EventCardProps) => {
+const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete, onToggleHomePage }: EventCardProps) => {
   const [showMenu, setShowMenu] = useState(false);
+  const [togglingHomePage, setTogglingHomePage] = useState(false);
 
   const eventSetupLabel = event.registrationRequired
     ? event.activitiesCount > 0
@@ -304,6 +313,12 @@ const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete
               Featured
             </Badge>
           )}
+          {event.showOnHomePage && (
+            <Badge className="bg-cyan-500 text-white border-0">
+              <Home className="h-3 w-3 mr-1 fill-current" />
+              Home
+            </Badge>
+          )}
         </div>
 
         {/* Status badge */}
@@ -360,6 +375,25 @@ const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete
                   <HandHeart className="h-4 w-4" />
                   Manage Volunteers
                 </button>
+                {onToggleHomePage && (
+                  <button
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      setShowMenu(false);
+                      setTogglingHomePage(true);
+                      try {
+                        await onToggleHomePage();
+                      } finally {
+                        setTogglingHomePage(false);
+                      }
+                    }}
+                    disabled={!event.isPublic && !event.showOnHomePage}
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50 flex items-center gap-2"
+                  >
+                    <Home className={`h-4 w-4 ${event.showOnHomePage ? "fill-current" : ""}`} />
+                    {event.showOnHomePage ? "Hide From Home" : event.isPublic ? "Show On Home" : "Public Required"}
+                  </button>
+                )}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -439,6 +473,12 @@ const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete
 
         <div className="flex flex-wrap gap-2">
           <Badge className={cn("text-xs", eventSetupClassName)}>{eventSetupLabel}</Badge>
+          {event.showOnHomePage && (
+            <Badge variant="outline" className="border-cyan-200 bg-cyan-50 text-cyan-700">
+              <Home className="mr-1 h-3 w-3" />
+              Home page enabled
+            </Badge>
+          )}
           {event.registrationRequired && event.maxAttendees > 0 && (
             <Badge
               variant="outline"
@@ -493,6 +533,34 @@ const EventCard = ({ event, onViewActivities, onViewVolunteers, onEdit, onDelete
             Volunteers
             <ChevronRight className="h-4 w-4 ml-auto group-hover/btn:translate-x-1 transition-transform" />
           </Button>
+          {onToggleHomePage && (
+            <Button
+              onClick={async () => {
+                setTogglingHomePage(true);
+                try {
+                  await onToggleHomePage();
+                } finally {
+                  setTogglingHomePage(false);
+                }
+              }}
+              variant="outline"
+              disabled={togglingHomePage || (!event.isPublic && !event.showOnHomePage)}
+              className={cn(
+                "group/btn text-sm",
+                event.showOnHomePage
+                  ? "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100 hover:border-cyan-300"
+                  : "hover:bg-cyan-50 hover:border-cyan-300 hover:text-cyan-700"
+              )}
+            >
+              {togglingHomePage ? (
+                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+              ) : (
+                <Home className={`h-3.5 w-3.5 mr-2 ${event.showOnHomePage ? "fill-current" : ""}`} />
+              )}
+              {event.showOnHomePage ? "On Home Page" : event.isPublic ? "Show On Home" : "Public Required"}
+              <ChevronRight className="h-4 w-4 ml-auto group-hover/btn:translate-x-1 transition-transform" />
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -541,6 +609,7 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
   const [registrationDeadlineDate, setRegistrationDeadlineDate] = useState("");
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
+  const [showOnHomePage, setShowOnHomePage] = useState(false);
 
   const [creating, setCreating] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -658,6 +727,7 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
           : undefined,
         isFeatured,
         isPublic,
+        showOnHomePage: isPublic && showOnHomePage,
         activities: [],
       });
 
@@ -951,7 +1021,15 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
                     Visible on landing page
                   </p>
                 </div>
-                <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+                <Switch
+                  checked={isPublic}
+                  onCheckedChange={(checked) => {
+                    setIsPublic(checked);
+                    if (!checked) {
+                      setShowOnHomePage(false);
+                    }
+                  }}
+                />
               </div>
               <div className="flex items-center gap-4">
                 <div>
@@ -964,7 +1042,27 @@ const AddEventModal = ({ onClose, onCreate, onUploadImage }: AddEventModalProps)
                 </div>
                 <Switch checked={isFeatured} onCheckedChange={setIsFeatured} />
               </div>
+              <div className="flex items-center gap-4">
+                <div>
+                  <label className="text-sm font-medium text-foreground flex items-center gap-1">
+                    <Home className="h-3 w-3" /> Show on Home Page
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    Adds this event and its urgent requests to the home page
+                  </p>
+                </div>
+                <Switch
+                  checked={showOnHomePage}
+                  onCheckedChange={setShowOnHomePage}
+                  disabled={!isPublic}
+                />
+              </div>
             </div>
+            {!isPublic && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Make the event public first before enabling home page display.
+              </p>
+            )}
           </div>
         </div>
 
@@ -1038,6 +1136,7 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
   );
   const [isFeatured, setIsFeatured] = useState(event.isFeatured || false);
   const [isPublic, setIsPublic] = useState(event.isPublic !== false);
+  const [showOnHomePage, setShowOnHomePage] = useState(event.showOnHomePage === true);
 
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(event.imageUrl || null);
@@ -1131,6 +1230,7 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
           : undefined,
         isFeatured,
         isPublic,
+        showOnHomePage: isPublic && showOnHomePage,
       });
 
       if (selectedImage) {
@@ -1344,7 +1444,15 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
                     Visible on landing page
                   </p>
                 </div>
-                <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+                <Switch
+                  checked={isPublic}
+                  onCheckedChange={(checked) => {
+                    setIsPublic(checked);
+                    if (!checked) {
+                      setShowOnHomePage(false);
+                    }
+                  }}
+                />
               </div>
               <div className="flex items-center gap-4">
                 <div>
@@ -1357,7 +1465,27 @@ const EditEventModal = ({ event, onClose, onUpdate, onUploadImage }: EditEventMo
                 </div>
                 <Switch checked={isFeatured} onCheckedChange={setIsFeatured} />
               </div>
+              <div className="flex items-center gap-4">
+                <div>
+                  <label className="text-sm font-medium text-foreground flex items-center gap-1">
+                    <Home className="h-3 w-3" /> Show on Home Page
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    Home page cards and urgent request panels can feature this event
+                  </p>
+                </div>
+                <Switch
+                  checked={showOnHomePage}
+                  onCheckedChange={setShowOnHomePage}
+                  disabled={!isPublic}
+                />
+              </div>
             </div>
+            {!isPublic && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Home page display is only available for public events.
+              </p>
+            )}
           </div>
         </div>
 

@@ -72,6 +72,7 @@ public class EventManagementService : IEventManagementService
                 RegistrationDeadline = f.RegistrationDeadline,
                 IsFeatured = f.IsFeatured,
                 IsPublic = f.IsPublic,
+                ShowOnHomePage = f.ShowOnHomePage,
                 ActivitiesCount = f.Activities.Count
             })
             .ToListAsync();
@@ -130,6 +131,7 @@ public class EventManagementService : IEventManagementService
             RegistrationDeadline = normalizedDeadline,
             IsFeatured = dto.IsFeatured,
             IsPublic = dto.IsPublic,
+            ShowOnHomePage = dto.IsPublic && dto.ShowOnHomePage,
             CreatedByUserId = createdByUserId,
             CreatedAt = DateTime.UtcNow,
             Activities = dto.Activities.Select(a => new EventActivity
@@ -208,6 +210,8 @@ public class EventManagementService : IEventManagementService
         if (!function.RegistrationRequired) function.RegistrationDeadline = null;
         if (dto.IsFeatured.HasValue) function.IsFeatured = dto.IsFeatured.Value;
         if (dto.IsPublic.HasValue) function.IsPublic = dto.IsPublic.Value;
+        if (dto.ShowOnHomePage.HasValue) function.ShowOnHomePage = dto.ShowOnHomePage.Value;
+        if (!function.IsPublic) function.ShowOnHomePage = false;
 
         function.UpdatedAt = DateTime.UtcNow;
 
@@ -2053,6 +2057,7 @@ public class EventManagementService : IEventManagementService
             RegistrationDeadline = function.RegistrationDeadline,
             IsFeatured = function.IsFeatured,
             IsPublic = function.IsPublic,
+            ShowOnHomePage = function.ShowOnHomePage,
             CreatedAt = function.CreatedAt,
             UpdatedAt = function.UpdatedAt,
             Activities = function.Activities.OrderBy(a => a.StartTime).Select(a => new EventActivityDto

@@ -53,6 +53,7 @@ public class EventFunctionListItemDto
     public DateTime? RegistrationDeadline { get; set; }
     public bool IsFeatured { get; set; }
     public bool IsPublic { get; set; }
+    public bool ShowOnHomePage { get; set; }
     public int ActivitiesCount { get; set; }
 }
 
@@ -116,10 +117,30 @@ public class EventFunctionDetailDto
     public DateTime? RegistrationDeadline { get; set; }
     public bool IsFeatured { get; set; }
     public bool IsPublic { get; set; }
+    public bool ShowOnHomePage { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<EventActivityDto> Activities { get; set; } = new();
     public List<EventRegistrationDto> Registrations { get; set; } = new();
+}
+
+public class HomePageRequestHighlightDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string RequestType { get; set; } = string.Empty;
+    public int EventId { get; set; }
+    public string EventName { get; set; } = string.Empty;
+    public DateTime EventDate { get; set; }
+    public string Venue { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string? EventImageUrl { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public DateTime StartsAt { get; set; }
+    public DateTime? EndsAt { get; set; }
+    public int? AvailabilityCount { get; set; }
+    public string AvailabilityLabel { get; set; } = string.Empty;
+    public string CtaLabel { get; set; } = string.Empty;
 }
 
 public class EventRegistrationDto
@@ -183,6 +204,8 @@ public class CreateEventFunctionDto
 
     public bool IsPublic { get; set; } = true;
 
+    public bool ShowOnHomePage { get; set; } = false;
+
     public List<CreateEventActivityDto> Activities { get; set; } = new();
 }
 
@@ -217,6 +240,8 @@ public class UpdateEventFunctionDto
     public bool? IsFeatured { get; set; }
 
     public bool? IsPublic { get; set; }
+
+    public bool? ShowOnHomePage { get; set; }
 }
 
 public class CreateEventActivityDto

@@ -10,6 +10,7 @@ import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import StudyPlaceBooking from "@/components/landing/StudyPlaceBooking";
 import FeaturedEventCard from "@/components/landing/FeaturedEventCard";
+import HomepageUrgentRequestsSection from "@/components/landing/HomepageUrgentRequestsSection";
 import UpcomingEventsSection from "@/components/landing/UpcomingEventsSection";
 import FeaturedPostersSection from "@/components/landing/FeaturedPostersSection";
 import PublishedHeroSection from "@/components/landing/PublishedHeroSection";
@@ -282,6 +283,7 @@ const Index = () => {
       </section>
 
       <FeaturedEventCard />
+      <HomepageUrgentRequestsSection />
       <StudyPlaceBooking />
       <UpcomingEventsSection />
 

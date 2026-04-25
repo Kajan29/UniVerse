@@ -146,6 +146,17 @@ function EventManagementDashboard() {
     }
   };
 
+  const handleToggleHomePage = async (eventId: number, showOnHomePage: boolean): Promise<EventFunctionDetail> => {
+    try {
+      const updatedEvent = await eventManagementService.updateFunction(eventId, { showOnHomePage });
+      await loadAll();
+      return updatedEvent;
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update home page display.');
+      throw err;
+    }
+  };
+
   const handleUploadImage = async (eventId: number, file: File) => {
     try {
       await eventManagementService.uploadEventImage(eventId, file);
@@ -252,6 +263,7 @@ function EventManagementDashboard() {
             loading={loading}
             onCreate={handleCreateFunction}
             onEdit={handleUpdateFunction}
+            onToggleHomePage={handleToggleHomePage}
             onUploadImage={handleUploadImage}
             onDelete={handleDeleteFunction}
             onViewActivities={handleViewActivities}

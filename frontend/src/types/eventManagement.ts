@@ -61,6 +61,7 @@ export interface EventFunctionListItem {
   registrationDeadline?: string;
   isFeatured: boolean;
   isPublic: boolean;
+  showOnHomePage: boolean;
   activitiesCount: number;
 }
 
@@ -109,10 +110,29 @@ export interface EventFunctionDetail {
   registrationDeadline?: string;
   isFeatured: boolean;
   isPublic: boolean;
+  showOnHomePage: boolean;
   createdAt: string;
   updatedAt?: string;
   activities: EventActivity[];
   registrations: EventRegistration[];
+}
+
+export interface HomePageRequestHighlight {
+  id: string;
+  requestType: 'Volunteer' | 'Activity';
+  eventId: number;
+  eventName: string;
+  eventDate: string;
+  venue: string;
+  category: string;
+  eventImageUrl?: string;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt?: string;
+  availabilityCount?: number | null;
+  availabilityLabel: string;
+  ctaLabel: string;
 }
 
 // Public event for landing page
@@ -230,6 +250,7 @@ export interface CreateEventFunctionPayload {
   registrationDeadline?: string;
   isFeatured?: boolean;
   isPublic?: boolean;
+  showOnHomePage?: boolean;
   activities: CreateEventActivityPayload[];
 }
 
@@ -246,6 +267,7 @@ export interface UpdateEventFunctionPayload {
   registrationDeadline?: string;
   isFeatured?: boolean;
   isPublic?: boolean;
+  showOnHomePage?: boolean;
 }
 
 export interface CreateEventMemberRequestPayload {

@@ -11,6 +11,7 @@ import type {
   CreateEventMemberRequestPayload,
   UpdateEventFunctionPayload,
   PublicEvent,
+  HomePageRequestHighlight,
   EventRegistration,
   EventRegistrationRequest,
   EventRegistrationResponse,
@@ -125,6 +126,11 @@ export const eventManagementService = {
 
   getHomePageEvents: async (): Promise<PublicEvent[]> => {
     const response = await api.get(`${BASE_URL}/public/homepage`);
+    return response.data;
+  },
+
+  getHomePageRequests: async (): Promise<HomePageRequestHighlight[]> => {
+    const response = await api.get(`${BASE_URL}/public/homepage-requests`);
     return response.data;
   },
 

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CalendarDays,
   Camera,
+  House,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -25,6 +26,14 @@ interface RelatedPageItem {
 }
 
 const relatedPages: RelatedPageItem[] = [
+  {
+    title: "Home Page",
+    description: "Return to the main campus landing page to see featured events, urgent requests, and university highlights.",
+    path: "/",
+    cta: "Open Home",
+    icon: House,
+    accentClass: "from-rose-500/15 via-orange-500/10 to-transparent text-rose-700",
+  },
   {
     title: "All Events",
     description: "Jump back to the main events hub to browse more upcoming campus experiences.",
@@ -54,7 +63,7 @@ const relatedPages: RelatedPageItem[] = [
 export default function EventRelatedPages({
   label = "Related Pages",
   heading = "Explore More Around Campus",
-  description = "Move between the other public pages students usually visit before or after checking event details.",
+  description = "Move between the public pages students usually open before joining an event, volunteering, or exploring campus life.",
 }: EventRelatedPagesProps) {
   return (
     <section className="py-16 bg-surface">
@@ -63,7 +72,7 @@ export default function EventRelatedPages({
         <SectionHeading>{heading}</SectionHeading>
         <p className="mt-3 max-w-2xl text-sm text-muted-foreground md:text-base">{description}</p>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
+        <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {relatedPages.map((page) => {
             const Icon = page.icon;
 
@@ -78,7 +87,7 @@ export default function EventRelatedPages({
                     <Icon className="h-6 w-6" />
                   </div>
                   <h3 className="mt-5 text-xl font-semibold text-foreground">{page.title}</h3>
-                  <p className="mt-2 min-h-[72px] text-sm leading-6 text-muted-foreground">{page.description}</p>
+                  <p className="mt-2 min-h-[88px] text-sm leading-6 text-muted-foreground">{page.description}</p>
                   <Button asChild variant="outline" className="mt-5 w-full justify-between rounded-xl">
                     <Link to={page.path}>
                       {page.cta}

@@ -420,6 +420,8 @@ public class DatabaseSeederService : IDatabaseSeederService
         _logger.LogInformation("========================================");
 
         await SeedAdminAsync();
+        await SeedEventFunctionsAsync();
+        await SeedCurrentEventActivityAndVolunteerDataAsync();
     }
     
     private async Task SeedClubsAsync()
@@ -1875,6 +1877,399 @@ public class DatabaseSeederService : IDatabaseSeederService
 
         _logger.LogInformation("[Seeder] ✅ Created {Count} event functions", sampleEvents.Count);
     }
+
+    private async Task SeedCurrentEventActivityAndVolunteerDataAsync()
+    {
+        var hostUser = await EnsureSampleUserAsync(
+            "event.host@test.com",
+            "Event",
+            "Host",
+            "event_host",
+            "01770001001");
+
+        var activityLead = await EnsureSampleUserAsync(
+            "activity.lead@test.com",
+            "Activity",
+            "Lead",
+            "activity_lead",
+            "01770001002");
+
+        var volunteerApplicant = await EnsureSampleUserAsync(
+            "volunteer.student@test.com",
+            "Volunteer",
+            "Student",
+            "volunteer_student",
+            "01770001003");
+
+        var now = DateTime.UtcNow;
+        var eventTemplates = new[]
+        {
+            new
+            {
+                PublicId = "seed_event_current_day_experience_01",
+                Name = "Campus Connect Live Day",
+                Description = "A current-day campus showcase with open activities, live help desks, and volunteer-driven support booths.",
+                Venue = "UniVerse Central Courtyard",
+                Category = EventCategory.Social,
+                Image = "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200",
+                Thumb = "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=400",
+                DayOffset = 0,
+                StartHour = 14,
+                DurationHours = 5,
+                Featured = true,
+                ActivityOne = "Design Sprint Mini Lab",
+                ActivityTwo = "Talent Showcase Circle",
+                RequestName = "Community Networking Circle",
+                ServiceTitle = "Welcome Desk Volunteers",
+                OpportunityRole = "Stage Coordination Assistant"
+            },
+            new
+            {
+                PublicId = "seed_event_current_day_experience_02",
+                Name = "Green Campus Action Fair",
+                Description = "Sustainability-focused event with workshops, recycling stations, and student climate initiatives.",
+                Venue = "Eco Plaza",
+                Category = EventCategory.Club,
+                Image = "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?w=1200",
+                Thumb = "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?w=400",
+                DayOffset = 1,
+                StartHour = 10,
+                DurationHours = 6,
+                Featured = false,
+                ActivityOne = "Recycling Innovation Workshop",
+                ActivityTwo = "Campus Garden Showcase",
+                RequestName = "Student Sustainability Roundtable",
+                ServiceTitle = "Booth Coordination Volunteers",
+                OpportunityRole = "Workshop Floor Assistant"
+            },
+            new
+            {
+                PublicId = "seed_event_current_day_experience_03",
+                Name = "Future Career Launchpad",
+                Description = "Industry mentors, rapid CV clinics, and mock interview booths for final-year students.",
+                Venue = "Business Innovation Hall",
+                Category = EventCategory.Career,
+                Image = "https://images.unsplash.com/photo-1517048676732-d65bc937f952?w=1200",
+                Thumb = "https://images.unsplash.com/photo-1517048676732-d65bc937f952?w=400",
+                DayOffset = 2,
+                StartHour = 9,
+                DurationHours = 7,
+                Featured = true,
+                ActivityOne = "CV Review Studio",
+                ActivityTwo = "Mock Interview Arena",
+                RequestName = "LinkedIn Branding Session",
+                ServiceTitle = "Career Desk Volunteers",
+                OpportunityRole = "Interview Queue Coordinator"
+            },
+            new
+            {
+                PublicId = "seed_event_current_day_experience_04",
+                Name = "Tech Builders Weekend",
+                Description = "A weekend buildathon where teams create student-life tools and present working demos.",
+                Venue = "Engineering Maker Space",
+                Category = EventCategory.Workshops,
+                Image = "https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200",
+                Thumb = "https://images.unsplash.com/photo-1518770660439-4636190af475?w=400",
+                DayOffset = 4,
+                StartHour = 11,
+                DurationHours = 8,
+                Featured = false,
+                ActivityOne = "Rapid Prototyping Track",
+                ActivityTwo = "Demo Pitch Session",
+                RequestName = "Code Review Circle",
+                ServiceTitle = "Mentor Support Volunteers",
+                OpportunityRole = "Prototype Testing Assistant"
+            },
+            new
+            {
+                PublicId = "seed_event_current_day_experience_05",
+                Name = "Campus Sports Community Day",
+                Description = "Friendly matches, fitness challenges, and open enrollment booths for sports communities.",
+                Venue = "Sports Complex Main Field",
+                Category = EventCategory.Sports,
+                Image = "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=1200",
+                Thumb = "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=400",
+                DayOffset = 6,
+                StartHour = 15,
+                DurationHours = 5,
+                Featured = true,
+                ActivityOne = "Open Skill Challenge",
+                ActivityTwo = "Club Friendly Match",
+                RequestName = "Fitness Mentor Meetup",
+                ServiceTitle = "Match Logistics Volunteers",
+                OpportunityRole = "Score Desk Assistant"
+            },
+            new
+            {
+                PublicId = "seed_event_current_day_experience_06",
+                Name = "Creative Arts and Media Fest",
+                Description = "Live performances, short-film screenings, and student media exhibition spaces.",
+                Venue = "Arts Auditorium",
+                Category = EventCategory.Cultural,
+                Image = "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=1200",
+                Thumb = "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400",
+                DayOffset = 8,
+                StartHour = 16,
+                DurationHours = 5,
+                Featured = false,
+                ActivityOne = "Short Film Screening",
+                ActivityTwo = "Live Performance Circle",
+                RequestName = "Creative Portfolio Exchange",
+                ServiceTitle = "Stage and Media Volunteers",
+                OpportunityRole = "Backstage Operations Assistant"
+            }
+        };
+
+        foreach (var template in eventTemplates)
+        {
+            var eventStart = now.Date.AddDays(template.DayOffset).AddHours(template.StartHour);
+            if (template.DayOffset == 0 && eventStart <= now)
+            {
+                eventStart = now.AddHours(2);
+            }
+
+            var eventEnd = eventStart.AddHours(template.DurationHours);
+
+            var eventFunction = await _context.EventFunctions
+                .FirstOrDefaultAsync(e => e.CloudinaryPublicId == template.PublicId);
+
+            if (eventFunction == null)
+            {
+                eventFunction = new EventFunction
+                {
+                    Name = template.Name,
+                    Description = template.Description,
+                    EventDate = eventStart,
+                    EndDate = eventEnd,
+                    Venue = template.Venue,
+                    Status = EventFunctionStatus.Open,
+                    Category = template.Category,
+                    ImageUrl = template.Image,
+                    ThumbnailUrl = template.Thumb,
+                    CloudinaryPublicId = template.PublicId,
+                    MaxAttendees = 300,
+                    RegistrationRequired = true,
+                    RegistrationDeadline = eventStart.AddHours(1),
+                    IsFeatured = template.Featured,
+                    IsPublic = true,
+                    ShowOnHomePage = true,
+                    CreatedByUserId = hostUser.Id,
+                    CreatedAt = now.AddDays(-2)
+                };
+
+                _context.EventFunctions.Add(eventFunction);
+                await _context.SaveChangesAsync();
+            }
+            else
+            {
+                eventFunction.Name = template.Name;
+                eventFunction.Description = template.Description;
+                eventFunction.EventDate = eventStart;
+                eventFunction.EndDate = eventEnd;
+                eventFunction.Venue = template.Venue;
+                eventFunction.Status = EventFunctionStatus.Open;
+                eventFunction.Category = template.Category;
+                eventFunction.ImageUrl = template.Image;
+                eventFunction.ThumbnailUrl = template.Thumb;
+                eventFunction.MaxAttendees = 300;
+                eventFunction.RegistrationRequired = true;
+                eventFunction.RegistrationDeadline = eventStart.AddHours(1);
+                eventFunction.IsFeatured = template.Featured;
+                eventFunction.IsPublic = true;
+                eventFunction.ShowOnHomePage = true;
+                eventFunction.UpdatedAt = now;
+                await _context.SaveChangesAsync();
+            }
+
+            var hasRegistration = await _context.EventRegistrations
+                .AnyAsync(r => r.EventFunctionId == eventFunction.Id && r.UserId == activityLead.Id);
+
+            if (!hasRegistration)
+            {
+                _context.EventRegistrations.Add(new EventRegistration
+                {
+                    EventFunctionId = eventFunction.Id,
+                    UserId = activityLead.Id,
+                    RegisteredAt = now.AddHours(-4),
+                    Status = EventRegistrationStatus.Registered,
+                    Notes = "Pre-registered by sample seeder"
+                });
+            }
+
+            var activityOne = await _context.EventActivities
+                .FirstOrDefaultAsync(a => a.EventFunctionId == eventFunction.Id && a.Name == template.ActivityOne);
+
+            if (activityOne == null)
+            {
+                activityOne = new EventActivity
+                {
+                    EventFunctionId = eventFunction.Id,
+                    Name = template.ActivityOne,
+                    Category = "Workshop",
+                    Description = "Hands-on collaborative session for students.",
+                    StartTime = eventStart.AddHours(0.5),
+                    EndTime = eventStart.AddHours(2.5),
+                    Status = EventFunctionStatus.Open,
+                    ActivityType = ActivityType.Group,
+                    MaxParticipants = 40,
+                    CreatedAt = now.AddDays(-1)
+                };
+
+                _context.EventActivities.Add(activityOne);
+                await _context.SaveChangesAsync();
+            }
+
+            var activityTwo = await _context.EventActivities
+                .FirstOrDefaultAsync(a => a.EventFunctionId == eventFunction.Id && a.Name == template.ActivityTwo);
+
+            if (activityTwo == null)
+            {
+                activityTwo = new EventActivity
+                {
+                    EventFunctionId = eventFunction.Id,
+                    Name = template.ActivityTwo,
+                    Category = "Showcase",
+                    Description = "Open participation segment for the event audience.",
+                    StartTime = eventStart.AddHours(2),
+                    EndTime = eventStart.AddHours(4.5),
+                    Status = EventFunctionStatus.Open,
+                    ActivityType = ActivityType.Group,
+                    MaxParticipants = 55,
+                    CreatedAt = now.AddDays(-1)
+                };
+
+                _context.EventActivities.Add(activityTwo);
+                await _context.SaveChangesAsync();
+            }
+
+            var hasActivityParticipant = await _context.ActivityParticipants
+                .AnyAsync(p => p.EventActivityId == activityOne.Id && p.UserId == activityLead.Id);
+
+            if (!hasActivityParticipant)
+            {
+                _context.ActivityParticipants.Add(new ActivityParticipant
+                {
+                    EventActivityId = activityOne.Id,
+                    UserId = activityLead.Id,
+                    JoinedAt = now.AddHours(-3),
+                    Status = "Joined",
+                    Notes = "Team facilitator"
+                });
+            }
+
+            var hasActivityRequest = await _context.ActivityRequests
+                .AnyAsync(r => r.EventFunctionId == eventFunction.Id && r.RequestedByUserId == activityLead.Id && r.ActivityName == template.RequestName);
+
+            if (!hasActivityRequest)
+            {
+                _context.ActivityRequests.Add(new ActivityRequest
+                {
+                    EventFunctionId = eventFunction.Id,
+                    RequestedByUserId = activityLead.Id,
+                    ActivityName = template.RequestName,
+                    ActivityCategory = "Networking",
+                    Description = "Student-requested collaborative activity proposal.",
+                    StartTime = eventStart.AddHours(1.5),
+                    EndTime = eventStart.AddHours(3),
+                    ActivityType = ActivityType.Group,
+                    MaxParticipants = 30,
+                    Status = ActivityRequestStatus.Pending,
+                    CreatedAt = now.AddHours(-8)
+                });
+            }
+
+            var hasVolunteerService = await _context.EventVolunteerServices
+                .AnyAsync(v => v.EventFunctionId == eventFunction.Id && v.Title == template.ServiceTitle);
+
+            if (!hasVolunteerService)
+            {
+                _context.EventVolunteerServices.Add(new EventVolunteerService
+                {
+                    EventFunctionId = eventFunction.Id,
+                    ServiceType = EventVolunteerServiceType.Registration,
+                    Title = template.ServiceTitle,
+                    Description = "Assist attendees with check-in, guidance, and session flow support.",
+                    VolunteersNeeded = 8,
+                    VolunteersConfirmed = 3,
+                    Status = EventVolunteerServiceStatus.Open,
+                    StartTime = eventStart,
+                    EndTime = eventStart.AddHours(3),
+                    EstimatedHours = 3,
+                    SpecialRequirements = "Friendly communication and basic event handling skills",
+                    CreatedByUserId = hostUser.Id,
+                    CreatedAt = now.AddHours(-12)
+                });
+            }
+
+            var hasVolunteerOpportunity = await _context.EventVolunteerOpportunities
+                .AnyAsync(v => v.EventActivityId == activityTwo.Id && v.RoleName == template.OpportunityRole);
+
+            if (!hasVolunteerOpportunity)
+            {
+                _context.EventVolunteerOpportunities.Add(new EventVolunteerOpportunity
+                {
+                    EventActivityId = activityTwo.Id,
+                    RoleName = template.OpportunityRole,
+                    Notes = "Support smooth activity operations and participant flow.",
+                    NeededCount = 5,
+                    ConfirmedCount = 2,
+                    Status = VolunteerOpportunityStatus.Open,
+                    Purpose = "Maintain timely activity flow",
+                    EstimatedHours = 3,
+                    CreatedAt = now.AddHours(-10)
+                });
+            }
+
+            await _context.SaveChangesAsync();
+
+            var volunteerService = await _context.EventVolunteerServices
+                .FirstOrDefaultAsync(v => v.EventFunctionId == eventFunction.Id && v.Title == template.ServiceTitle);
+
+            if (volunteerService != null)
+            {
+                var hasVolunteerApplication = await _context.EventVolunteerServiceApplications
+                    .AnyAsync(a => a.EventVolunteerServiceId == volunteerService.Id && a.UserId == volunteerApplicant.Id);
+
+                if (!hasVolunteerApplication)
+                {
+                    _context.EventVolunteerServiceApplications.Add(new EventVolunteerServiceApplication
+                    {
+                        EventVolunteerServiceId = volunteerService.Id,
+                        UserId = volunteerApplicant.Id,
+                        Notes = "Available for this event segment.",
+                        Status = EventVolunteerApplicationStatus.Pending,
+                        AppliedAt = now.AddHours(-2)
+                    });
+                }
+            }
+
+            var stageOpportunity = await _context.EventVolunteerOpportunities
+                .FirstOrDefaultAsync(v => v.EventActivityId == activityTwo.Id && v.RoleName == template.OpportunityRole);
+
+            if (stageOpportunity != null)
+            {
+                var hasOpportunityApplication = await _context.EventVolunteerApplications
+                    .AnyAsync(a => a.EventVolunteerOpportunityId == stageOpportunity.Id && a.UserId == volunteerApplicant.Id);
+
+                if (!hasOpportunityApplication)
+                {
+                    _context.EventVolunteerApplications.Add(new EventVolunteerApplication
+                    {
+                        EventVolunteerOpportunityId = stageOpportunity.Id,
+                        UserId = volunteerApplicant.Id,
+                        Notes = "Happy to support this role.",
+                        Status = EventVolunteerApplicationStatus.Pending,
+                        AppliedAt = now.AddHours(-1)
+                    });
+                }
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
+        _logger.LogInformation("[Seeder] ✅ Six event samples with activities and volunteer requests are ready.");
+    }
+
     private async Task ExecuteSchemaStatementSafeAsync(string sql)
     {
         try

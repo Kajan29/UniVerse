@@ -99,6 +99,96 @@ public class EventManagementController : ControllerBase
         return Ok(events);
     }
 
+    [HttpGet("public/homepage-requests")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetHomePageRequests()
+    {
+        var now = DateTime.UtcNow;
+
+        var volunteerRequests = await _context.EventVolunteerServices
+            .AsNoTracking()
+            .Where(service =>
+                service.EventFunction != null &&
+                service.EventFunction.ShowOnHomePage &&
+                service.EventFunction.IsPublic &&
+                service.EventFunction.EventDate >= now &&
+                service.EventFunction.Status != EventFunctionStatus.Cancelled &&
+                service.Status == EventVolunteerServiceStatus.Open &&
+                service.VolunteersConfirmed < service.VolunteersNeeded)
+            .OrderBy(service => service.StartTime ?? service.EventFunction!.EventDate)
+            .Select(service => new HomePageRequestHighlightDto
+            {
+                Id = $"volunteer-{service.Id}",
+                RequestType = "Volunteer",
+                EventId = service.EventFunctionId,
+                EventName = service.EventFunction!.Name,
+                EventDate = service.EventFunction.EventDate,
+                Venue = service.EventFunction.Venue,
+                Category = service.EventFunction.Category,
+                EventImageUrl = service.EventFunction.ThumbnailUrl ?? service.EventFunction.ImageUrl,
+                Title = service.Title,
+                Description = string.IsNullOrWhiteSpace(service.Description)
+                    ? $"{service.ServiceType} team is looking for student volunteers."
+                    : service.Description,
+                StartsAt = service.StartTime ?? service.EventFunction.EventDate,
+                EndsAt = service.EndTime ?? service.EventFunction.EndDate,
+                AvailabilityCount = service.VolunteersNeeded - service.VolunteersConfirmed,
+                AvailabilityLabel = $"{service.VolunteersNeeded - service.VolunteersConfirmed} volunteer slots open",
+                CtaLabel = "Volunteer Now"
+            })
+            .Take(6)
+            .ToListAsync();
+
+        var activityRequests = await _context.EventActivities
+            .AsNoTracking()
+            .Where(activity =>
+                activity.EventFunction != null &&
+                activity.EventFunction.ShowOnHomePage &&
+                activity.EventFunction.IsPublic &&
+                activity.EventFunction.EventDate >= now &&
+                activity.EventFunction.Status != EventFunctionStatus.Cancelled &&
+                activity.EndTime >= now &&
+                activity.Status != EventFunctionStatus.Completed &&
+                activity.Status != EventFunctionStatus.Cancelled &&
+                (activity.MaxParticipants == 0 || activity.Participants.Count(participant => participant.Status == "Joined") < activity.MaxParticipants))
+            .OrderBy(activity => activity.StartTime)
+            .Select(activity => new HomePageRequestHighlightDto
+            {
+                Id = $"activity-{activity.Id}",
+                RequestType = "Activity",
+                EventId = activity.EventFunctionId,
+                EventName = activity.EventFunction!.Name,
+                EventDate = activity.EventFunction.EventDate,
+                Venue = activity.EventFunction.Venue,
+                Category = activity.EventFunction.Category,
+                EventImageUrl = activity.EventFunction.ThumbnailUrl ?? activity.EventFunction.ImageUrl,
+                Title = activity.Name,
+                Description = string.IsNullOrWhiteSpace(activity.Description)
+                    ? $"{activity.Category} activity is open for student participation."
+                    : activity.Description,
+                StartsAt = activity.StartTime,
+                EndsAt = activity.EndTime,
+                AvailabilityCount = activity.MaxParticipants > 0
+                    ? activity.MaxParticipants - activity.Participants.Count(participant => participant.Status == "Joined")
+                    : null,
+                AvailabilityLabel = activity.MaxParticipants > 0
+                    ? $"{activity.MaxParticipants - activity.Participants.Count(participant => participant.Status == "Joined")} activity spots left"
+                    : "Open activity participation",
+                CtaLabel = "Join Activity"
+            })
+            .Take(6)
+            .ToListAsync();
+
+        var highlights = volunteerRequests
+            .Concat(activityRequests)
+            .OrderBy(item => item.StartsAt)
+            .ThenBy(item => item.RequestType)
+            .Take(6)
+            .ToList();
+
+        return Ok(highlights);
+    }
+
     [HttpGet("public/past")]
     [AllowAnonymous]
     public async Task<IActionResult> GetPastEvents([FromQuery] int count = 10)
