@@ -3,12 +3,20 @@ using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.SportsHub;
 using UniVerse.Api.Models.SportsCity;
 using UniVerse.Api.Models.SportsHub;
+using UniVerse.Api.Models.TeamManagement;
 
 namespace UniVerse.Api.Services.SportsHub;
 
 public class SportsHubService : ISportsHubService
 {
     private readonly AppDbContext _context;
+
+    private sealed class SimpleUserLookup
+    {
+        public int Id { get; set; }
+        public string? FullName { get; set; }
+        public string? Username { get; set; }
+    }
 
     private static readonly Dictionary<string, string> SportIcons = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -48,7 +56,124 @@ public class SportsHubService : ISportsHubService
             return null;
         }
 
-        var matches = await _context.SportMatches
+        var teamManagementTeams = await GetTeamManagementTeamsForSportAsync(sport.Name);
+        if (teamManagementTeams.Count > 0)
+        {
+            var tmTeamIds = teamManagementTeams.Select(t => t.Id).ToList();
+            var coachRole = TeamManagementRoles.Coach.ToLower();
+
+            var memberships = await _context.TeamManagementMemberships
+                .AsNoTracking()
+                .Where(m => tmTeamIds.Contains(m.TeamId) && m.IsActive && m.Role.ToLower() != coachRole)
+                .ToListAsync();
+
+            var userIds = memberships.Select(m => m.UserId).Distinct().ToList();
+            var users = await _context.Users
+                .AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .Select(u => new SimpleUserLookup
+                {
+                    Id = u.Id,
+                    FullName = (u.FirstName + " " + u.LastName).Trim(),
+                    Username = u.Username
+                })
+                .ToListAsync();
+
+            var tmMatches = await _context.TeamMatches
+                .AsNoTracking()
+                .Where(m => tmTeamIds.Contains(m.TeamId))
+                .OrderByDescending(m => m.MatchDate)
+                .ToListAsync();
+
+            var usersById = users.ToDictionary(u => u.Id);
+            var membershipsByTeam = memberships
+                .GroupBy(m => m.TeamId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var tmTeams = BuildTeamManagementSummaries(teamManagementTeams, membershipsByTeam, usersById)
+                .Select(team =>
+                {
+                    team.MatchesPlayed = tmMatches.Count(match => match.TeamId == team.TeamId);
+                    return team;
+                })
+                .ToList();
+
+            var tmTopPerformers = await _context.TeamPoints
+                .AsNoTracking()
+                .Where(p => tmTeamIds.Contains(p.TeamId))
+                .OrderByDescending(p => p.Points)
+                .Take(6)
+                .Join(
+                    _context.Users.AsNoTracking(),
+                    point => point.UserId,
+                    user => user.Id,
+                    (point, user) => new TopPerformerDto
+                    {
+                        StatType = "team_points",
+                        PlayerId = user.Id,
+                        PlayerName = ResolveDisplayName((user.FirstName + " " + user.LastName).Trim(), user.Username, user.Id),
+                        Value = point.Points
+                    })
+                .ToListAsync();
+
+            var tmMatchItems = tmMatches.Select(match =>
+            {
+                var team = teamManagementTeams.First(t => t.Id == match.TeamId);
+                var teamMembers = membershipsByTeam.GetValueOrDefault(team.Id, []);
+                var captainMembership = teamMembers.FirstOrDefault(m => m.Role == TeamManagementRoles.Captain)
+                    ?? teamMembers.FirstOrDefault(m => m.UserId == team.CaptainUserId);
+                var captainName = captainMembership != null && usersById.TryGetValue(captainMembership.UserId, out var captainUser)
+                    ? ResolveDisplayName(captainUser.FullName, captainUser.Username, captainMembership.UserId)
+                    : "TBD";
+
+                return new MatchListItemDto
+                {
+                    Id = match.Id,
+                    TeamAName = team.Name,
+                    TeamBName = match.Opponent,
+                    TeamACaptain = captainName,
+                    TeamBCaptain = "External Team",
+                    TeamAScore = "Not recorded",
+                    TeamBScore = "Not recorded",
+                    MatchDate = match.MatchDate,
+                    Venue = null,
+                    Winner = null,
+                    DurationLabel = "Not recorded",
+                    HasDetails = false,
+                    Participants = teamMembers
+                        .Select(member =>
+                        {
+                            usersById.TryGetValue(member.UserId, out var user);
+                            return new MatchParticipantDto
+                            {
+                                PlayerId = member.UserId,
+                                PlayerName = ResolveDisplayName(user?.FullName, user?.Username, member.UserId),
+                                TeamId = team.Id,
+                                TeamName = team.Name,
+                                Role = member.Role
+                            };
+                        })
+                        .OrderByDescending(player => player.Role.Equals(TeamManagementRoles.Captain, StringComparison.OrdinalIgnoreCase))
+                        .ThenBy(player => player.PlayerName)
+                        .ToList()
+                };
+            }).ToList();
+
+            return new SportDetailsDto
+            {
+                SportId = sport.Id,
+                SportName = sport.Name,
+                Icon = ResolveIcon(sport.Name),
+                TotalMatchesPlayed = tmMatches.Count,
+                TotalTeams = tmTeams.Count,
+                TotalStudents = tmTeams.Sum(team => team.MemberCount),
+                Matches = tmMatchItems,
+                Teams = tmTeams,
+                TopPerformers = tmTopPerformers
+            };
+        }
+
+        var sportMatches = await _context.SportMatches
             .AsNoTracking()
             .Include(m => m.TeamA)
             .Include(m => m.TeamB)
@@ -57,25 +182,38 @@ public class SportsHubService : ISportsHubService
             .OrderByDescending(m => m.MatchDate)
             .ToListAsync();
 
-        var teamIds = matches
+        var sportTeamIds = sportMatches
             .SelectMany(m => new[] { m.TeamAId, m.TeamBId })
             .Distinct()
             .ToList();
 
-        var captains = await BuildCaptainLookupAsync(teamIds);
+        var captains = await BuildCaptainLookupAsync(sportTeamIds);
 
-        var matchIds = matches.Select(m => m.Id).ToList();
+        var matchIds = sportMatches.Select(m => m.Id).ToList();
         var participantsByMatch = await _context.PlayerStats
             .AsNoTracking()
             .Include(ps => ps.Player)
+            .ThenInclude(player => player!.Team)
             .Where(ps => matchIds.Contains(ps.MatchId) && ps.Player != null)
             .GroupBy(ps => ps.MatchId)
             .Select(g => new
             {
                 MatchId = g.Key,
-                Names = g.Select(x => x.Player!.FullName).Distinct().OrderBy(x => x).ToList()
+                Players = g
+                    .Select(x => x.Player!)
+                    .Distinct()
+                    .OrderBy(x => x.FullName)
+                    .Select(x => new MatchParticipantDto
+                    {
+                        PlayerId = x.Id,
+                        PlayerName = x.FullName,
+                        TeamId = x.TeamId,
+                        TeamName = x.Team != null ? x.Team.Name : "Team",
+                        Role = x.Role
+                    })
+                    .ToList()
             })
-            .ToDictionaryAsync(x => x.MatchId, x => x.Names);
+            .ToDictionaryAsync(x => x.MatchId, x => x.Players);
 
         var teams = await GetTeamsBySportAsync(sportId);
 
@@ -104,8 +242,10 @@ public class SportsHubService : ISportsHubService
             SportId = sport.Id,
             SportName = sport.Name,
             Icon = ResolveIcon(sport.Name),
-            TotalMatchesPlayed = matches.Count,
-            Matches = matches.Select(m => ToMatchListItem(m, captains, participantsByMatch)).ToList(),
+            TotalMatchesPlayed = sportMatches.Count,
+            TotalTeams = teams.Count,
+            TotalStudents = teams.Sum(team => team.MemberCount),
+            Matches = sportMatches.Select(m => ToMatchListItem(m, captains, participantsByMatch)).ToList(),
             Teams = teams,
             TopPerformers = topPerformers
         };
@@ -172,12 +312,97 @@ public class SportsHubService : ISportsHubService
             MatchDate = match.MatchDate,
             Venue = match.Venue,
             Winner = match.WinnerTeam?.Name,
+            DurationLabel = ResolveDurationLabel(match.MatchDate, null),
             PlayerPerformances = playerPerformances
         };
     }
 
     public async Task<List<TeamSummaryDto>> GetTeamsBySportAsync(int sportId)
     {
+        var sportName = await _context.Sports
+            .AsNoTracking()
+            .Where(s => s.Id == sportId)
+            .Select(s => s.Name)
+            .FirstOrDefaultAsync();
+
+        if (!string.IsNullOrWhiteSpace(sportName))
+        {
+            var teamManagementTeams = await _context.TeamManagementTeams
+                .AsNoTracking()
+                .Where(t => NormalizeSportName(t.SportType) == NormalizeSportName(sportName))
+                .OrderBy(t => t.Name)
+                .ToListAsync();
+
+            if (teamManagementTeams.Count > 0)
+            {
+                var tmTeamIds = teamManagementTeams.Select(t => t.Id).ToList();
+                var coachRole = TeamManagementRoles.Coach.ToLower();
+
+                var memberships = await _context.TeamManagementMemberships
+                    .AsNoTracking()
+                    .Where(m => tmTeamIds.Contains(m.TeamId) && m.IsActive && m.Role.ToLower() != coachRole)
+                    .ToListAsync();
+
+                var userIds = memberships.Select(m => m.UserId).Distinct().ToList();
+                var users = await _context.Users
+                    .AsNoTracking()
+                    .Where(u => userIds.Contains(u.Id))
+                    .Select(u => new SimpleUserLookup
+                    {
+                        Id = u.Id,
+                        FullName = (u.FirstName + " " + u.LastName).Trim(),
+                        Username = u.Username
+                    })
+                    .ToListAsync();
+
+                var scheduledMatches = await _context.TeamMatches
+                    .AsNoTracking()
+                    .Where(m => tmTeamIds.Contains(m.TeamId))
+                    .ToListAsync();
+
+                var usersById = users.ToDictionary(u => u.Id);
+                var membershipsByTeam = memberships
+                    .GroupBy(m => m.TeamId)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+
+                return teamManagementTeams.Select(team =>
+                {
+                    var teamMembers = membershipsByTeam.GetValueOrDefault(team.Id, []);
+                    var captainMembership = teamMembers.FirstOrDefault(m => m.Role == TeamManagementRoles.Captain)
+                        ?? teamMembers.FirstOrDefault(m => m.UserId == team.CaptainUserId);
+
+                    var captainName = captainMembership != null && usersById.TryGetValue(captainMembership.UserId, out var captainUser)
+                        ? ResolveDisplayName(captainUser.FullName, captainUser.Username, captainMembership.UserId)
+                        : "TBD";
+
+                    return new TeamSummaryDto
+                    {
+                        TeamId = team.Id,
+                        TeamName = team.Name,
+                        CaptainName = captainName,
+                        MemberCount = teamMembers.Count(),
+                        MatchesPlayed = scheduledMatches.Count(m => m.TeamId == team.Id),
+                        Wins = 0,
+                        Losses = 0,
+                        Members = teamMembers
+                            .Select(member =>
+                            {
+                                usersById.TryGetValue(member.UserId, out var user);
+                                return new TeamMemberPreviewDto
+                                {
+                                    PlayerId = member.UserId,
+                                    PlayerName = ResolveDisplayName(user?.FullName, user?.Username, member.UserId),
+                                    Role = member.Role
+                                };
+                            })
+                            .OrderByDescending(member => member.Role.Equals(TeamManagementRoles.Captain, StringComparison.OrdinalIgnoreCase))
+                            .ThenBy(member => member.PlayerName)
+                            .ToList()
+                    };
+                }).ToList();
+            }
+        }
+
         var teams = await _context.Teams
             .AsNoTracking()
             .Where(t => t.SportId == sportId)
@@ -216,13 +441,115 @@ public class SportsHubService : ISportsHubService
                 MemberCount = teamPlayers.Count,
                 MatchesPlayed = matchesPlayed,
                 Wins = wins,
-                Losses = Math.Max(0, matchesPlayed - wins)
+                Losses = Math.Max(0, matchesPlayed - wins),
+                Members = teamPlayers
+                    .Select(player => new TeamMemberPreviewDto
+                    {
+                        PlayerId = player.Id,
+                        PlayerName = player.FullName,
+                        Role = player.Role
+                    })
+                    .ToList()
             };
         }).ToList();
     }
 
     public async Task<TeamDetailsDto?> GetTeamDetailsAsync(int teamId)
     {
+        var teamManagementTeam = await _context.TeamManagementTeams
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == teamId);
+
+        if (teamManagementTeam != null)
+        {
+            var coachRole = TeamManagementRoles.Coach.ToLower();
+            var memberships = await _context.TeamManagementMemberships
+                .AsNoTracking()
+                .Where(m => m.TeamId == teamId && m.IsActive && m.Role.ToLower() != coachRole)
+                .ToListAsync();
+
+            var userIds = memberships.Select(m => m.UserId).Distinct().ToList();
+                var users = await _context.Users
+                    .AsNoTracking()
+                    .Where(u => userIds.Contains(u.Id))
+                    .Select(u => new SimpleUserLookup
+                    {
+                        Id = u.Id,
+                        FullName = (u.FirstName + " " + u.LastName).Trim(),
+                        Username = u.Username
+                    })
+                    .ToListAsync();
+
+            var points = await _context.TeamPoints
+                .AsNoTracking()
+                .Where(p => p.TeamId == teamId)
+                .ToListAsync();
+
+            var tmTeamMatches = await _context.TeamMatches
+                .AsNoTracking()
+                .Where(m => m.TeamId == teamId)
+                .OrderByDescending(m => m.MatchDate)
+                .ToListAsync();
+
+            var usersById = users.ToDictionary(u => u.Id);
+            var captainMembership = memberships.FirstOrDefault(m => m.Role == TeamManagementRoles.Captain)
+                ?? memberships.FirstOrDefault(m => m.UserId == teamManagementTeam.CaptainUserId);
+
+            var tmMembers = memberships
+                .Select(member =>
+                {
+                    usersById.TryGetValue(member.UserId, out var user);
+                    return new TeamPlayerDto
+                    {
+                        PlayerId = member.UserId,
+                        PlayerName = ResolveDisplayName(user?.FullName, user?.Username, member.UserId),
+                        Role = member.Role,
+                        MatchesPlayed = tmTeamMatches.Count,
+                        LastPlayedAt = tmTeamMatches.OrderByDescending(match => match.MatchDate).Select(match => (DateTime?)match.MatchDate).FirstOrDefault(),
+                        AggregatedStats = points
+                            .Where(point => point.UserId == member.UserId)
+                            .Select(point => new StatEntryDto
+                            {
+                                StatType = "team_points",
+                                Value = point.Points
+                            })
+                            .ToList()
+                    };
+                })
+                .OrderByDescending(member => member.Role.Equals(TeamManagementRoles.Captain, StringComparison.OrdinalIgnoreCase))
+                .ThenBy(member => member.PlayerName)
+                .ToList();
+
+            var tmCaptainName = captainMembership != null && usersById.TryGetValue(captainMembership.UserId, out var captainUser)
+                ? ResolveDisplayName(captainUser.FullName, captainUser.Username, captainMembership.UserId)
+                : "TBD";
+
+            return new TeamDetailsDto
+            {
+                TeamId = teamManagementTeam.Id,
+                SportId = 0,
+                SportName = teamManagementTeam.SportType,
+                TeamName = teamManagementTeam.Name,
+                CaptainName = tmCaptainName,
+                MatchesPlayed = tmTeamMatches.Count,
+                Wins = 0,
+                Losses = 0,
+                TotalMembers = tmMembers.Count,
+                Members = tmMembers,
+                MatchHistory = tmTeamMatches.Select(match => new TeamMatchHistoryDto
+                {
+                    MatchId = match.Id,
+                    Opponent = match.Opponent,
+                    TeamScore = "Not recorded",
+                    OpponentScore = "Not recorded",
+                    MatchDate = match.MatchDate,
+                    Venue = null,
+                    Result = match.Status,
+                    HasDetails = false
+                }).ToList()
+            };
+        }
+
         var team = await _context.Teams
             .AsNoTracking()
             .Include(t => t.Sport)
@@ -245,6 +572,7 @@ public class SportsHubService : ISportsHubService
         var playerIds = team.Players?.Select(p => p.Id).ToList() ?? [];
         var stats = await _context.PlayerStats
             .AsNoTracking()
+            .Include(ps => ps.Match)
             .Where(ps => playerIds.Contains(ps.PlayerId))
             .ToListAsync();
 
@@ -255,6 +583,16 @@ public class SportsHubService : ISportsHubService
                 PlayerId = player.Id,
                 PlayerName = player.FullName,
                 Role = player.Role,
+                MatchesPlayed = stats
+                    .Where(ps => ps.PlayerId == player.Id)
+                    .Select(ps => ps.MatchId)
+                    .Distinct()
+                    .Count(),
+                LastPlayedAt = stats
+                    .Where(ps => ps.PlayerId == player.Id && ps.Match != null)
+                    .OrderByDescending(ps => ps.Match!.MatchDate)
+                    .Select(ps => (DateTime?)ps.Match!.MatchDate)
+                    .FirstOrDefault(),
                 AggregatedStats = stats
                     .Where(ps => ps.PlayerId == player.Id)
                     .GroupBy(ps => ps.StatType)
@@ -289,7 +627,8 @@ public class SportsHubService : ISportsHubService
                 OpponentScore = opponentScore,
                 MatchDate = match.MatchDate,
                 Venue = match.Venue,
-                Result = result
+                Result = result,
+                HasDetails = true
             };
         }).ToList();
 
@@ -304,6 +643,7 @@ public class SportsHubService : ISportsHubService
             MatchesPlayed = teamMatches.Count,
             Wins = wins,
             Losses = Math.Max(0, teamMatches.Count - wins),
+            TotalMembers = members.Count,
             Members = members,
             MatchHistory = matchHistory
         };
@@ -485,6 +825,7 @@ public class SportsHubService : ISportsHubService
             MatchDate = match.MatchDate,
             Venue = match.Venue,
             Winner = winnerName,
+            DurationLabel = ResolveDurationLabel(match.MatchDate, null),
             Participants = []
         };
     }
@@ -525,7 +866,7 @@ public class SportsHubService : ISportsHubService
     private static MatchListItemDto ToMatchListItem(
         SportMatch m,
         IReadOnlyDictionary<int, string> captains,
-        IReadOnlyDictionary<int, List<string>> participantsByMatch)
+        IReadOnlyDictionary<int, List<MatchParticipantDto>> participantsByMatch)
     {
         return new MatchListItemDto
         {
@@ -539,8 +880,65 @@ public class SportsHubService : ISportsHubService
             MatchDate = m.MatchDate,
             Venue = m.Venue,
             Winner = m.WinnerTeam?.Name,
+            DurationLabel = ResolveDurationLabel(m.MatchDate, null),
+            HasDetails = true,
             Participants = participantsByMatch.GetValueOrDefault(m.Id, [])
         };
+    }
+
+    private async Task<List<TeamManagementTeam>> GetTeamManagementTeamsForSportAsync(string sportName)
+    {
+        var teams = await _context.TeamManagementTeams
+            .AsNoTracking()
+            .OrderBy(t => t.Name)
+            .ToListAsync();
+
+        return teams
+            .Where(t => NormalizeSportName(t.SportType) == NormalizeSportName(sportName))
+            .Take(1)
+            .ToList();
+    }
+
+    private static List<TeamSummaryDto> BuildTeamManagementSummaries(
+        List<TeamManagementTeam> teams,
+        Dictionary<int, List<TeamManagementMembership>> membershipsByTeam,
+        Dictionary<int, SimpleUserLookup> usersById)
+    {
+        return teams.Select(team =>
+        {
+            var teamMembers = membershipsByTeam.GetValueOrDefault(team.Id, []);
+            var captainMembership = teamMembers.FirstOrDefault(m => m.Role == TeamManagementRoles.Captain)
+                ?? teamMembers.FirstOrDefault(m => m.UserId == team.CaptainUserId);
+
+            var captainName = captainMembership != null && usersById.TryGetValue(captainMembership.UserId, out var captainUser)
+                ? ResolveDisplayName(captainUser.FullName, captainUser.Username, captainMembership.UserId)
+                : "TBD";
+
+            return new TeamSummaryDto
+            {
+                TeamId = team.Id,
+                TeamName = team.Name,
+                CaptainName = captainName,
+                MemberCount = teamMembers.Count,
+                MatchesPlayed = 0,
+                Wins = 0,
+                Losses = 0,
+                Members = teamMembers
+                    .Select(member =>
+                    {
+                        usersById.TryGetValue(member.UserId, out var user);
+                        return new TeamMemberPreviewDto
+                        {
+                            PlayerId = member.UserId,
+                            PlayerName = ResolveDisplayName(user?.FullName, user?.Username, member.UserId),
+                            Role = member.Role
+                        };
+                    })
+                    .OrderByDescending(member => member.Role.Equals(TeamManagementRoles.Captain, StringComparison.OrdinalIgnoreCase))
+                    .ThenBy(member => member.PlayerName)
+                    .ToList()
+            };
+        }).ToList();
     }
 
     private async Task<Dictionary<int, string>> BuildCaptainLookupAsync(IEnumerable<int> teamIds)
@@ -578,6 +976,44 @@ public class SportsHubService : ISportsHubService
     private static string ResolveIcon(string sportName)
     {
         return SportIcons.TryGetValue(sportName, out var icon) ? icon : "🏅";
+    }
+
+    private static string NormalizeSportName(string? value)
+    {
+        return (value ?? string.Empty).Trim().ToLower().Replace(" ", string.Empty);
+    }
+
+    private static string ResolveDisplayName(string? fullName, string? username, int userId)
+    {
+        if (!string.IsNullOrWhiteSpace(fullName))
+        {
+            return fullName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            return username;
+        }
+
+        return $"User #{userId}";
+    }
+
+    private static string ResolveDurationLabel(DateTime matchDate, DateTime? endDate)
+    {
+        if (!endDate.HasValue || endDate <= matchDate)
+        {
+            return "Not recorded";
+        }
+
+        var duration = endDate.Value - matchDate;
+        if (duration.TotalMinutes < 60)
+        {
+            return $"{Math.Max(1, (int)Math.Round(duration.TotalMinutes))} mins";
+        }
+
+        var hours = (int)duration.TotalHours;
+        var minutes = duration.Minutes;
+        return minutes == 0 ? $"{hours} hr" : $"{hours} hr {minutes} min";
     }
 
     private static int? InferWinnerTeamId(int teamAId, int teamBId, string teamAScore, string teamBScore)

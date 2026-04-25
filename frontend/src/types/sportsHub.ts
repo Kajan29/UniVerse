@@ -5,6 +5,14 @@ export interface SportCard {
   totalMatchesPlayed: number;
 }
 
+export interface MatchParticipant {
+  playerId: number;
+  playerName: string;
+  teamId: number;
+  teamName: string;
+  role: string;
+}
+
 export interface MatchListItem {
   id: number;
   teamAName: string;
@@ -16,7 +24,9 @@ export interface MatchListItem {
   matchDate: string;
   venue?: string | null;
   winner?: string | null;
-  participants: string[];
+  durationLabel: string;
+  hasDetails: boolean;
+  participants: MatchParticipant[];
 }
 
 export interface TeamSummary {
@@ -27,6 +37,13 @@ export interface TeamSummary {
   matchesPlayed: number;
   wins: number;
   losses: number;
+  members: TeamMemberPreview[];
+}
+
+export interface TeamMemberPreview {
+  playerId: number;
+  playerName: string;
+  role: string;
 }
 
 export interface TopPerformer {
@@ -41,6 +58,8 @@ export interface SportDetails {
   sportName: string;
   icon: string;
   totalMatchesPlayed: number;
+  totalTeams: number;
+  totalStudents: number;
   matches: MatchListItem[];
   teams: TeamSummary[];
   topPerformers: TopPerformer[];
@@ -73,6 +92,7 @@ export interface MatchDetails {
   matchDate: string;
   venue?: string | null;
   winner?: string | null;
+  durationLabel: string;
   playerPerformances: PlayerPerformance[];
 }
 
@@ -84,12 +104,15 @@ export interface TeamMatchHistory {
   matchDate: string;
   venue?: string | null;
   result: 'Win' | 'Loss' | 'Draw' | string;
+  hasDetails: boolean;
 }
 
 export interface TeamPlayer {
   playerId: number;
   playerName: string;
   role: string;
+  matchesPlayed: number;
+  lastPlayedAt?: string | null;
   aggregatedStats: StatEntry[];
 }
 
@@ -102,6 +125,7 @@ export interface TeamDetails {
   matchesPlayed: number;
   wins: number;
   losses: number;
+  totalMembers: number;
   members: TeamPlayer[];
   matchHistory: TeamMatchHistory[];
 }
