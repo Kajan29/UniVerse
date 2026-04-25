@@ -17,7 +17,11 @@ export interface CricketMatch {
   seriesName?: string | null;
   matchStarted: boolean;
   matchEnded: boolean;
+  currentBattingTeam?: string | null;
+  currentBowlingTeam?: string | null;
+  inningsPhase?: string | null;
   teams: CricketTeamScore[];
+  sources: CricketMatchSource[];
 }
 
 export interface CricketInnings {
@@ -27,11 +31,50 @@ export interface CricketInnings {
   overs: number;
 }
 
+export interface CricketBattingScore {
+  teamName: string;
+  batterName: string;
+  dismissal: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+}
+
+export interface CricketBowlingFigure {
+  teamName: string;
+  bowlerName: string;
+  overs: number;
+  maidens: number;
+  runsConceded: number;
+  wickets: number;
+  economy: number;
+}
+
 export interface CricketMatchDetails extends CricketMatch {
   tossWinner?: string | null;
   tossChoice?: string | null;
   result?: string | null;
+  playerOfTheMatch?: string | null;
+  playerOfTheMatchTeam?: string | null;
+  playerOfTheMatchSummary?: string | null;
   scorecard: CricketInnings[];
+  battingScorecard: CricketBattingScore[];
+  bowlingFigures: CricketBowlingFigure[];
+}
+
+export interface CricketMatchSource {
+  type: string;
+  id: string;
+  name: string;
+}
+
+export interface CricketSourceOption {
+  type: string;
+  id: string;
+  name: string;
+  matchCount: number;
 }
 
 export interface CricketTeamSearchResult {
@@ -53,4 +96,12 @@ export interface CricketSearchResponse {
   query: string;
   teams: CricketTeamSearchResult[];
   players: CricketPlayerSearchResult[];
+}
+
+export interface CricketDashboardResponse {
+  selectedSourceType?: string | null;
+  selectedSourceId?: string | null;
+  availableSources: CricketSourceOption[];
+  liveMatches: CricketMatch[];
+  upcomingMatches: CricketMatch[];
 }

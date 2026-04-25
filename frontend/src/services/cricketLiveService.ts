@@ -1,14 +1,36 @@
 import api from '@/services/api';
-import type { CricketMatch, CricketMatchDetails, CricketSearchResponse } from '@/types/cricketLive';
+import type {
+  CricketDashboardResponse,
+  CricketMatch,
+  CricketMatchDetails,
+  CricketSearchResponse,
+} from '@/types/cricketLive';
+
+type SourceFilter = {
+  sourceType?: string | null;
+  sourceId?: string | null;
+};
 
 export const cricketLiveService = {
-  async getLiveMatches(): Promise<CricketMatch[]> {
-    const response = await api.get('/cricket-live/live-matches');
+  async getLiveMatches(filter: SourceFilter = {}): Promise<CricketMatch[]> {
+    const response = await api.get('/cricket-live/live-matches', {
+      params: filter,
+    });
     return response.data;
   },
 
-  async getUpcomingMatches(): Promise<CricketMatch[]> {
-    const response = await api.get('/cricket-live/upcoming-matches');
+  async getUpcomingMatches(filter: SourceFilter = {}): Promise<CricketMatch[]> {
+    const response = await api.get('/cricket-live/upcoming-matches', {
+      params: filter,
+    });
+    return response.data;
+  },
+
+  async getDashboard(filter: SourceFilter = {}): Promise<CricketDashboardResponse> {
+    const response = await api.get('/cricket-live/dashboard', {
+      params: filter,
+    });
+
     return response.data;
   },
 

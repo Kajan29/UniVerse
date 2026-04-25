@@ -15,10 +15,23 @@ public class CricketLiveController : ControllerBase
     }
 
     [HttpGet("live-matches")]
-    public async Task<IActionResult> GetLiveMatches(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetLiveMatches(
+        [FromQuery] string? sourceType,
+        [FromQuery] string? sourceId,
+        CancellationToken cancellationToken)
     {
-        var matches = await _service.GetLiveMatchesAsync(cancellationToken);
+        var matches = await _service.GetLiveMatchesAsync(sourceType, sourceId, cancellationToken);
         return Ok(matches);
+    }
+
+    [HttpGet("dashboard")]
+    public async Task<IActionResult> GetDashboard(
+        [FromQuery] string? sourceType,
+        [FromQuery] string? sourceId,
+        CancellationToken cancellationToken)
+    {
+        var dashboard = await _service.GetDashboardAsync(sourceType, sourceId, cancellationToken);
+        return Ok(dashboard);
     }
 
     [HttpGet("matches/{matchId}")]
@@ -29,9 +42,12 @@ public class CricketLiveController : ControllerBase
     }
 
     [HttpGet("upcoming-matches")]
-    public async Task<IActionResult> GetUpcomingMatches(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetUpcomingMatches(
+        [FromQuery] string? sourceType,
+        [FromQuery] string? sourceId,
+        CancellationToken cancellationToken)
     {
-        var matches = await _service.GetUpcomingMatchesAsync(cancellationToken);
+        var matches = await _service.GetUpcomingMatchesAsync(sourceType, sourceId, cancellationToken);
         return Ok(matches);
     }
 

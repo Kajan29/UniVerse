@@ -42,6 +42,7 @@ function TeamBadge({ name, shortName, logoUrl }: { name: string; shortName: stri
 export default function MatchCard({ match, isFavorite, onToggleFavorite }: MatchCardProps) {
   const teamA = match.teams[0];
   const teamB = match.teams[1];
+  const primarySource = match.sources[0];
 
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
@@ -59,6 +60,12 @@ export default function MatchCard({ match, isFavorite, onToggleFavorite }: Match
           {isFavorite ? 'Favorited' : 'Favorite'}
         </button>
       </div>
+
+      {primarySource ? (
+        <div className="mb-4 inline-flex rounded-full bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-700">
+          {primarySource.name}
+        </div>
+      ) : null}
 
       <div className="space-y-3">
         {teamA ? (

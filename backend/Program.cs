@@ -3,6 +3,7 @@ using DotNetEnv;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using MySqlConnector;
 using UniVerse.Api.Data;
 using UniVerse.Api.Helpers;
 using UniVerse.Api.Hubs;
@@ -30,6 +31,9 @@ using UniVerse.Api.Services.CricketLive;
 Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
+builder.Logging.AddDebug();
 
 // ---- Configuration (env-first, falls back to appsettings) ----
 var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET")
@@ -51,11 +55,93 @@ var jwtRefreshDays = int.Parse(
     ?? "7");
 
 // ---- Database ----
-var databaseConfiguration = DatabaseConfiguration.Load(builder.Configuration);
+var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
+var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
+var dbName = Environment.GetEnvironmentVariable("DB_NAME");
+var dbUser = Environment.GetEnvironmentVariable("DB_USER");
+var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
+
+var mySqlDbHost = Environment.GetEnvironmentVariable("MYSQL_DB_HOST");
+var mySqlDbPort = Environment.GetEnvironmentVariable("MYSQL_DB_PORT");
+var mySqlDbName = Environment.GetEnvironmentVariable("MYSQL_DB_NAME");
+var mySqlDbUser = Environment.GetEnvironmentVariable("MYSQL_DB_USER");
+var mySqlDbPassword = Environment.GetEnvironmentVariable("MYSQL_DB_PASSWORD");
+
+var postgresDbHost = Environment.GetEnvironmentVariable("POSTGRES_DB_HOST");
+var postgresDbPort = Environment.GetEnvironmentVariable("POSTGRES_DB_PORT");
+var postgresDbName = Environment.GetEnvironmentVariable("POSTGRES_DB_NAME");
+var postgresDbUser = Environment.GetEnvironmentVariable("POSTGRES_DB_USER");
+var postgresDbPassword = Environment.GetEnvironmentVariable("POSTGRES_DB_PASSWORD");
+
+static bool IsTrue(string? value)
+{
+    return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
+        || value == "1"
+        || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(value, "on", StringComparison.OrdinalIgnoreCase);
+}
+
+var mysqlEnabled = IsTrue(Environment.GetEnvironmentVariable("MYSQL"))
+    || IsTrue(Environment.GetEnvironmentVariable("DB_USE_MYSQL"));
+var postgresEnabled = IsTrue(Environment.GetEnvironmentVariable("POSTGRES"))
+    || IsTrue(Environment.GetEnvironmentVariable("POSTGRAS"))
+    || IsTrue(Environment.GetEnvironmentVariable("DB_USE_POSTGRESQL"));
+
+if (mysqlEnabled == postgresEnabled)
+{
+    throw new InvalidOperationException(
+        "Exactly one database provider must be enabled. Set MYSQL=true and POSTGRES=false for MySQL, or MYSQL=false and POSTGRES=true for PostgreSQL.");
+}
+
+string connectionString;
+var explicitConnectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING");
+
+static string EnsureMySqlConnectionStringForDevelopment(string rawConnectionString)
+{
+    var builder = new MySqlConnectionStringBuilder(rawConnectionString);
+
+    if (builder.SslMode == MySqlSslMode.Preferred)
+    {
+        builder.SslMode = MySqlSslMode.None;
+    }
+
+    if (!builder.AllowPublicKeyRetrieval)
+    {
+        builder.AllowPublicKeyRetrieval = true;
+    }
+
+    return builder.ConnectionString;
+}
+
+if (!string.IsNullOrWhiteSpace(explicitConnectionString))
+{
+    connectionString = mysqlEnabled
+        ? EnsureMySqlConnectionStringForDevelopment(explicitConnectionString)
+        : explicitConnectionString;
+}
+else
+{
+    if (mysqlEnabled)
+    {
+        connectionString = EnsureMySqlConnectionStringForDevelopment(
+            $"Server={mySqlDbHost ?? dbHost ?? "localhost"};Port={mySqlDbPort ?? dbPort ?? "3306"};Database={mySqlDbName ?? dbName ?? "universe_db"};User={mySqlDbUser ?? dbUser ?? "root"};Password={mySqlDbPassword ?? dbPassword ?? "root"};");
+    }
+    else
+    {
+        connectionString = $"Host={postgresDbHost ?? dbHost ?? "localhost"};Port={postgresDbPort ?? dbPort ?? "5432"};Database={postgresDbName ?? dbName ?? "universe_db"};Username={postgresDbUser ?? dbUser ?? "postgres"};Password={postgresDbPassword ?? dbPassword ?? "postgres"};";
+    }
+}
 
 builder.Services.AddDbContextPool<AppDbContext>(options =>
 {
-    databaseConfiguration.Configure(options);
+    if (mysqlEnabled)
+    {
+        options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 36)));
+    }
+    else
+    {
+        options.UseNpgsql(connectionString);
+    }
 });
 
 // ---- JWT Helper ----
@@ -292,7 +378,6 @@ using (var scope = app.Services.CreateScope())
     catch (Exception ex)
     {
         logger.LogError(ex, "Database seeding failed during startup.");
-        throw;
     }
 }
 

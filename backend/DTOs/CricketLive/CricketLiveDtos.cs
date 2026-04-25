@@ -18,6 +18,29 @@ public class CricketInningsDto
     public decimal Overs { get; set; }
 }
 
+public class CricketBattingScoreDto
+{
+    public string TeamName { get; set; } = string.Empty;
+    public string BatterName { get; set; } = string.Empty;
+    public string Dismissal { get; set; } = "not out";
+    public int Runs { get; set; }
+    public int Balls { get; set; }
+    public int Fours { get; set; }
+    public int Sixes { get; set; }
+    public decimal StrikeRate { get; set; }
+}
+
+public class CricketBowlingFigureDto
+{
+    public string TeamName { get; set; } = string.Empty;
+    public string BowlerName { get; set; } = string.Empty;
+    public decimal Overs { get; set; }
+    public int Maidens { get; set; }
+    public int RunsConceded { get; set; }
+    public int Wickets { get; set; }
+    public decimal Economy { get; set; }
+}
+
 public class CricketMatchDto
 {
     public string MatchId { get; set; } = string.Empty;
@@ -29,7 +52,11 @@ public class CricketMatchDto
     public string? SeriesName { get; set; }
     public bool MatchStarted { get; set; }
     public bool MatchEnded { get; set; }
+    public string? CurrentBattingTeam { get; set; }
+    public string? CurrentBowlingTeam { get; set; }
+    public string? InningsPhase { get; set; }
     public List<CricketTeamScoreDto> Teams { get; set; } = [];
+    public List<CricketMatchSourceDto> Sources { get; set; } = [];
 }
 
 public class CricketMatchDetailsDto
@@ -44,10 +71,19 @@ public class CricketMatchDetailsDto
     public string? TossWinner { get; set; }
     public string? TossChoice { get; set; }
     public string? Result { get; set; }
+    public string? PlayerOfTheMatch { get; set; }
+    public string? PlayerOfTheMatchTeam { get; set; }
+    public string? PlayerOfTheMatchSummary { get; set; }
     public bool MatchStarted { get; set; }
     public bool MatchEnded { get; set; }
+    public string? CurrentBattingTeam { get; set; }
+    public string? CurrentBowlingTeam { get; set; }
+    public string? InningsPhase { get; set; }
     public List<CricketTeamScoreDto> Teams { get; set; } = [];
+    public List<CricketMatchSourceDto> Sources { get; set; } = [];
     public List<CricketInningsDto> Scorecard { get; set; } = [];
+    public List<CricketBattingScoreDto> BattingScorecard { get; set; } = [];
+    public List<CricketBowlingFigureDto> BowlingFigures { get; set; } = [];
 }
 
 public class CricketTeamSearchResultDto
@@ -72,4 +108,28 @@ public class CricketSearchResponseDto
     public string Query { get; set; } = string.Empty;
     public List<CricketTeamSearchResultDto> Teams { get; set; } = [];
     public List<CricketPlayerSearchResultDto> Players { get; set; } = [];
+}
+
+public class CricketMatchSourceDto
+{
+    public string Type { get; set; } = string.Empty;
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public class CricketSourceOptionDto
+{
+    public string Type { get; set; } = string.Empty;
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int MatchCount { get; set; }
+}
+
+public class CricketDashboardResponseDto
+{
+    public string? SelectedSourceType { get; set; }
+    public string? SelectedSourceId { get; set; }
+    public List<CricketSourceOptionDto> AvailableSources { get; set; } = [];
+    public List<CricketMatchDto> LiveMatches { get; set; } = [];
+    public List<CricketMatchDto> UpcomingMatches { get; set; } = [];
 }
