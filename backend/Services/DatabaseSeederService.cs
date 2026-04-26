@@ -6,6 +6,7 @@ using UniVerse.Api.Models.Authentication;
 using UniVerse.Api.Models.SportsHub;
 using UniVerse.Api.Repositories.Auth;
 using UniVerse.Api.Services.Email;
+using UniVerse.Api.Services.HeroBuilder;
 using AdminModel = UniVerse.Api.Models.Authentication.Admin;
 
 namespace UniVerse.Api.Services;
@@ -440,10 +441,13 @@ public class DatabaseSeederService : IDatabaseSeederService
         try
         {
             await SeedMediaGalleryAsync();
+            var admin = await _context.Admins.FirstOrDefaultAsync();
+            await SampleHeroLayoutSeeder.SeedAsync(_context, admin);
+            await _context.SaveChangesAsync();
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "[Seeder] Media gallery seeding failed");
+            _logger.LogWarning(ex, "[Seeder] Media gallery or hero layout seeding failed");
         }
 
         // Seed event management sample data

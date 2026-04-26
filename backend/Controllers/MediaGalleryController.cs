@@ -6,6 +6,7 @@ using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.Media;
 using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.Models;
+using UniVerse.Api.Services.HeroBuilder;
 using UniVerse.Api.Services.Media;
 using UniVerse.Api.Services.Notifications;
 
@@ -53,7 +54,15 @@ public class MediaGalleryController : ControllerBase
 
         // Calculate stats
         var totalImages = allImages.Count;
-        var pendingApprovals = allImages.Count(i => !i.IsApproved);
+        var heroLayouts = await _context.HeroLayouts
+            .AsNoTracking()
+            .Include(l => l.CreatedByAdmin)
+            .Include(l => l.CreatedByUser)
+            .Where(l => !l.IsDeleted)
+            .ToListAsync(cancellationToken);
+        var posterCount = await _context.AiPosterDesigns.CountAsync(cancellationToken);
+        var pendingHeroApprovals = heroLayouts.Count(l => l.ApprovalStatus == HeroApprovalStatuses.PendingApproval);
+        var pendingApprovals = allImages.Count(i => !i.IsApproved) + pendingHeroApprovals;
         var monthlyUploads = allImages.Count(i => i.CreatedAtUtc >= now.AddMonths(-1));
         var totalStorageBytes = allImages.Sum(i => i.FileSizeBytes);
         var storageUsed = FormatFileSize(totalStorageBytes);
@@ -111,7 +120,7 @@ public class MediaGalleryController : ControllerBase
         var topContributors = memberStats.Take(3).ToList();
 
         // Recent activity from uploads
-        var recentActivity = allImages
+        var uploadActivity = allImages
             .OrderByDescending(i => i.CreatedAtUtc)
             .Take(10)
             .Select(i => new ActivityItemDto
@@ -125,12 +134,40 @@ public class MediaGalleryController : ControllerBase
             })
             .ToList();
 
+        var heroActivity = heroLayouts
+            .OrderByDescending(l => l.UpdatedAtUtc)
+            .Take(5)
+            .Select(l => new ActivityItemDto
+            {
+                Id = -l.Id,
+                Type = "hero",
+                Message = l.IsPublished
+                    ? $"published hero layout \"{l.Name}\""
+                    : $"updated hero layout \"{l.Name}\"",
+                User = l.CreatedByAdmin != null
+                    ? $"{l.CreatedByAdmin.FirstName} {l.CreatedByAdmin.LastName}".Trim()
+                    : l.CreatedByUser != null
+                        ? $"{l.CreatedByUser.FirstName} {l.CreatedByUser.LastName}".Trim()
+                        : "Media Club",
+                Time = FormatTimeAgo(l.UpdatedAtUtc),
+                Avatar = ""
+            })
+            .ToList();
+
+        var recentActivity = uploadActivity
+            .Concat(heroActivity)
+            .OrderByDescending(a => a.Id < 0
+                ? heroLayouts.FirstOrDefault(l => l.Id == -a.Id)?.UpdatedAtUtc ?? DateTime.MinValue
+                : allImages.FirstOrDefault(i => i.Id == a.Id)?.CreatedAtUtc ?? DateTime.MinValue)
+            .Take(10)
+            .ToList();
+
         var response = new MediaAnalyticsResponseDto
         {
             Stats = new MediaStatsDto
             {
                 TotalImages = totalImages,
-                TotalPosters = 0, // AI Posters not yet tracked
+                TotalPosters = posterCount,
                 PendingApprovals = pendingApprovals,
                 StorageUsed = storageUsed,
                 MonthlyUploads = monthlyUploads,
@@ -346,10 +383,11 @@ public class MediaGalleryController : ControllerBase
         }
 
         await _context.Set<MediaGalleryImage>().AddRangeAsync(galleryImages, cancellationToken);
+        var seededHeroLayouts = await SampleHeroLayoutSeeder.SeedAsync(_context, admin, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
 
         return Ok(new {
-            message = $"Successfully added {galleryImages.Count} sample images to the gallery.",
+            message = $"Successfully added {galleryImages.Count} sample images and {seededHeroLayouts} sample hero layouts.",
             totalImages = existingCount + galleryImages.Count
         });
     }
