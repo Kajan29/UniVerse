@@ -519,8 +519,6 @@ public class CreateVolunteerRequirementDto
 // Updated Volunteer Opportunity DTO with requirements
 public class EventVolunteerOpportunityDetailDto : EventVolunteerOpportunityDto
 {
-    public string? Purpose { get; set; }
-    public int? EstimatedHours { get; set; }
     public List<VolunteerOpportunityRequirementDto> Requirements { get; set; } = new();
 }
 
