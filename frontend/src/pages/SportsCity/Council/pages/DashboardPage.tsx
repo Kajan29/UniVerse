@@ -86,8 +86,8 @@ const DashboardPage: React.FC = () => {
       {error && <div className="council-card text-rose-700 font-semibold">{error}</div>}
       {loading && (
         <>
-          <div className="council-grid council-grid-4">
-            {[1, 2, 3, 4].map((i) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
               <div key={i} className="council-card space-y-2">
                 <Skeleton className="h-3 w-28" />
                 <Skeleton className="h-9 w-16" />
@@ -115,7 +115,7 @@ const DashboardPage: React.FC = () => {
 
       {!loading && summary && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             <article className="council-card">
               <p className="text-xs uppercase tracking-wide font-bold text-slate-500">Total Bookings</p>
               <h3 className="text-3xl font-black mt-1">{summary.totalBookings}</h3>
@@ -127,10 +127,6 @@ const DashboardPage: React.FC = () => {
             <article className="council-card">
               <p className="text-xs uppercase tracking-wide font-bold text-slate-500">Active Members</p>
               <h3 className="text-3xl font-black mt-1">{summary.activeMembers}</h3>
-            </article>
-            <article className="council-card">
-              <p className="text-xs uppercase tracking-wide font-bold text-slate-500">Total Revenue</p>
-              <h3 className="text-3xl font-black mt-1">RM {summary.totalRevenue.toFixed(2)}</h3>
             </article>
           </div>
 

@@ -4,7 +4,6 @@ export interface DashboardSummary {
   totalBookings: number;
   pendingApprovals: number;
   activeMembers: number;
-  totalRevenue: number;
 }
 
 export interface CouncilTask {

@@ -37,19 +37,14 @@ public class SportsCouncilRepository : ISportsCouncilRepository
             .AsNoTracking()
             .CountAsync(u => u.ClubMemberships.Any(m => m.IsActive && m.ClubType == Clubs.SportsClub));
 
-    public async Task<(int TotalBookings, int PendingApprovals, decimal TotalRevenue)> GetBookingSummaryAsync()
+    public async Task<(int TotalBookings, int PendingApprovals)> GetBookingSummaryAsync()
     {
         try
         {
             var totalBookings = await _appDbContext.Bookings.AsNoTracking().CountAsync();
             var pendingApprovals = await _appDbContext.Bookings.AsNoTracking().CountAsync(b => b.Status == "Pending");
-            var totalRevenue = await _appDbContext.Bookings
-                .AsNoTracking()
-                .Where(b => b.Status == "Confirmed" || b.Status == "Completed")
-                .Select(b => (decimal?)b.TotalAmount)
-                .SumAsync() ?? 0m;
 
-            return (totalBookings, pendingApprovals, totalRevenue);
+            return (totalBookings, pendingApprovals);
         }
         catch
         {
@@ -59,11 +54,11 @@ public class SportsCouncilRepository : ISportsCouncilRepository
                 var totalBookings = await _appDbContext.SportsBookings.AsNoTracking().CountAsync();
                 var pendingApprovals = await _appDbContext.SportsBookings.AsNoTracking().CountAsync(b => b.Status == "Pending");
 
-                return (totalBookings, pendingApprovals, 0m);
+                return (totalBookings, pendingApprovals);
             }
             catch
             {
-                return (0, 0, 0m);
+                return (0, 0);
             }
         }
     }

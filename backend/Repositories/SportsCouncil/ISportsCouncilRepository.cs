@@ -13,7 +13,7 @@ public interface ISportsCouncilRepository
     Task<User?> GetUserByIdAsync(int userId);
     Task<Admin?> GetAdminByIdAsync(int adminId);
     Task<int> GetUsersCountAsync();
-    Task<(int TotalBookings, int PendingApprovals, decimal TotalRevenue)> GetBookingSummaryAsync();
+    Task<(int TotalBookings, int PendingApprovals)> GetBookingSummaryAsync();
 
     Task<CouncilTask> CreateTaskAsync(CouncilTask task);
     Task<List<CouncilTask>> GetTasksAsync();

@@ -113,7 +113,6 @@ public class DashboardSummaryDto
     public int TotalBookings { get; set; }
     public int PendingApprovals { get; set; }
     public int ActiveMembers { get; set; }
-    public decimal TotalRevenue { get; set; }
 }
 
 public class BookingTrendPointDto

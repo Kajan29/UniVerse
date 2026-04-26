@@ -35,8 +35,7 @@ public class SportsCouncilService : ISportsCouncilService
         {
             TotalBookings = bookingSummary.TotalBookings,
             PendingApprovals = bookingSummary.PendingApprovals,
-            ActiveMembers = usersCount,
-            TotalRevenue = bookingSummary.TotalRevenue
+            ActiveMembers = usersCount
         };
     }
 

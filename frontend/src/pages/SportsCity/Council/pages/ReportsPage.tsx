@@ -190,26 +190,65 @@ const ReportsPage: React.FC = () => {
             </div>
           </section>
 
-          <section className="council-card">
-            <h3>Highlights</h3>
-            <p>Fast monthly summaries for leadership meetings.</p>
-            <ul className="space-y-3 mt-4">
-              <li className="rounded-xl border border-slate-200 p-3">
-                <p className="text-sm text-slate-500">Total bookings</p>
-                <p className="text-xl font-black text-slate-800">{summary?.totalBookings ?? 0}</p>
-              </li>
-              <li className="rounded-xl border border-slate-200 p-3">
-                <p className="text-sm text-slate-500">Pending approvals</p>
-                <p className="text-xl font-black text-slate-800">{summary?.pendingApprovals ?? 0}</p>
-              </li>
-              <li className="rounded-xl border border-slate-200 p-3">
-                <p className="text-sm text-slate-500">Revenue</p>
-                <p className="text-xl font-black text-slate-800">RM {summary?.totalRevenue.toFixed(2) ?? '0.00'}</p>
-              </li>
-            </ul>
-          </section>
+                    <section className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
+                      <h3 className="text-xl font-semibold tracking-tight text-slate-900">Highlights</h3>
+                      <p className="mt-2 text-sm leading-6 text-slate-600">Fast monthly summaries for leadership meetings.</p>
+                      <ul className="mt-5 space-y-3">
+                        <li className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                          <p className="text-sm font-medium text-slate-500">Total bookings</p>
+                          <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{summary?.totalBookings ?? 0}</p>
+                        </li>
+                        <li className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                          <p className="text-sm font-medium text-slate-500">Pending approvals</p>
+                          <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{summary?.pendingApprovals ?? 0}</p>
+                        </li>
+                        <li className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                          <p className="text-sm font-medium text-slate-500">Revenue</p>
+                          <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">RM {summary?.totalRevenue.toFixed(2) ?? '0.00'}</p>
+                        </li>
+                      </ul>
+                    </section>
+                  </div>
+                )}
+
+                <section className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
+                  <h3 className="text-xl font-semibold tracking-tight text-slate-900">Stored Reports</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">All uploaded council reports remain available for later review and download.</p>
+                  <div className="mt-5 space-y-3">
+                    {reports.length === 0 && (
+                      <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 px-5 py-6 text-sm text-slate-500">
+                        No reports have been uploaded yet.
+                      </div>
+                    )}
+                    {reports.map((item) => (
+                      <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md sm:p-5">
+                        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                          <div className="min-w-0">
+                            <p className="text-base font-semibold text-slate-900">{item.title}</p>
+                            <p className="mt-1 text-sm text-slate-500">
+                              {item.reportType} report - {item.fileName} - {formatFileSize(item.fileSize)}
+                            </p>
+                            {item.summary && <p className="mt-3 text-sm leading-6 text-slate-700">{item.summary}</p>}
+                            <p className="mt-3 text-xs text-slate-500">
+                              Uploaded by {item.uploadedByName} ({item.uploadedByRole}) on {new Date(item.createdAt).toLocaleString()}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => void downloadReport(item)}
+                            className="inline-flex h-10 w-fit items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                          >
+                            Download
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
+          </div>
         </div>
-      )}
+      </section>
     </CouncilPageShell>
   );
 };
