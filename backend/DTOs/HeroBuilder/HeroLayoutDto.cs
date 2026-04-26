@@ -96,7 +96,7 @@ public class HeroNotificationListResponse
 
 public class HeroDisplayConfigResponse
 {
-    public bool UseDefaultHeroImage { get; set; }
+    public bool UseDefaultHeroImage { get; set; } = true;
     public string DefaultHeroImageUrl { get; set; } = "/images/hero-campus.jpg";
 }
 

@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.Media;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.Models;
 using UniVerse.Api.Services.Media;
+using UniVerse.Api.Services.Notifications;
 
 namespace UniVerse.Api.Controllers;
 
@@ -15,11 +17,16 @@ public class MediaMembersController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IMediaMemberService _mediaMemberService;
+    private readonly INotificationService _notificationService;
 
-    public MediaMembersController(AppDbContext context, IMediaMemberService mediaMemberService)
+    public MediaMembersController(
+        AppDbContext context,
+        IMediaMemberService mediaMemberService,
+        INotificationService notificationService)
     {
         _context = context;
         _mediaMemberService = mediaMemberService;
+        _notificationService = notificationService;
     }
 
     [Authorize]
@@ -69,6 +76,17 @@ public class MediaMembersController : ControllerBase
         if (!result.Success)
             return BadRequest(new { message = result.Message });
 
+        if (result.Data is not null)
+        {
+            await NotifyMediaLeadersAndAdminsAsync(new NotificationMessageDto
+            {
+                Type = "media-member-request-submitted",
+                Title = "New Media Club member request",
+                Message = $"{result.Data.UserName} requested to join Media Club as {result.Data.RequestedPosition}.",
+                Data = new { requestId = result.Data.Id, userId = result.Data.UserId }
+            });
+        }
+
         return Ok(result.Data);
     }
 
@@ -79,9 +97,27 @@ public class MediaMembersController : ControllerBase
         var allowed = await EnsureMediaLeaderOrAdminAsync();
         if (allowed is not null) return allowed;
 
+        var request = await _context.MediaMemberRequests
+            .AsNoTracking()
+            .Include(r => r.User)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
         var result = await _mediaMemberService.ReviewMemberRequestAsync(id, dto.Approve, GetUserId());
         if (!result.Success)
             return BadRequest(new { message = result.Message });
+
+        if (request is not null)
+        {
+            await _notificationService.NotifyUserAsync(request.UserId, new NotificationMessageDto
+            {
+                Type = dto.Approve ? "media-member-request-approved" : "media-member-request-rejected",
+                Title = dto.Approve ? "Media Club request approved" : "Media Club request rejected",
+                Message = dto.Approve
+                    ? "You were added to the Media Club. Welcome to the team."
+                    : "Your Media Club join request was reviewed and not approved.",
+                Data = new { requestId = request.Id }
+            });
+        }
 
         return Ok(new { message = result.Message });
     }
@@ -143,6 +179,17 @@ public class MediaMembersController : ControllerBase
         if (!result.Success)
             return BadRequest(new { message = result.Message });
 
+        if (result.Data is not null)
+        {
+            await NotifyMediaLeadersAndAdminsAsync(new NotificationMessageDto
+            {
+                Type = "media-member-request-submitted",
+                Title = "New Media Club join request",
+                Message = $"{result.Data.UserName} submitted a request to join Media Club.",
+                Data = new { requestId = result.Data.Id, userId = result.Data.UserId }
+            });
+        }
+
         return Ok(new { message = "Your request to join the Media Club has been submitted.", data = result.Data });
     }
 
@@ -200,5 +247,27 @@ public class MediaMembersController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "You must be a Media Club member to access this." });
 
         return null;
+    }
+
+    private async Task NotifyMediaLeadersAndAdminsAsync(NotificationMessageDto notification)
+    {
+        await _notificationService.NotifyAdminsAsync(notification);
+
+        var leaderIds = await _context.ClubMemberships
+            .AsNoTracking()
+            .Where(m => m.ClubType == Clubs.MediaClub
+                && m.IsActive
+                && (m.Position == ClubPositions.President
+                    || m.Position == ClubPositions.VicePresident
+                    || m.Position == ClubPositions.Secretary
+                    || m.Position == ClubPositions.Treasurer))
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToListAsync();
+
+        foreach (var leaderId in leaderIds)
+        {
+            await _notificationService.NotifyUserAsync(leaderId, notification);
+        }
     }
 }

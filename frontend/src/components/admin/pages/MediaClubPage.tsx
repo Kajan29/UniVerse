@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
+  Bell,
   CalendarDays,
   Camera,
   Clock3,
@@ -27,7 +28,7 @@ import { mediaGalleryService } from "@/services/mediaGalleryService";
 import { mediaAnalyticsService, type MediaAnalyticsResponse } from "@/services/mediaAnalyticsService";
 import { HeroLayoutApi } from "@/features/hero-builder/services";
 import type { GalleryImage } from "@/types/media";
-import type { HeroLayoutResponse } from "@/features/hero-builder/types";
+import type { HeroLayoutResponse, HeroNotificationItem } from "@/features/hero-builder/types";
 
 const categories = ["All", "Events", "Sports", "General", "Media Club", "Academic", "AI Generated"];
 
@@ -51,6 +52,7 @@ export const MediaClubPage = () => {
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [analytics, setAnalytics] = useState<MediaAnalyticsResponse | null>(null);
   const [heroLayouts, setHeroLayouts] = useState<HeroLayoutResponse[]>([]);
+  const [heroNotifications, setHeroNotifications] = useState<HeroNotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [heroLoading, setHeroLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -74,10 +76,11 @@ export const MediaClubPage = () => {
     setError("");
     setHeroError("");
 
-    const [galleryResult, analyticsResult, heroResult] = await Promise.allSettled([
+    const [galleryResult, analyticsResult, heroResult, heroNotificationsResult] = await Promise.allSettled([
       mediaGalleryService.list(true),
       mediaAnalyticsService.getAnalytics(),
       HeroLayoutApi.getAllLayouts(1, 100),
+      HeroLayoutApi.getNotifications(),
     ]);
 
     if (galleryResult.status === "fulfilled") {
@@ -98,12 +101,37 @@ export const MediaClubPage = () => {
       setHeroError(heroResult.reason instanceof Error ? heroResult.reason.message : "Failed to load hero layouts.");
     }
 
+    if (heroNotificationsResult.status === "fulfilled") {
+      setHeroNotifications(heroNotificationsResult.value.notifications);
+    } else {
+      setHeroNotifications([]);
+    }
+
     setLoading(false);
     setHeroLoading(false);
   };
 
+  const refreshHeroNotifications = async () => {
+    try {
+      const response = await HeroLayoutApi.getNotifications();
+      setHeroNotifications(response.notifications);
+    } catch {
+      setHeroNotifications([]);
+    }
+  };
+
   useEffect(() => {
     loadDashboard();
+  }, []);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      void refreshHeroNotifications();
+    }, 10000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
   }, []);
 
   const filteredImages = useMemo(() => {
@@ -132,6 +160,10 @@ export const MediaClubPage = () => {
     [heroLayouts]
   );
   const heroLayoutsToShow = sortedHeroLayouts.slice(0, 6);
+  const liveHeroNotifications = useMemo(
+    () => heroNotifications.filter((item) => item.type === "hero-live" || item.type === "hero-layout-live").slice(0, 5),
+    [heroNotifications]
+  );
 
   const clearFilters = () => {
     setSearch("");
@@ -350,6 +382,32 @@ export const MediaClubPage = () => {
         </div>
 
         <div className="space-y-5">
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-foreground">Hero Notifications</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Published hero updates for Media Dashboard members.</p>
+              </div>
+              <Bell size={18} className="text-primary" />
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {liveHeroNotifications.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">
+                  No hero publish notifications yet.
+                </div>
+              ) : (
+                liveHeroNotifications.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-border bg-muted/30 p-3">
+                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{item.message}</p>
+                    <p className="mt-2 text-[11px] text-muted-foreground">{new Date(item.createdAtUtc).toLocaleString()}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
             <h2 className="font-semibold text-foreground">Dashboard Snapshot</h2>
             <div className="mt-4 space-y-4">

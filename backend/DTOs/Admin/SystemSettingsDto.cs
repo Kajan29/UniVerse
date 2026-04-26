@@ -31,7 +31,7 @@ public class SystemSettingsDto
     public bool MaintenanceMode { get; set; } = false;
     public bool DebugMode { get; set; } = false;
     public bool CacheEnabled { get; set; } = true;
-    public bool UseDefaultHeroImage { get; set; } = false;
+    public bool UseDefaultHeroImage { get; set; } = true;
     public string DefaultHeroImageUrl { get; set; } = "/images/hero-campus.jpg";
 }
 

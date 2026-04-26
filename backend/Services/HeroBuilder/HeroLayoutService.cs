@@ -288,6 +288,11 @@ public class HeroLayoutService : IHeroLayoutService
             return false;
         }
 
+        if (!string.Equals(layout.ApprovalStatus, HeroApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Only approved hero layouts can be published.");
+        }
+
         var publishedLayouts = await _context.HeroLayouts
             .Where(l => l.IsPublished && l.Id != id)
             .ToListAsync();
@@ -302,7 +307,28 @@ public class HeroLayoutService : IHeroLayoutService
         layout.ApprovalStatus = HeroApprovalStatuses.Approved;
         layout.UpdatedAtUtc = DateTime.UtcNow;
 
+        var useDefaultHeroSetting = await _context.SystemSettings
+            .FirstOrDefaultAsync(s => s.SettingKey == "useDefaultHeroImage");
+
+        if (useDefaultHeroSetting == null)
+        {
+            _context.SystemSettings.Add(new SystemSettings
+            {
+                SettingKey = "useDefaultHeroImage",
+                SettingValue = "false",
+                Category = "system",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
+        else if (!string.Equals(useDefaultHeroSetting.SettingValue, "false", StringComparison.OrdinalIgnoreCase))
+        {
+            useDefaultHeroSetting.SettingValue = "false";
+            useDefaultHeroSetting.UpdatedAt = DateTime.UtcNow;
+        }
+
         await _context.SaveChangesAsync();
+        await EnforceSinglePublishedLayoutAsync(layout.Id);
 
         _logger.LogInformation("Hero layout published: {LayoutId}", id);
         return true;
@@ -483,6 +509,39 @@ public class HeroLayoutService : IHeroLayoutService
 
         layout.UpdatedByUserId = actorId;
         layout.UpdatedByAdminId = null;
+    }
+
+    private async Task EnforceSinglePublishedLayoutAsync(int preferredLayoutId)
+    {
+        var publishedLayouts = await _context.HeroLayouts
+            .Where(l => l.IsPublished && !l.IsDeleted)
+            .OrderByDescending(l => l.UpdatedAtUtc)
+            .ToListAsync();
+
+        if (publishedLayouts.Count <= 1)
+        {
+            return;
+        }
+
+        var keepLayout = publishedLayouts.FirstOrDefault(l => l.Id == preferredLayoutId) ?? publishedLayouts[0];
+
+        foreach (var publishedLayout in publishedLayouts)
+        {
+            if (publishedLayout.Id == keepLayout.Id)
+            {
+                continue;
+            }
+
+            publishedLayout.IsPublished = false;
+            publishedLayout.UpdatedAtUtc = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+
+        _logger.LogWarning(
+            "Detected multiple published hero layouts. Enforced single published layout {LayoutId} and unpublished {Count} layouts.",
+            keepLayout.Id,
+            publishedLayouts.Count - 1);
     }
 
     private static HeroLayoutResponse MapToResponse(HeroLayout layout)

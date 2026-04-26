@@ -59,7 +59,7 @@ export const SettingsPage = () => {
     maintenanceMode: false,
     debugMode: false,
     cacheEnabled: true,
-    useDefaultHeroImage: false,
+    useDefaultHeroImage: true,
     defaultHeroImageUrl: "/images/hero-campus.jpg",
   });
 

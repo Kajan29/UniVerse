@@ -4,9 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using UniVerse.Api.Data;
 using UniVerse.Api.DTOs.EventManagement;
+using UniVerse.Api.DTOs.Notifications;
 using UniVerse.Api.Models;
 using UniVerse.Api.Services.EventManagement;
 using UniVerse.Api.Services.Media;
+using UniVerse.Api.Services.Notifications;
 
 namespace UniVerse.Api.Controllers;
 
@@ -17,15 +19,18 @@ public class EventManagementController : ControllerBase
     private readonly IEventManagementService _service;
     private readonly ICloudinaryMediaService _cloudinaryService;
     private readonly AppDbContext _context;
+    private readonly INotificationService _notificationService;
 
     public EventManagementController(
         IEventManagementService service,
         ICloudinaryMediaService cloudinaryService,
-        AppDbContext context)
+        AppDbContext context,
+        INotificationService notificationService)
     {
         _service = service;
         _cloudinaryService = cloudinaryService;
         _context = context;
+        _notificationService = notificationService;
     }
 
     #region Public Endpoints (No Auth Required)
@@ -304,6 +309,17 @@ public class EventManagementController : ControllerBase
         if (!result.Success)
             return BadRequest(new { message = result.Message });
 
+        if (result.Data is not null)
+        {
+            await NotifyEventLeadersAndAdminsAsync(new NotificationMessageDto
+            {
+                Type = "event-member-request-submitted",
+                Title = "New Event Management join request",
+                Message = $"{result.Data.UserName} submitted a request to join Event Management.",
+                Data = new { requestId = result.Data.Id, userId = result.Data.UserId }
+            });
+        }
+
         return Ok(result.Data);
     }
 
@@ -580,6 +596,17 @@ public class EventManagementController : ControllerBase
         if (!result.Success)
             return BadRequest(new { message = result.Message });
 
+        if (result.Data is not null)
+        {
+            await NotifyEventLeadersAndAdminsAsync(new NotificationMessageDto
+            {
+                Type = "event-member-request-submitted",
+                Title = "New Event Management member request",
+                Message = $"{result.Data.UserName} requested to join Event Management as {result.Data.RequestedPosition}.",
+                Data = new { requestId = result.Data.Id, userId = result.Data.UserId }
+            });
+        }
+
         return Ok(result.Data);
     }
 
@@ -590,9 +617,27 @@ public class EventManagementController : ControllerBase
         var allowed = await EnsureEventLeaderOrAdminAsync();
         if (allowed is not null) return allowed;
 
+        var request = await _context.EventMemberRequests
+            .AsNoTracking()
+            .Include(r => r.User)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
         var result = await _service.ReviewMemberRequestAsync(id, dto.Approve, GetUserId());
         if (!result.Success)
             return BadRequest(new { message = result.Message });
+
+        if (request is not null)
+        {
+            await _notificationService.NotifyUserAsync(request.UserId, new NotificationMessageDto
+            {
+                Type = dto.Approve ? "event-member-request-approved" : "event-member-request-rejected",
+                Title = dto.Approve ? "Event Management request approved" : "Event Management request rejected",
+                Message = dto.Approve
+                    ? "You were added to Event Management club. Welcome to the team."
+                    : "Your Event Management join request was reviewed and not approved.",
+                Data = new { requestId = request.Id }
+            });
+        }
 
         return Ok(new { message = result.Message });
     }
@@ -950,6 +995,28 @@ public class EventManagementController : ControllerBase
             return Forbid();
 
         return null;
+    }
+
+    private async Task NotifyEventLeadersAndAdminsAsync(NotificationMessageDto notification)
+    {
+        await _notificationService.NotifyAdminsAsync(notification);
+
+        var leaderIds = await _context.ClubMemberships
+            .AsNoTracking()
+            .Where(m => m.ClubType == Clubs.EventManagement
+                && m.IsActive
+                && (m.Position == ClubPositions.President
+                    || m.Position == ClubPositions.VicePresident
+                    || m.Position == ClubPositions.Secretary
+                    || m.Position == ClubPositions.Treasurer))
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToListAsync();
+
+        foreach (var leaderId in leaderIds)
+        {
+            await _notificationService.NotifyUserAsync(leaderId, notification);
+        }
     }
 
     #endregion

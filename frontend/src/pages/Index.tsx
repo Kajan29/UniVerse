@@ -28,7 +28,7 @@ const Index = () => {
   const [galleryError, setGalleryError] = useState<string | null>(null);
   const [activeHeroLayout, setActiveHeroLayout] = useState<HeroLayoutState | null>(null);
   const [heroDisplayConfig, setHeroDisplayConfig] = useState<HeroDisplayConfig>({
-    useDefaultHeroImage: false,
+    useDefaultHeroImage: true,
     defaultHeroImageUrl: DEFAULT_HERO_IMAGE_URL,
   });
   const [heroLoading, setHeroLoading] = useState(true);
@@ -80,7 +80,7 @@ const Index = () => {
       try {
         const [displayConfig, layout] = await Promise.all([
           HeroLayoutApi.getDisplayConfig().catch(() => ({
-            useDefaultHeroImage: false,
+            useDefaultHeroImage: true,
             defaultHeroImageUrl: DEFAULT_HERO_IMAGE_URL,
           })),
           previewHeroId ? HeroLayoutApi.getLayout(previewHeroId) : HeroLayoutApi.getActiveLayout(),
@@ -98,7 +98,7 @@ const Index = () => {
         }
 
         setHeroDisplayConfig({
-          useDefaultHeroImage: false,
+          useDefaultHeroImage: true,
           defaultHeroImageUrl: DEFAULT_HERO_IMAGE_URL,
         });
         setActiveHeroLayout(null);
@@ -212,6 +212,26 @@ const Index = () => {
     </section>
   );
 
+  const renderHeroLoadingSection = () => (
+    <section className="relative flex min-h-screen items-center overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {[...Array(5)].map((_, i) => (
+          <motion.div
+            key={i}
+            className="absolute h-2 w-2 rounded-full bg-primary/25"
+            style={{ left: `${12 + i * 17}%`, top: `${24 + (i % 3) * 22}%` }}
+            animate={{ y: [0, -28, 0], opacity: [0.2, 0.65, 0.2] }}
+            transition={{ duration: 2.8 + i * 0.4, repeat: Infinity, delay: i * 0.2, ease: "easeInOut" }}
+          />
+        ))}
+      </div>
+      <div className="relative container mx-auto px-4 pt-16">
+        <div className="mx-auto h-12 w-56 animate-pulse rounded-xl bg-white/10" />
+        <div className="mx-auto mt-4 h-6 w-80 animate-pulse rounded-lg bg-white/10" />
+      </div>
+    </section>
+  );
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -237,7 +257,7 @@ const Index = () => {
         </div>
       )}
 
-      {heroLoading ? renderDefaultHeroSection() : shouldRenderCustomHero && activeHeroLayout ? (
+      {heroLoading ? renderHeroLoadingSection() : shouldRenderCustomHero && activeHeroLayout ? (
         <PublishedHeroSection layout={activeHeroLayout} />
       ) : (
         renderDefaultHeroSection()

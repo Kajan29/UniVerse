@@ -330,10 +330,34 @@ public class HeroLayoutController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to publish hero layouts." });
         }
 
-        var success = await _layoutService.PublishLayoutAsync(id);
-        if (!success)
+        var existingLayout = await _layoutService.GetLayoutByIdAsync(id);
+        if (existingLayout == null)
         {
             return NotFound(new { message = $"Layout with ID {id} not found" });
+        }
+
+        try
+        {
+            if (!string.Equals(existingLayout.ApprovalStatus, HeroApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+            {
+                await _layoutService.ApproveLayoutAsync(id, new ReviewHeroLayoutRequest
+                {
+                    ReviewNotes = "Auto-approved during publish action.",
+                    PublishImmediately = true
+                }, GetActorId());
+            }
+            else
+            {
+                var success = await _layoutService.PublishLayoutAsync(id);
+                if (!success)
+                {
+                    return NotFound(new { message = $"Layout with ID {id} not found" });
+                }
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
 
         var layout = await _layoutService.GetLayoutByIdAsync(id);

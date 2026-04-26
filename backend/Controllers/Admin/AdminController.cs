@@ -1632,7 +1632,7 @@ public class AdminController : ControllerBase
             ["maintenanceMode"] = ("false", "system"),
             ["debugMode"] = ("false", "system"),
             ["cacheEnabled"] = ("true", "system"),
-            ["useDefaultHeroImage"] = ("false", "system"),
+            ["useDefaultHeroImage"] = ("true", "system"),
             ["defaultHeroImageUrl"] = ("/images/hero-campus.jpg", "system")
         };
         

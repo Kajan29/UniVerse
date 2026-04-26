@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock3, ExternalLink, Loader2, MonitorPlay, RefreshCw, Send, ToggleLeft, ToggleRight, Upload, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, ExternalLink, Loader2, MonitorPlay, RefreshCw, Send, ToggleLeft, ToggleRight, Upload, XCircle, PowerOff } from "lucide-react";
 import { HeroLayoutApi } from "@/features/hero-builder/services";
 import type { HeroLayoutResponse } from "@/features/hero-builder/types";
 
@@ -40,6 +40,13 @@ const HeroImageApprovalsPage = () => {
     [layouts]
   );
 
+  const liveLayouts = useMemo(
+    () => layouts.filter((layout) => layout.isPublished),
+    [layouts]
+  );
+
+  const currentLiveLayout = liveLayouts[0] ?? null;
+
   const handleApprove = async (layoutId: number) => {
     try {
       setProcessingId(layoutId);
@@ -65,6 +72,19 @@ const HeroImageApprovalsPage = () => {
       await loadLayouts();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to publish hero image.");
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleUnpublish = async (layoutId: number) => {
+    try {
+      setProcessingId(layoutId);
+      setError("");
+      await HeroLayoutApi.unpublishLayout(layoutId);
+      await loadLayouts();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to stop live hero image.");
     } finally {
       setProcessingId(null);
     }
@@ -152,6 +172,47 @@ const HeroImageApprovalsPage = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card shadow-card">
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="font-semibold text-foreground">Live Hero Control</h2>
+        </div>
+
+        {currentLiveLayout ? (
+          <div className="flex flex-col gap-3 px-5 py-5 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm text-muted-foreground">Currently live on homepage</p>
+              <p className="text-lg font-semibold text-foreground">{currentLiveLayout.name}</p>
+              <p className="text-xs text-muted-foreground">
+                Updated {new Date(currentLiveLayout.updatedAt).toLocaleString()}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={`/?previewHeroId=${currentLiveLayout.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+              >
+                <MonitorPlay size={14} />
+                Preview
+              </a>
+              <button
+                onClick={() => void handleUnpublish(currentLiveLayout.id)}
+                disabled={processingId === currentLiveLayout.id}
+                className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-500/15 disabled:opacity-60"
+              >
+                {processingId === currentLiveLayout.id ? <Loader2 size={14} className="animate-spin" /> : <PowerOff size={14} />}
+                Stop Live Hero
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="px-5 py-5 text-sm text-muted-foreground">
+            No hero image is currently live. The homepage will show the default hero image.
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-border bg-card shadow-card">
@@ -298,6 +359,15 @@ const HeroImageApprovalsPage = () => {
                     className="inline-flex items-center gap-1 rounded-full border border-cyan-500/30 px-2.5 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-500/10 disabled:opacity-60"
                   >
                     Publish now
+                  </button>
+                )}
+                {layout.isPublished && (
+                  <button
+                    onClick={() => void handleUnpublish(layout.id)}
+                    disabled={processingId === layout.id}
+                    className="inline-flex items-center gap-1 rounded-full border border-red-500/30 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-500/10 disabled:opacity-60"
+                  >
+                    Stop live
                   </button>
                 )}
                 <a
