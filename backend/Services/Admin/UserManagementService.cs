@@ -326,7 +326,7 @@ public class UserManagementService : IUserManagementService
             _context.TeamNotifications.RemoveRange(teamNotifications);
 
         var joinRequests = await _context.JoinRequests
-            .Where(x => x.UserId == userId)
+            .Where(x => x.StudentId == userId || x.ReviewedByUserId == userId)
             .ToListAsync();
         if (joinRequests.Count > 0)
             _context.JoinRequests.RemoveRange(joinRequests);

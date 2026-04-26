@@ -6,6 +6,7 @@ import {
   BellRing,
   Calendar,
   Clock,
+  HandHeart,
   Loader2,
   MapPin,
   RefreshCcw,
@@ -13,6 +14,7 @@ import {
   Ticket,
   UserCheck,
   Users,
+  X,
 } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -23,7 +25,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { eventManagementService } from "@/services/eventManagementService";
 import { useAuth } from "@/context/AuthContext";
-import type { EventActivity, PublicEvent } from "@/types/eventManagement";
+import type {
+  ActivityParticipationStatusResponse,
+  EventActivity,
+  EventVolunteerServiceDetail,
+  PublicEvent,
+} from "@/types/eventManagement";
 
 const EventDetails = () => {
   const { id } = useParams<{ id: string }>();
@@ -32,7 +39,7 @@ const EventDetails = () => {
 
   const [eventData, setEventData] = useState<PublicEvent | null>(null);
   const [activities, setActivities] = useState<EventActivity[]>([]);
-  const [joinedMap, setJoinedMap] = useState<Record<number, boolean>>({});
+  const [activityStatusMap, setActivityStatusMap] = useState<Record<number, ActivityParticipationStatusResponse>>({});
   const [registrationStatus, setRegistrationStatus] = useState<null | {
     isRegistered: boolean;
     hasPendingRequest: boolean;
@@ -43,6 +50,14 @@ const EventDetails = () => {
   const [joiningActivityId, setJoiningActivityId] = useState<number | null>(null);
   const [registeringEvent, setRegisteringEvent] = useState(false);
   const [cancelingRegistration, setCancelingRegistration] = useState(false);
+  const [volunteerModalOpen, setVolunteerModalOpen] = useState(false);
+  const [volunteerRoles, setVolunteerRoles] = useState<EventVolunteerServiceDetail[]>([]);
+  const [selectedOpportunityId, setSelectedOpportunityId] = useState("");
+  const [volunteerNotes, setVolunteerNotes] = useState("");
+  const [volunteerLoading, setVolunteerLoading] = useState(false);
+  const [submittingVolunteer, setSubmittingVolunteer] = useState(false);
+  const [volunteerError, setVolunteerError] = useState("");
+  const [volunteerSuccess, setVolunteerSuccess] = useState("");
 
   const activitySummary = useMemo(() => {
     const total = activities.length;
@@ -89,17 +104,17 @@ const EventDetails = () => {
         const statuses = await Promise.all(
           activitiesRes.map(async (activity) => {
             try {
-              const isJoined = await eventManagementService.checkActivityParticipation(activity.id);
-              return [activity.id, isJoined] as const;
+              const status = await eventManagementService.checkActivityParticipation(activity.id);
+              return [activity.id, status] as const;
             } catch {
-              return [activity.id, false] as const;
+              return [activity.id, { isParticipant: false, hasPendingRequest: false }] as const;
             }
           }),
         );
 
-        setJoinedMap(Object.fromEntries(statuses));
+        setActivityStatusMap(Object.fromEntries(statuses));
       } else {
-        setJoinedMap({});
+        setActivityStatusMap({});
       }
     } catch (err: any) {
       setError(err?.response?.data?.message || "Failed to load event details.");
@@ -121,7 +136,14 @@ const EventDetails = () => {
     setJoiningActivityId(activityId);
     try {
       await eventManagementService.joinActivity(activityId);
-      setJoinedMap((prev) => ({ ...prev, [activityId]: true }));
+      setActivityStatusMap((prev) => ({
+        ...prev,
+        [activityId]: {
+          isParticipant: false,
+          hasPendingRequest: true,
+          status: "Pending",
+        },
+      }));
       await load();
     } catch (err: any) {
       alert(err?.response?.data?.message || "Failed to send activity join request.");
@@ -171,6 +193,59 @@ const EventDetails = () => {
       alert(err?.response?.data?.message || "Failed to cancel event registration.");
     } finally {
       setCancelingRegistration(false);
+    }
+  };
+
+  const openVolunteerRequestModal = async () => {
+    if (!isAuthenticated) {
+      window.location.href = `/login?redirect=/events/${eventId}`;
+      return;
+    }
+
+    setVolunteerModalOpen(true);
+    setVolunteerLoading(true);
+    setVolunteerRoles([]);
+    setSelectedOpportunityId("");
+    setVolunteerNotes("");
+    setVolunteerError("");
+    setVolunteerSuccess("");
+
+    try {
+      const services = await eventManagementService.getEventVolunteerServices(eventId);
+      const openServices = services.filter(
+        (service) => service.status === "Open" && service.volunteersConfirmed < service.volunteersNeeded,
+      );
+      setVolunteerRoles(openServices);
+      if (openServices.length > 0) {
+        setSelectedOpportunityId(String(openServices[0].id));
+      }
+    } catch (err: any) {
+      setVolunteerError(err?.response?.data?.message || "Failed to load volunteer services.");
+    } finally {
+      setVolunteerLoading(false);
+    }
+  };
+
+  const handleVolunteerRequestSubmit = async () => {
+    if (!selectedOpportunityId) {
+      setVolunteerError("Select a volunteer role first.");
+      return;
+    }
+
+    setSubmittingVolunteer(true);
+    setVolunteerError("");
+    setVolunteerSuccess("");
+
+    try {
+      await eventManagementService.applyForEventVolunteerService(Number(selectedOpportunityId), {
+        notes: volunteerNotes.trim() || undefined,
+      });
+      setVolunteerSuccess("Volunteer request submitted. Wait for approval from Event Management leadership.");
+      setVolunteerNotes("");
+    } catch (err: any) {
+      setVolunteerError(err?.response?.data?.message || "Failed to submit volunteer request.");
+    } finally {
+      setSubmittingVolunteer(false);
     }
   };
 
@@ -256,6 +331,14 @@ const EventDetails = () => {
                 <ArrowLeft className="h-4 w-4" />
                 Back to Events
               </Link>
+            </Button>
+            <Button
+              variant="heroGhost"
+              className="rounded-full px-5"
+              onClick={openVolunteerRequestModal}
+            >
+              <HandHeart className="h-4 w-4" />
+              Volunteer
             </Button>
             <Button asChild variant="hero" className="rounded-full px-5">
               <a href="#activities">View Activities</a>
@@ -379,7 +462,9 @@ const EventDetails = () => {
                     ) : (
                       <div className="mt-8 space-y-4">
                         {activities.map((activity) => {
-                          const isJoined = joinedMap[activity.id] === true;
+                          const participation = activityStatusMap[activity.id];
+                          const isJoined = participation?.isParticipant === true;
+                          const isPending = participation?.hasPendingRequest === true || participation?.status === "Pending";
                           const isFull =
                             activity.maxParticipants > 0 &&
                             activity.currentParticipants >= activity.maxParticipants;
@@ -420,7 +505,7 @@ const EventDetails = () => {
                                 <div className="flex min-w-[220px] flex-col gap-3">
                                   <Button
                                     onClick={() => handleJoinActivity(activity.id)}
-                                    disabled={joiningActivityId === activity.id || isJoined || isFull}
+                                    disabled={joiningActivityId === activity.id || isJoined || isPending || isFull}
                                     className="w-full rounded-xl"
                                   >
                                     {joiningActivityId === activity.id ? (
@@ -430,6 +515,8 @@ const EventDetails = () => {
                                       </>
                                     ) : isJoined ? (
                                       "Joined"
+                                    ) : isPending ? (
+                                      "Pending Review"
                                     ) : isFull ? (
                                       "Activity Full"
                                     ) : (
@@ -437,7 +524,7 @@ const EventDetails = () => {
                                     )}
                                   </Button>
                                   <p className="rounded-2xl border border-border bg-white px-4 py-3 text-xs leading-6 text-muted-foreground">
-                                    Participation is reviewed by the event team. Join the main event first if a separate registration is required.
+                                    Participation is reviewed by the event team. Join requests stay pending until Event Management approves them and sends any meeting details.
                                   </p>
                                 </div>
                               </div>
@@ -450,6 +537,32 @@ const EventDetails = () => {
                 </div>
 
                 <div className="space-y-6">
+                  <div className="rounded-[28px] border border-border bg-card p-6 shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                        <HandHeart className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">Volunteer</p>
+                        <p className="text-sm text-muted-foreground">Support the event team behind the scenes</p>
+                      </div>
+                    </div>
+
+                    <p className="mt-4 text-sm leading-7 text-muted-foreground">
+                      Help with setup, registration desks, coordination, media coverage, or other event support roles when volunteer services are open.
+                    </p>
+
+                    <div className="mt-5 space-y-3">
+                      <Button onClick={openVolunteerRequestModal} variant="outline" className="w-full rounded-xl">
+                        <HandHeart className="h-4 w-4" />
+                        {isAuthenticated ? "Request to Volunteer" : "Log In to Volunteer"}
+                      </Button>
+                      <p className="rounded-2xl border border-border bg-white px-4 py-3 text-xs leading-6 text-muted-foreground">
+                        Volunteer requests are reviewed separately by Event Management leadership.
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="rounded-[28px] border border-border bg-card p-6 shadow-sm">
                     <div className="flex items-center gap-3">
                       <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
@@ -603,6 +716,107 @@ const EventDetails = () => {
           heading="Related Public Pages"
           description="A few nearby campus pages that match the event experience and help students keep exploring."
         />
+      )}
+
+      {volunteerModalOpen && eventData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setVolunteerModalOpen(false)} />
+
+          <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
+              <div>
+                <h3 className="text-lg font-bold text-foreground">Volunteer Request</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">{eventData.name}</p>
+              </div>
+              <button
+                onClick={() => setVolunteerModalOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              {volunteerLoading ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-7 w-7 animate-spin text-violet-600" />
+                </div>
+              ) : (
+                <>
+                  {volunteerRoles.length === 0 ? (
+                    <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                      No open volunteer roles for this event right now.
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="text-sm font-medium text-foreground">Choose Volunteer Role</label>
+                        <select
+                          value={selectedOpportunityId}
+                          onChange={(e) => setSelectedOpportunityId(e.target.value)}
+                          className="mt-1.5 h-10 w-full rounded-lg border border-border bg-background px-3 text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        >
+                          {volunteerRoles.map((role) => (
+                            <option key={role.id} value={String(role.id)}>
+                              {role.title} - {role.serviceType} ({Math.max(0, role.volunteersNeeded - role.volunteersConfirmed)} slots)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="rounded-md border border-violet-200 bg-violet-50 p-2.5 text-xs text-muted-foreground">
+                        Your request will be reviewed by Event Management leadership.
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-medium text-foreground">Notes (optional)</label>
+                        <textarea
+                          value={volunteerNotes}
+                          onChange={(e) => setVolunteerNotes(e.target.value)}
+                          rows={3}
+                          maxLength={500}
+                          placeholder="Tell the team your experience or availability"
+                          className="mt-1.5 w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {volunteerError && (
+                    <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                      {volunteerError}
+                    </div>
+                  )}
+
+                  {volunteerSuccess && (
+                    <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+                      {volunteerSuccess}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <Button variant="outline" onClick={() => setVolunteerModalOpen(false)}>
+                      Close
+                    </Button>
+                    <Button
+                      onClick={handleVolunteerRequestSubmit}
+                      disabled={submittingVolunteer || volunteerRoles.length === 0 || !selectedOpportunityId}
+                      className="bg-green-600 text-white hover:bg-green-700"
+                    >
+                      {submittingVolunteer ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <HandHeart className="mr-1.5 h-4 w-4" /> Submit Request
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       <Footer />

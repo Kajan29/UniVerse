@@ -21,6 +21,7 @@ import type {
   CreateEventActivityPayload,
   UpdateEventActivityPayload,
   ActivityParticipant,
+  ActivityParticipationStatusResponse,
   MyJoinRequestStatus,
   PublicVolunteerOpportunity,
   EventVolunteerService,
@@ -248,9 +249,18 @@ export const eventManagementService = {
     return response.data;
   },
 
-  checkActivityParticipation: async (activityId: number): Promise<boolean> => {
+  checkActivityParticipation: async (activityId: number): Promise<ActivityParticipationStatusResponse> => {
     const response = await api.get(`${BASE_URL}/activities/${activityId}/participation-status`);
-    return response.data.isParticipant;
+    return response.data;
+  },
+
+  reviewActivityParticipation: async (
+    activityId: number,
+    participantId: number,
+    payload: EventReviewPayload
+  ): Promise<{ message: string }> => {
+    const response = await api.post(`${BASE_URL}/activities/${activityId}/participants/${participantId}/review`, payload);
+    return response.data;
   },
 
   // Volunteer Management

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { formatSupportTicketDateTime } from '@/lib/supportTicketDates';
 import {
   Ticket,
   Search,
@@ -282,7 +283,11 @@ export default function ProfileTickets() {
                           </span>
                           <span className="flex items-center gap-1">
                             <Calendar className="h-4 w-4" />
-                            {new Date(ticket.createdAtUtc).toLocaleDateString()}
+                            Created {formatSupportTicketDateTime(ticket.createdAtUtc)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-4 w-4" />
+                            Updated {formatSupportTicketDateTime(ticket.updatedAtUtc)}
                           </span>
                         </div>
 

@@ -618,22 +618,6 @@ const Contact = () => {
                   </div>
                 )}
 
-                <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Ticket Flow</p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    {[
-                      { title: "Open", text: "Your ticket is created and waits for admin review." },
-                      { title: "In Progress", text: "Opening the ticket on the admin side changes the status automatically." },
-                      { title: "Resolved / Closed", text: "After you review a resolved ticket, it closes automatically. If needed, create a reply ticket later." },
-                    ].map((item) => (
-                      <div key={item.title} className="rounded-xl bg-background/80 p-4 shadow-sm">
-                        <p className="text-sm font-semibold text-foreground">{item.title}</p>
-                        <p className="mt-1 text-sm text-muted-foreground">{item.text}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Description</label>
                   <Textarea

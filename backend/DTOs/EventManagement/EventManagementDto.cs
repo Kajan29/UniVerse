@@ -84,6 +84,14 @@ public class ActivityParticipantDto
     public string? StudentId { get; set; }
     public DateTime JoinedAt { get; set; }
     public string Status { get; set; } = string.Empty;
+    public string? Notes { get; set; }
+}
+
+public class ActivityParticipationStatusDto
+{
+    public bool IsParticipant { get; set; }
+    public bool HasPendingRequest { get; set; }
+    public string? Status { get; set; }
 }
 
 public class EventVolunteerOpportunityDto

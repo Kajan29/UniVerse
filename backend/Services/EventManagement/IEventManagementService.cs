@@ -62,6 +62,8 @@ public interface IEventManagementService
     Task<ServiceResult> LeaveActivityAsync(int activityId, int userId);
     Task<ServiceResult<List<ActivityParticipantDto>>> GetActivityParticipantsAsync(int activityId);
     Task<ServiceResult<bool>> IsUserParticipantAsync(int activityId, int userId);
+    Task<ServiceResult<ActivityParticipationStatusDto>> GetActivityParticipationStatusAsync(int activityId, int userId);
+    Task<ServiceResult> ReviewActivityParticipantAsync(int activityId, int participantId, ReviewEventRegistrationRequestDto dto, int reviewedByUserId);
 
     // Volunteer Management
     Task<ServiceResult<List<VolunteerOpportunityListDto>>> GetAllVolunteerOpportunitiesAsync();

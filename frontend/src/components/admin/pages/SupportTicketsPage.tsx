@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
   ArrowUpRight,
@@ -12,6 +12,11 @@ import {
   Paperclip,
 } from "lucide-react";
 import { supportTicketService } from "@/services/supportTicketService";
+import {
+  getSupportTicketCreatedNotificationData,
+  realtimeNotificationService,
+  type SupportTicketCreatedNotificationData,
+} from "@/services/realtimeNotificationService";
 import {
   formatSupportTicketLabel,
   supportTicketCategoryOptions,
@@ -44,6 +49,35 @@ const sortTicketsByUpdatedAt = (items: SupportTicket[]) =>
 
 const isTicketClosed = (ticket: SupportTicket) => ticket.status === "closed";
 
+const matchesLiveTicketFilters = (
+  ticket: SupportTicketCreatedNotificationData,
+  filters: {
+    status: string;
+    priority: string;
+    category: string;
+    tag: string;
+    search: string;
+  },
+) => {
+  if (filters.search.trim() || filters.tag.trim()) {
+    return false;
+  }
+
+  if (filters.status !== "all" && ticket.status !== filters.status) {
+    return false;
+  }
+
+  if (filters.priority !== "all" && ticket.priority !== filters.priority) {
+    return false;
+  }
+
+  if (filters.category !== "all" && ticket.category !== filters.category) {
+    return false;
+  }
+
+  return true;
+};
+
 export const SupportTicketsPage = () => {
   const [summary, setSummary] = useState<SupportTicketAdminSummary | null>(null);
   const [analytics, setAnalytics] = useState<SupportTicketAnalytics | null>(null);
@@ -54,6 +88,7 @@ export const SupportTicketsPage = () => {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [pendingLiveRefreshCount, setPendingLiveRefreshCount] = useState(0);
   const [filters, setFilters] = useState({
     status: "all",
     priority: "all",
@@ -81,7 +116,7 @@ export const SupportTicketsPage = () => {
     setActionForm(updater);
   };
 
-  const mergeTicketIntoList = (incoming: SupportTicket) => {
+  const mergeTicketIntoList = useCallback((incoming: SupportTicket) => {
     setTickets((prev) => {
       const exists = prev.some((ticket) => ticket.id === incoming.id);
       const next = exists
@@ -89,9 +124,9 @@ export const SupportTicketsPage = () => {
         : [incoming, ...prev];
       return sortTicketsByUpdatedAt(next);
     });
-  };
+  }, []);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -111,6 +146,7 @@ export const SupportTicketsPage = () => {
       setSummary(summaryData);
       setAnalytics(analyticsData);
       setTickets(sortTicketsByUpdatedAt(ticketsData));
+      setPendingLiveRefreshCount(0);
       setLastSyncedAt(new Date());
       setSelectedId((current) => {
         if (ticketsData.length === 0) return null;
@@ -122,7 +158,7 @@ export const SupportTicketsPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filters.category, filters.priority, filters.search, filters.status, filters.tag]);
 
   useEffect(() => {
     void loadData();
@@ -146,7 +182,7 @@ export const SupportTicketsPage = () => {
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [filters.status, filters.priority, filters.category, filters.tag, isDirty]);
+  }, [loadData, isDirty]);
 
   useEffect(() => {
     if (!selectedTicket) return;
@@ -202,6 +238,50 @@ export const SupportTicketsPage = () => {
       isCancelled = true;
     };
   }, [selectedTicket?.id, selectedTicket?.status]);
+
+  useEffect(() => {
+    const unsubscribe = realtimeNotificationService.subscribe((notification) => {
+      const ticketData = getSupportTicketCreatedNotificationData(notification);
+      if (!ticketData) {
+        return;
+      }
+
+      const refreshSummaryCards = async () => {
+        const [summaryResult, analyticsResult] = await Promise.allSettled([
+          supportTicketService.getAdminSummary(),
+          supportTicketService.getAdminAnalytics(),
+        ]);
+
+        if (summaryResult.status === "fulfilled") {
+          setSummary(summaryResult.value);
+        }
+
+        if (analyticsResult.status === "fulfilled") {
+          setAnalytics(analyticsResult.value);
+        }
+
+        setLastSyncedAt(new Date());
+      };
+
+      void refreshSummaryCards();
+
+      if (isDirty || !matchesLiveTicketFilters(ticketData, filters)) {
+        setPendingLiveRefreshCount((count) => count + 1);
+        return;
+      }
+
+      void supportTicketService.getAdminTicket(ticketData.id)
+        .then((freshTicket) => {
+          mergeTicketIntoList(freshTicket);
+          setSelectedId((current) => current ?? freshTicket.id);
+        })
+        .catch(() => {
+          setPendingLiveRefreshCount((count) => count + 1);
+        });
+    });
+
+    return unsubscribe;
+  }, [filters, isDirty, mergeTicketIntoList]);
 
   const handleSearchSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -342,6 +422,21 @@ export const SupportTicketsPage = () => {
         </div>
       )}
 
+      {pendingLiveRefreshCount > 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            {pendingLiveRefreshCount} new ticket{pendingLiveRefreshCount === 1 ? "" : "s"} arrived while you were editing or filtering the queue.
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            Refresh queue
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-6">
         {[
           { label: "Total", value: summary?.totalTickets ?? 0, icon: Inbox, color: "text-foreground" },
@@ -386,7 +481,10 @@ export const SupportTicketsPage = () => {
       )}
 
       <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-        <form onSubmit={handleSearchSubmit} className="grid gap-3 lg:grid-cols-[1.2fr,repeat(4,minmax(0,0.75fr)),auto]">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.35fr),repeat(3,minmax(0,0.82fr)),minmax(0,0.82fr),auto]"
+        >
           <input
             value={filters.search}
             onChange={(event) => setFilters((prev) => ({ ...prev, search: event.target.value }))}
@@ -449,17 +547,19 @@ export const SupportTicketsPage = () => {
         </form>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1fr,1.25fr]">
-        <div className="rounded-2xl border border-border bg-card shadow-card">
+      <div className="grid gap-5 xl:grid-cols-[minmax(250px,0.72fr),minmax(0,1.58fr)] xl:items-start">
+        <div className="rounded-2xl border border-border bg-card shadow-card xl:flex xl:h-[calc(100vh-15rem)] xl:flex-col xl:overflow-hidden">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <div>
               <h2 className="font-semibold text-foreground">Incoming Queue</h2>
-              <p className="text-xs text-muted-foreground">Select a ticket to review its full context.</p>
+              <p className="text-xs text-muted-foreground">
+                {tickets.length} ticket{tickets.length === 1 ? "" : "s"} ready to review.
+              </p>
             </div>
             {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
           </div>
 
-          <div className="max-h-[720px] overflow-y-auto">
+          <div className="max-h-[720px] overflow-y-auto xl:flex-1 xl:max-h-none">
             {!loading && tickets.length === 0 && (
               <div className="px-5 py-12 text-center text-sm text-muted-foreground">
                 No tickets matched your current filters.
@@ -470,7 +570,7 @@ export const SupportTicketsPage = () => {
               <button
                 key={ticket.id}
                 onClick={() => setSelectedId(ticket.id)}
-                className={`w-full border-b border-border px-5 py-4 text-left transition-colors last:border-b-0 ${
+                className={`w-full border-b border-border px-4 py-3.5 text-left transition-colors last:border-b-0 ${
                   selectedId === ticket.id ? "bg-primary/5" : "hover:bg-muted/30"
                 }`}
               >
@@ -497,14 +597,14 @@ export const SupportTicketsPage = () => {
                     </span>
                   )}
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-foreground">{ticket.subject}</h3>
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{ticket.description}</p>
-                <div className="mt-2 flex flex-wrap gap-1">
+                <h3 className="mt-2 text-sm font-semibold leading-5 text-foreground xl:line-clamp-2">{ticket.subject}</h3>
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground xl:line-clamp-1">{ticket.description}</p>
+                <div className="mt-2 hidden flex-wrap gap-1 2xl:flex">
                   {(ticket.tags || []).slice(0, 3).map((tag) => (
                     <span key={`${ticket.id}-${tag}`} className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">#{tag}</span>
                   ))}
                 </div>
-                <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                   <span>{ticket.requesterName}</span>
                   <span>{format(new Date(ticket.updatedAtUtc), "MMM d, p")}</span>
                 </div>
@@ -513,14 +613,14 @@ export const SupportTicketsPage = () => {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card shadow-card">
+        <div className="rounded-2xl border border-border bg-card shadow-card xl:h-[calc(100vh-15rem)] xl:overflow-hidden">
           {!selectedTicket ? (
             <div className="flex h-full min-h-[420px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
               Select a support ticket from the queue to inspect it and send an update.
             </div>
           ) : (
-            <div className="flex h-full flex-col">
-              <div className="border-b border-border px-6 py-5">
+            <div className="flex h-full flex-col xl:overflow-hidden">
+              <div className="shrink-0 border-b border-border px-4 py-5 sm:px-6">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                     {selectedTicket.ticketCode}
@@ -551,208 +651,215 @@ export const SupportTicketsPage = () => {
                 </p>
               </div>
 
-              <div className="grid gap-5 p-6 lg:grid-cols-[1fr,0.95fr]">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                 <div className="space-y-5">
-                  <div className="rounded-2xl bg-muted/30 p-5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Requester</p>
-                    <div className="mt-3 space-y-2 text-sm">
-                      <p><span className="font-medium text-foreground">Name:</span> {selectedTicket.requesterName}</p>
-                      <p><span className="font-medium text-foreground">Email:</span> {selectedTicket.requesterEmail}</p>
-                      <p><span className="font-medium text-foreground">Phone:</span> {selectedTicket.requesterPhoneNumber || "Not provided"}</p>
-                      <p><span className="font-medium text-foreground">Category:</span> {formatSupportTicketLabel(selectedTicket.category)}</p>
-                      <p><span className="font-medium text-foreground">Assigned:</span> {selectedTicket.assignedAdminName || "Not assigned yet"}</p>
-                      <p><span className="font-medium text-foreground">Tags:</span> {(selectedTicket.tags || []).join(", ") || "None"}</p>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-border p-5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Issue Details</p>
-                    <p className="mt-3 whitespace-pre-line text-sm leading-6 text-foreground">
-                      {selectedTicket.description}
-                    </p>
-                    {selectedTicket.attachmentImageUrl && (
-                      <a href={selectedTicket.attachmentImageUrl} target="_blank" rel="noopener noreferrer" className="mt-4 block">
-                        <div className="relative inline-block max-w-sm rounded-xl overflow-hidden border border-primary/20 group shadow-sm bg-muted/30">
-                          <img
-                            src={selectedTicket.attachmentImageUrl}
-                            alt="Student's attached screenshot/image"
-                            className="w-full max-h-60 object-cover group-hover:brightness-90 transition-all rounded-xl"
-                          />
-                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/20">
-                            <span className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-800 flex items-center gap-2">
-                              <Paperclip className="h-3.5 w-3.5" />
-                              View full attachment
-                            </span>
-                          </div>
-                        </div>
-                      </a>
-                    )}
-                  </div>
-
-                  {selectedTicket.parentTicket && (
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-800">Previous Ticket Reference</p>
-                      <div className="mt-3 space-y-2 text-sm text-amber-950">
-                        <p><span className="font-medium">Ticket:</span> {selectedTicket.parentTicket.ticketCode}</p>
-                        <p><span className="font-medium">Subject:</span> {selectedTicket.parentTicket.subject}</p>
-                        <p><span className="font-medium">Status:</span> {formatSupportTicketLabel(selectedTicket.parentTicket.status)}</p>
-                        <p><span className="font-medium">Priority:</span> {formatSupportTicketLabel(selectedTicket.parentTicket.priority)}</p>
-                        <p className="whitespace-pre-line"><span className="font-medium">Previous summary:</span> {selectedTicket.parentTicket.resolutionSummary || selectedTicket.parentTicket.description}</p>
-                        {selectedTicket.followUpReason && (
-                          <p className="whitespace-pre-line"><span className="font-medium">Student reply-ticket reason:</span> {selectedTicket.followUpReason}</p>
+                  <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.08fr),minmax(320px,0.92fr)]">
+                    <div className="space-y-5">
+                      <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Issue Details</p>
+                        <p className="mt-3 whitespace-pre-line text-base leading-7 text-foreground">
+                          {selectedTicket.description}
+                        </p>
+                        {selectedTicket.attachmentImageUrl && (
+                          <a href={selectedTicket.attachmentImageUrl} target="_blank" rel="noopener noreferrer" className="mt-4 block">
+                            <div className="relative inline-block max-w-sm overflow-hidden rounded-xl border border-primary/20 bg-muted/30 shadow-sm group">
+                              <img
+                                src={selectedTicket.attachmentImageUrl}
+                                alt="Student's attached screenshot/image"
+                                className="max-h-60 w-full rounded-xl object-cover transition-all group-hover:brightness-90"
+                              />
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity group-hover:opacity-100">
+                                <span className="flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-800">
+                                  <Paperclip className="h-3.5 w-3.5" />
+                                  View full attachment
+                                </span>
+                              </div>
+                            </div>
+                          </a>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenReferencedTicket(selectedTicket.parentTicket!.id)}
-                        className="mt-4 inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
-                      >
-                        <ArrowUpRight className="h-4 w-4" />
-                        Open Referenced Ticket
-                      </button>
-                    </div>
-                  )}
 
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="rounded-2xl border border-border bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Current Response</p>
-                      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">
-                        {selectedTicket.adminResponse || "No public response has been sent yet."}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Resolution Summary</p>
-                      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">
-                        {selectedTicket.resolutionSummary || "No final resolution recorded yet."}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-dashed border-border p-5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Ticket Workflow</p>
-                    <div className="mt-3 grid gap-3 md:grid-cols-3">
-                      {[
-                        { title: "Open", text: "Created by the student and waiting for review." },
-                        { title: "In Progress", text: "Happens automatically when an admin opens the ticket." },
-                        { title: "Resolved / Closed", text: "Saving a resolution marks it resolved. It closes automatically after the student views it." },
-                      ].map((step) => (
-                        <div key={step.title} className="rounded-xl bg-muted/30 p-4">
-                          <p className="text-sm font-semibold text-foreground">{step.title}</p>
-                          <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
+                      <div className="rounded-2xl bg-muted/30 p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Requester</p>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                              Student contact details and current case ownership.
+                            </p>
+                          </div>
+                          <div className="rounded-full bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
+                            Assigned: {selectedTicket.assignedAdminName || "Not assigned"}
+                          </div>
                         </div>
-                      ))}
+                        <div className="mt-4 grid gap-3 text-sm md:grid-cols-2">
+                          <p><span className="font-medium text-foreground">Name:</span> {selectedTicket.requesterName}</p>
+                          <p><span className="font-medium text-foreground">Email:</span> {selectedTicket.requesterEmail}</p>
+                          <p><span className="font-medium text-foreground">Phone:</span> {selectedTicket.requesterPhoneNumber || "Not provided"}</p>
+                          <p><span className="font-medium text-foreground">Category:</span> {formatSupportTicketLabel(selectedTicket.category)}</p>
+                          <p className="md:col-span-2"><span className="font-medium text-foreground">Tags:</span> {(selectedTicket.tags || []).join(", ") || "None"}</p>
+                        </div>
+                      </div>
+
+                      {selectedTicket.parentTicket && (
+                        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-800">Previous Ticket Reference</p>
+                          <div className="mt-3 space-y-2 text-sm text-amber-950">
+                            <p><span className="font-medium">Ticket:</span> {selectedTicket.parentTicket.ticketCode}</p>
+                            <p><span className="font-medium">Subject:</span> {selectedTicket.parentTicket.subject}</p>
+                            <p><span className="font-medium">Status:</span> {formatSupportTicketLabel(selectedTicket.parentTicket.status)}</p>
+                            <p><span className="font-medium">Priority:</span> {formatSupportTicketLabel(selectedTicket.parentTicket.priority)}</p>
+                            <p className="whitespace-pre-line"><span className="font-medium">Previous summary:</span> {selectedTicket.parentTicket.resolutionSummary || selectedTicket.parentTicket.description}</p>
+                            {selectedTicket.followUpReason && (
+                              <p className="whitespace-pre-line"><span className="font-medium">Student reply-ticket reason:</span> {selectedTicket.followUpReason}</p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenReferencedTicket(selectedTicket.parentTicket!.id)}
+                            className="mt-4 inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
+                          >
+                            <ArrowUpRight className="h-4 w-4" />
+                            Open Referenced Ticket
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <p className="mt-4 text-sm text-muted-foreground">
-                      Ticket chat is disabled. If the student comes back after resolution, they create a new linked reply ticket instead of continuing this one.
-                    </p>
-                  </div>
-                </div>
 
-                <div className="space-y-4 rounded-2xl border border-border bg-background p-5 lg:sticky lg:top-6 lg:self-start">
-                  <div>
-                    <h3 className="text-lg font-semibold text-foreground">Admin Action</h3>
-                    <p className="text-sm text-muted-foreground">Updating this ticket also notifies the requester by email.</p>
-                    {isDirty && (
-                      <p className="mt-2 text-xs font-medium text-amber-700">Unsaved draft detected. Auto-refresh is paused.</p>
-                    )}
-                  </div>
+                    <div className="space-y-5">
+                      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+                        <div className="rounded-2xl border border-border bg-slate-50 p-4">
+                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Current Response</p>
+                          <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">
+                            {selectedTicket.adminResponse || "No public response has been sent yet."}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Resolution Summary</p>
+                          <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">
+                            {selectedTicket.resolutionSummary || "No final resolution recorded yet."}
+                          </p>
+                        </div>
+                      </div>
 
-                  <div className="rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
-                    Status changes automatically:
-                    Open {"->"} In Progress when you open the ticket.
-                    Add a resolution summary {"->"} Resolved.
-                    Student views the resolution {"->"} Closed.
-                  </div>
+                      {isTicketClosed(selectedTicket) ? (
+                        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                            Closed Ticket
+                          </p>
+                          <p className="mt-3 text-sm leading-6 text-slate-700">
+                            This ticket is closed and kept as reference only. If the student still needs help, they should create a linked reply ticket.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+                          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                                Resolve Or Reply
+                              </p>
+                              <p className="mt-2 text-sm text-muted-foreground">
+                                After reviewing the issue, send an update or record the final resolution.
+                              </p>
+                            </div>
+                            {isDirty && (
+                              <div className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
+                                Unsaved draft detected. Auto-refresh is paused.
+                              </div>
+                            )}
+                          </div>
 
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                      Priority
-                    </label>
-                    <select
-                      value={actionForm.priority}
-                      onChange={(event) => updateActionForm((prev) => ({ ...prev, priority: event.target.value as SupportTicketPriority }))}
-                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                    >
-                      {supportTicketPriorityOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                          <div className="mt-5 grid gap-4 md:grid-cols-2">
+                            <div>
+                              <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                                Priority
+                              </label>
+                              <select
+                                value={actionForm.priority}
+                                onChange={(event) => updateActionForm((prev) => ({ ...prev, priority: event.target.value as SupportTicketPriority }))}
+                                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                              >
+                                {supportTicketPriorityOptions.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
 
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <label className="block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                        Public Response
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => void handleGenerateAiResponse()}
-                        disabled={generating}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-violet-300 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                        {generating ? "Generating..." : "AI Draft Response"}
-                      </button>
+                            <div>
+                              <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                                Tags
+                              </label>
+                              <input
+                                value={actionForm.tagsCsv}
+                                onChange={(event) => updateActionForm((prev) => ({ ...prev, tagsCsv: event.target.value }))}
+                                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                                placeholder="urgent, bug, payment"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="mt-4 space-y-4">
+                            <div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
+                              <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                                <div className="min-w-0">
+                                  <label className="block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                                    Public Response
+                                  </label>
+                                  <p className="mt-2 text-sm text-muted-foreground">
+                                    Share the current admin update in student-friendly language.
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleGenerateAiResponse()}
+                                  disabled={generating}
+                                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                                  {generating ? "Generating..." : "AI Draft Response"}
+                                </button>
+                              </div>
+                              <textarea
+                                value={actionForm.adminResponse}
+                                onChange={(event) => updateActionForm((prev) => ({ ...prev, adminResponse: event.target.value }))}
+                                rows={6}
+                                className="mt-4 min-h-[170px] w-full resize-y rounded-xl border border-input bg-background px-3 py-3 text-sm text-foreground"
+                                placeholder="Explain what the admin team has checked, what is happening next, or what the student should do."
+                              />
+                            </div>
+
+                            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
+                              <label className="block text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800">
+                                Resolution Summary
+                              </label>
+                              <p className="mt-2 text-sm text-emerald-900/80">
+                                Record the final fix, outcome, or policy decision for future reference.
+                              </p>
+                              <textarea
+                                value={actionForm.resolutionSummary}
+                                onChange={(event) => updateActionForm((prev) => ({ ...prev, resolutionSummary: event.target.value }))}
+                                rows={5}
+                                className="mt-4 min-h-[150px] w-full resize-y rounded-xl border border-emerald-200 bg-white px-3 py-3 text-sm text-foreground"
+                                placeholder="Record the final fix, outcome, or policy decision."
+                              />
+                            </div>
+                          </div>
+
+                          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+                            <button
+                              onClick={handleSave}
+                              disabled={saving}
+                              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-dark disabled:opacity-60 sm:w-auto sm:min-w-[220px]"
+                            >
+                              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
+                              {saving ? "Saving Update..." : saveButtonLabel}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <textarea
-                      value={actionForm.adminResponse}
-                      onChange={(event) => updateActionForm((prev) => ({ ...prev, adminResponse: event.target.value }))}
-                      rows={6}
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                      placeholder="Explain what the admin team has checked, what is happening next, or what the student should do."
-                    />
                   </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                      Resolution Summary
-                    </label>
-                    <textarea
-                      value={actionForm.resolutionSummary}
-                      onChange={(event) => updateActionForm((prev) => ({ ...prev, resolutionSummary: event.target.value }))}
-                      rows={5}
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                      placeholder="Record the final fix, outcome, or policy decision."
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                      Tags (comma separated)
-                    </label>
-                    <input
-                      value={actionForm.tagsCsv}
-                      onChange={(event) => updateActionForm((prev) => ({ ...prev, tagsCsv: event.target.value }))}
-                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                      placeholder="urgent, bug, payment"
-                    />
-                  </div>
-
-                  <label className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-foreground">
-                    <input
-                      type="checkbox"
-                      checked={actionForm.assignToMe}
-                      onChange={(event) => updateActionForm((prev) => ({ ...prev, assignToMe: event.target.checked }))}
-                    />
-                    Assign this ticket to me if it is still unowned.
-                  </label>
-
-                  <button
-                    onClick={handleSave}
-                    disabled={saving || isTicketClosed(selectedTicket)}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-dark disabled:opacity-60"
-                  >
-                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
-                    {saving ? "Saving Update..." : saveButtonLabel}
-                  </button>
-
-                  {isTicketClosed(selectedTicket) && (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                      This ticket is closed and kept as reference only. If the student still needs help, they should create a linked reply ticket.
-                    </div>
-                  )}
                 </div>
               </div>
             </div>

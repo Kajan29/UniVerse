@@ -749,6 +749,8 @@ public class SupportTicketsController : ControllerBase
                     ticket.Id,
                     ticket.TicketCode,
                     ticket.Subject,
+                    ticket.RequesterName,
+                    ticket.RequesterEmail,
                     Status = NormalizeLifecycleStatus(ticket.Status),
                     ticket.Priority,
                     ticket.Category,

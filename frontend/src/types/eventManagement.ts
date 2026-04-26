@@ -42,6 +42,13 @@ export interface ActivityParticipant {
   studentId?: string;
   joinedAt: string;
   status: string;
+  notes?: string;
+}
+
+export interface ActivityParticipationStatusResponse {
+  isParticipant: boolean;
+  hasPendingRequest: boolean;
+  status?: string;
 }
 
 export interface EventFunctionListItem {

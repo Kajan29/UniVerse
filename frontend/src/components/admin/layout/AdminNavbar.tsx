@@ -4,9 +4,11 @@ import { cn } from "../../../utils/cn";
 import { useAuth } from "../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { supportTicketService } from "@/services/supportTicketService";
+import { getSupportTicketCreatedNotificationData, realtimeNotificationService } from "@/services/realtimeNotificationService";
 import { adminSearchService, SearchResult } from "@/services/adminSearchService";
 import { HeroLayoutApi } from "@/features/hero-builder/services";
 import type { HeroNotificationItem } from "@/features/hero-builder/types";
+import { useToast } from "@/hooks/use-toast";
 import BrandLogo from "../../common/BrandLogo";
 
 interface NavbarProps {
@@ -48,6 +50,7 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
   }>>([]);
   const [heroNotifications, setHeroNotifications] = useState<HeroNotificationItem[]>([]);
   const { user, logout } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
 
   const storageKey = useMemo(() => `admin-ticket-notification-seen-${user?.id ?? "default"}`, [user?.id]);
@@ -85,6 +88,39 @@ export const AdminNavbar = ({ darkMode, onToggleDark, onNavigate }: NavbarProps)
       window.clearInterval(intervalId);
     };
   }, []);
+
+  useEffect(() => {
+    const unsubscribe = realtimeNotificationService.subscribe((notification) => {
+      const ticketData = getSupportTicketCreatedNotificationData(notification);
+      if (!ticketData) {
+        return;
+      }
+
+      setTicketNotifications((prev) => {
+        const next = [
+          {
+            id: ticketData.id,
+            ticketCode: ticketData.ticketCode,
+            subject: ticketData.subject,
+            requesterName: ticketData.requesterName || "Student",
+            createdAtUtc: ticketData.createdAtUtc,
+          },
+          ...prev.filter((item) => item.id !== ticketData.id),
+        ]
+          .sort((left, right) => new Date(right.createdAtUtc).getTime() - new Date(left.createdAtUtc).getTime())
+          .slice(0, 8);
+
+        return next;
+      });
+
+      toast({
+        title: "New support ticket",
+        description: `${ticketData.ticketCode} • ${ticketData.subject}`,
+      });
+    });
+
+    return unsubscribe;
+  }, [toast]);
 
   useEffect(() => {
     const refreshHeroNotifications = async () => {

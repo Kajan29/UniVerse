@@ -1096,14 +1096,22 @@ public class EventManagementService : IEventManagementService
     {
         var activity = await _context.EventActivities
             .Include(a => a.Participants)
+            .Include(a => a.EventFunction)
             .FirstOrDefaultAsync(a => a.Id == activityId);
 
         if (activity == null)
             return ServiceResult<ActivityParticipantDto>.Fail("Activity not found.");
 
-        var existingParticipant = activity.Participants.FirstOrDefault(p => p.UserId == userId && p.Status == "Joined");
+        var existingParticipant = activity.Participants
+            .FirstOrDefault(p => p.UserId == userId && p.Status != "Cancelled");
         if (existingParticipant != null)
-            return ServiceResult<ActivityParticipantDto>.Fail("You are already participating in this activity.");
+        {
+            if (existingParticipant.Status == "Joined")
+                return ServiceResult<ActivityParticipantDto>.Fail("You are already participating in this activity.");
+
+            if (existingParticipant.Status == ActivityRequestStatus.Pending)
+                return ServiceResult<ActivityParticipantDto>.Fail("Your activity join request is already pending review.");
+        }
 
         if (activity.MaxParticipants > 0 && activity.Participants.Count(p => p.Status == "Joined") >= activity.MaxParticipants)
             return ServiceResult<ActivityParticipantDto>.Fail("This activity is full.");
@@ -1112,16 +1120,46 @@ public class EventManagementService : IEventManagementService
         if (user == null)
             return ServiceResult<ActivityParticipantDto>.Fail("User not found.");
 
-        var participant = new ActivityParticipant
-        {
-            EventActivityId = activityId,
-            UserId = userId,
-            Notes = notes?.Trim(),
-            Status = "Joined"
-        };
+        ActivityParticipant participant;
 
-        _context.ActivityParticipants.Add(participant);
+        if (existingParticipant != null)
+        {
+            existingParticipant.JoinedAt = DateTime.UtcNow;
+            existingParticipant.Notes = notes?.Trim();
+            existingParticipant.Status = ActivityRequestStatus.Pending;
+            participant = existingParticipant;
+        }
+        else
+        {
+            participant = new ActivityParticipant
+            {
+                EventActivityId = activityId,
+                UserId = userId,
+                Notes = notes?.Trim(),
+                Status = ActivityRequestStatus.Pending
+            };
+
+            _context.ActivityParticipants.Add(participant);
+        }
+
         await _context.SaveChangesAsync();
+
+        await NotifyEventLeadershipAsync(new NotificationMessageDto
+        {
+            Type = "activity-join-request-submitted",
+            Title = "New activity join request",
+            Message = $"{FormatUserName(user)} requested to join {activity.Name} in {activity.EventFunction?.Name ?? "an event"}.",
+            Data = new
+            {
+                participantId = participant.Id,
+                activityId = activity.Id,
+                activityName = activity.Name,
+                eventId = activity.EventFunctionId,
+                eventName = activity.EventFunction?.Name,
+                userId = user.Id,
+                requestType = "activity-participation"
+            }
+        });
 
         return ServiceResult<ActivityParticipantDto>.Ok(new ActivityParticipantDto
         {
@@ -1132,21 +1170,25 @@ public class EventManagementService : IEventManagementService
             UserEmail = user.Email,
             StudentId = user.StudentId,
             JoinedAt = participant.JoinedAt,
-            Status = participant.Status
+            Status = participant.Status,
+            Notes = participant.Notes
         });
     }
 
     public async Task<ServiceResult> LeaveActivityAsync(int activityId, int userId)
     {
         var participant = await _context.ActivityParticipants
-            .FirstOrDefaultAsync(p => p.EventActivityId == activityId && p.UserId == userId && p.Status == "Joined");
+            .FirstOrDefaultAsync(p =>
+                p.EventActivityId == activityId &&
+                p.UserId == userId &&
+                (p.Status == "Joined" || p.Status == ActivityRequestStatus.Pending));
 
         if (participant == null)
-            return ServiceResult.Fail("You are not participating in this activity.");
+            return ServiceResult.Fail("You do not have an active activity request.");
 
         participant.Status = "Cancelled";
         await _context.SaveChangesAsync();
-        return ServiceResult.Ok("Successfully left the activity.");
+        return ServiceResult.Ok("Activity request cancelled successfully.");
     }
 
     public async Task<ServiceResult<List<ActivityParticipantDto>>> GetActivityParticipantsAsync(int activityId)
@@ -1154,8 +1196,9 @@ public class EventManagementService : IEventManagementService
         var participants = await _context.ActivityParticipants
             .AsNoTracking()
             .Include(p => p.User)
-            .Where(p => p.EventActivityId == activityId && p.Status == "Joined")
-            .OrderBy(p => p.JoinedAt)
+            .Where(p => p.EventActivityId == activityId && p.Status != "Cancelled")
+            .OrderBy(p => p.Status == ActivityRequestStatus.Pending ? 0 : p.Status == "Joined" ? 1 : 2)
+            .ThenBy(p => p.JoinedAt)
             .Select(p => new ActivityParticipantDto
             {
                 Id = p.Id,
@@ -1165,7 +1208,8 @@ public class EventManagementService : IEventManagementService
                 UserEmail = p.User != null ? p.User.Email : "",
                 StudentId = p.User != null ? p.User.StudentId : null,
                 JoinedAt = p.JoinedAt,
-                Status = p.Status
+                Status = p.Status,
+                Notes = p.Notes
             })
             .ToListAsync();
 
@@ -1177,6 +1221,113 @@ public class EventManagementService : IEventManagementService
         var isParticipant = await _context.ActivityParticipants
             .AnyAsync(p => p.EventActivityId == activityId && p.UserId == userId && p.Status == "Joined");
         return ServiceResult<bool>.Ok(isParticipant);
+    }
+
+    public async Task<ServiceResult<ActivityParticipationStatusDto>> GetActivityParticipationStatusAsync(int activityId, int userId)
+    {
+        var participant = await _context.ActivityParticipants
+            .AsNoTracking()
+            .Where(p => p.EventActivityId == activityId && p.UserId == userId && p.Status != "Cancelled")
+            .OrderByDescending(p => p.JoinedAt)
+            .FirstOrDefaultAsync();
+
+        var status = participant?.Status;
+        return ServiceResult<ActivityParticipationStatusDto>.Ok(new ActivityParticipationStatusDto
+        {
+            IsParticipant = status == "Joined",
+            HasPendingRequest = status == ActivityRequestStatus.Pending,
+            Status = status
+        });
+    }
+
+    public async Task<ServiceResult> ReviewActivityParticipantAsync(
+        int activityId,
+        int participantId,
+        ReviewEventRegistrationRequestDto dto,
+        int reviewedByUserId)
+    {
+        var participant = await _context.ActivityParticipants
+            .Include(p => p.EventActivity)
+                .ThenInclude(a => a!.EventFunction)
+            .Include(p => p.User)
+            .FirstOrDefaultAsync(p => p.Id == participantId && p.EventActivityId == activityId);
+
+        if (participant == null)
+            return ServiceResult.Fail("Activity participation request not found.");
+
+        if (participant.Status != ActivityRequestStatus.Pending)
+            return ServiceResult.Fail("Only pending activity requests can be reviewed.");
+
+        var activity = participant.EventActivity;
+        if (activity == null)
+            return ServiceResult.Fail("Activity not found.");
+
+        if (dto.Approve)
+        {
+            if (activity.MaxParticipants > 0)
+            {
+                var confirmedCount = await _context.ActivityParticipants.CountAsync(p =>
+                    p.EventActivityId == activityId && p.Status == "Joined");
+
+                if (confirmedCount >= activity.MaxParticipants)
+                    return ServiceResult.Fail("Cannot approve request. Activity has reached max participant limit.");
+            }
+
+            participant.Status = "Joined";
+        }
+        else
+        {
+            participant.Status = ActivityRequestStatus.Rejected;
+        }
+
+        await _context.SaveChangesAsync();
+
+        if (participant.User != null)
+        {
+            var eventName = activity.EventFunction?.Name ?? "the event";
+            var requestLabel = $"{activity.Name} activity request";
+
+            await _notificationService.NotifyUserAsync(participant.UserId, new NotificationMessageDto
+            {
+                Type = dto.Approve ? "activity-join-request-approved" : "activity-join-request-rejected",
+                Title = dto.Approve ? "Activity join request approved" : "Activity join request rejected",
+                Message = BuildReviewNotificationMessage(
+                    dto.Approve,
+                    requestLabel,
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.ReviewMessage),
+                Data = new
+                {
+                    participantId = participant.Id,
+                    activityId = activity.Id,
+                    activityName = activity.Name,
+                    eventId = activity.EventFunctionId,
+                    eventName,
+                    approved = dto.Approve,
+                    meetingTime = dto.MeetingTime,
+                    meetingLocation = dto.MeetingLocation,
+                    reviewMessage = dto.ReviewMessage
+                }
+            });
+
+            if (!string.IsNullOrWhiteSpace(participant.User.Email))
+            {
+                await _emailService.SendEventRequestReviewEmailAsync(
+                    participant.User.Email,
+                    participant.User.FirstName,
+                    eventName,
+                    requestLabel,
+                    dto.Approve,
+                    dto.ReviewMessage,
+                    dto.MeetingTime,
+                    dto.MeetingLocation,
+                    dto.MeetingNotes,
+                    dto.ArrivalInstructions);
+            }
+        }
+
+        return ServiceResult.Ok(dto.Approve ? "Activity request approved." : "Activity request rejected.");
     }
 
     #endregion

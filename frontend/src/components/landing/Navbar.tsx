@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { studyAreaBookingService } from "@/services/studyAreaBookingService";
 import { bookingNotificationService, type BookingNotificationItem } from "@/services/bookingNotificationService";
+import { supportTicketService } from "@/services/supportTicketService";
+import { supportTicketNotificationService, type SupportTicketNotificationItem } from "@/services/supportTicketNotificationService";
 import { HeroLayoutApi } from "@/features/hero-builder/services";
 import type { HeroNotificationItem } from "@/features/hero-builder/types";
 import BrandLogo from "../common/BrandLogo";
@@ -22,6 +24,7 @@ const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<BookingNotificationItem[]>([]);
+  const [ticketNotifications, setTicketNotifications] = useState<SupportTicketNotificationItem[]>([]);
   const [heroNotifications, setHeroNotifications] = useState<HeroNotificationItem[]>([]);
   const location = useLocation();
   const navigate = useNavigate();
@@ -41,10 +44,12 @@ const Navbar = () => {
     return () => {
       if (!isAuthenticated || !userId) {
         setNotifications([]);
+        setTicketNotifications([]);
         return;
       }
 
       setNotifications(bookingNotificationService.getForUser(userId));
+      setTicketNotifications(supportTicketNotificationService.getForUser(userId));
     };
   }, [isAuthenticated, userId]);
 
@@ -61,11 +66,16 @@ const Navbar = () => {
       return;
     }
 
-    const eventName = bookingNotificationService.changeEventName;
+    const bookingEventName = bookingNotificationService.changeEventName;
+    const supportTicketEventName = supportTicketNotificationService.changeEventName;
     const handleChange = () => refreshNotifications();
 
-    window.addEventListener(eventName, handleChange);
-    return () => window.removeEventListener(eventName, handleChange);
+    window.addEventListener(bookingEventName, handleChange);
+    window.addEventListener(supportTicketEventName, handleChange);
+    return () => {
+      window.removeEventListener(bookingEventName, handleChange);
+      window.removeEventListener(supportTicketEventName, handleChange);
+    };
   }, [isAuthenticated, refreshNotifications, userId]);
 
   useEffect(() => {
@@ -134,6 +144,37 @@ const Navbar = () => {
   }, [isAuthenticated, refreshNotifications, userId]);
 
   useEffect(() => {
+    if (!isAuthenticated || !userId || isAdmin()) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const refreshSupportTicketNotifications = async () => {
+      try {
+        const tickets = await supportTicketService.getMyTickets();
+        supportTicketNotificationService.syncFromTickets(userId, tickets);
+
+        if (!cancelled) {
+          refreshNotifications();
+        }
+      } catch {
+        // Keep navbar stable even if support ticket notifications cannot be refreshed.
+      }
+    };
+
+    void refreshSupportTicketNotifications();
+    const interval = window.setInterval(() => {
+      void refreshSupportTicketNotifications();
+    }, 15000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [isAdmin, isAuthenticated, refreshNotifications, userId]);
+
+  useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (!notificationOpen) {
         return;
@@ -153,6 +194,7 @@ const Navbar = () => {
   }, [notificationOpen]);
 
   const unreadCount = notifications.filter((item) => !item.read).length
+    + ticketNotifications.filter((item) => !item.read).length
     + heroNotifications.filter((item) => new Date(item.createdAtUtc) > new Date(heroSeenAt)).length;
 
   const formatNotificationTime = (isoDate: string): string => {
@@ -175,6 +217,7 @@ const Navbar = () => {
     }
 
     bookingNotificationService.markAllAsRead(userId);
+    supportTicketNotificationService.markAllAsRead(userId);
   };
 
   const handleClearAll = () => {
@@ -183,6 +226,7 @@ const Navbar = () => {
     }
 
     bookingNotificationService.clearForUser(userId);
+    supportTicketNotificationService.clearForUser(userId);
   };
 
   const markHeroNotificationsSeen = () => {
@@ -201,6 +245,16 @@ const Navbar = () => {
     navigate(item.targetUrl || "/#study-place-booking");
   };
 
+  const handleTicketNotificationClick = (item: SupportTicketNotificationItem) => {
+    if (!userId) {
+      return;
+    }
+
+    supportTicketNotificationService.markAsRead(userId, item.id);
+    setNotificationOpen(false);
+    navigate(item.targetUrl || "/my-tickets");
+  };
+
   const handleHeroNotificationClick = (item: HeroNotificationItem) => {
     markHeroNotificationsSeen();
     setNotificationOpen(false);
@@ -213,11 +267,11 @@ const Navbar = () => {
         <div className="absolute right-0 mt-2 w-[340px] rounded-xl border border-border bg-card shadow-card-hover">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <p className="text-sm font-semibold text-foreground">Notifications</p>
-            <p className="text-xs text-muted-foreground">{notifications.length + heroNotifications.length}</p>
+            <p className="text-xs text-muted-foreground">{notifications.length + ticketNotifications.length + heroNotifications.length}</p>
           </div>
 
           <div className="max-h-72 overflow-y-auto">
-            {notifications.length === 0 && heroNotifications.length === 0 ? (
+            {notifications.length === 0 && ticketNotifications.length === 0 && heroNotifications.length === 0 ? (
               <p className="px-3 py-5 text-center text-sm text-muted-foreground">No notifications yet.</p>
             ) : (
               <>
@@ -236,6 +290,18 @@ const Navbar = () => {
                     </button>
                   );
                 })}
+                {ticketNotifications.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleTicketNotificationClick(item)}
+                    className={`w-full border-b border-border/60 px-3 py-2 text-left ${item.read ? "bg-card" : "bg-primary/5"}`}
+                  >
+                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{item.message}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{formatNotificationTime(item.createdAt)}</p>
+                  </button>
+                ))}
                 {notifications.map((item) => (
                   <button
                     key={item.id}
@@ -309,7 +375,7 @@ const Navbar = () => {
                   type="button"
                   onClick={() => setNotificationOpen((prev) => !prev)}
                   className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/40 text-navy-foreground hover:bg-primary/10"
-                  aria-label="Open booking notifications"
+                  aria-label="Open notifications"
                 >
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 && (
@@ -343,7 +409,7 @@ const Navbar = () => {
                 type="button"
                 onClick={() => setNotificationOpen((prev) => !prev)}
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/40 text-navy-foreground hover:bg-primary/10"
-                aria-label="Open booking notifications"
+                aria-label="Open notifications"
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (

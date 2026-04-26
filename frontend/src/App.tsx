@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { Toaster } from './components/ui/toaster';
 
 // Pages
 import Login from './pages/Login';
@@ -275,6 +276,7 @@ function App() {
           {/* 404 page */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        <Toaster />
       </Router>
     </AuthProvider>
   );

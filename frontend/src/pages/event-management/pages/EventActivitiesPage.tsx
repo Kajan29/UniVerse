@@ -10,10 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "../../../utils/cn";
 import eventManagementService from "../../../services/eventManagementService";
+import EventApprovalDialog from "../components/EventApprovalDialog";
 import type {
   EventFunctionDetail,
   EventActivity,
   ActivityParticipant,
+  EventReviewPayload,
 } from "../../../types/eventManagement";
 
 interface EventActivitiesPageProps {
@@ -64,6 +66,9 @@ export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: Eve
   const [expandedActivity, setExpandedActivity] = useState<number | null>(null);
   const [participants, setParticipants] = useState<Record<number, ActivityParticipant[]>>({});
   const [loadingParticipants, setLoadingParticipants] = useState<number | null>(null);
+  const [reviewingParticipantId, setReviewingParticipantId] = useState<number | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{ activity: EventActivity; participant: ActivityParticipant } | null>(null);
+  const [reviewApprove, setReviewApprove] = useState(true);
   const [addVolunteerForActivity, setAddVolunteerForActivity] = useState<EventActivity | null>(null);
   const [deletingVolunteer, setDeletingVolunteer] = useState<number | null>(null);
   const [deletingActivity, setDeletingActivity] = useState<number | null>(null);
@@ -85,8 +90,8 @@ export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: Eve
     loadEvent();
   }, [eventId]);
 
-  const loadParticipants = async (activityId: number) => {
-    if (participants[activityId]) return;
+  const loadParticipants = async (activityId: number, force = false) => {
+    if (!force && participants[activityId]) return;
     setLoadingParticipants(activityId);
     try {
       const data = await eventManagementService.getActivityParticipants(activityId);
@@ -95,6 +100,30 @@ export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: Eve
       // silently fail
     } finally {
       setLoadingParticipants(null);
+    }
+  };
+
+  const handleReviewParticipation = async (payload: EventReviewPayload) => {
+    if (!reviewTarget) return;
+
+    setReviewingParticipantId(reviewTarget.participant.id);
+    setError("");
+    try {
+      await eventManagementService.reviewActivityParticipation(
+        reviewTarget.activity.id,
+        reviewTarget.participant.id,
+        payload,
+      );
+      await Promise.all([
+        loadEvent(),
+        loadParticipants(reviewTarget.activity.id, true),
+      ]);
+      setReviewTarget(null);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || "Failed to review activity request.");
+      throw err;
+    } finally {
+      setReviewingParticipantId(null);
     }
   };
 
@@ -278,6 +307,12 @@ export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: Eve
             const actVolNeeded = activity.volunteerOpportunities.reduce((s, v) => s + v.neededCount, 0);
             const actVolConfirmed = activity.volunteerOpportunities.reduce((s, v) => s + v.confirmedCount, 0);
             const isExpanded = expandedActivity === activity.id;
+            const activityParticipants = participants[activity.id] ?? [];
+            const pendingParticipants = activityParticipants.filter((participant) => participant.status === "Pending");
+            const approvedParticipants = activityParticipants.filter((participant) => participant.status === "Joined");
+            const otherReviewedParticipants = activityParticipants.filter(
+              (participant) => participant.status !== "Pending" && participant.status !== "Joined",
+            );
 
             return (
               <Card
@@ -443,7 +478,7 @@ export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: Eve
                 >
                   <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <UserPlus className="h-3.5 w-3.5" />
-                    Participants ({activity.currentParticipants})
+                    Requests & Participants ({activity.currentParticipants} approved{pendingParticipants.length > 0 ? ` • ${pendingParticipants.length} pending` : ""})
                   </span>
                   {isExpanded ? (
                     <ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -459,38 +494,139 @@ export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: Eve
                       <div className="flex items-center justify-center py-6">
                         <Loader2 className="h-6 w-6 animate-spin text-violet-600" />
                       </div>
-                    ) : participants[activity.id]?.length > 0 ? (
-                      <div className="grid gap-2">
-                        {participants[activity.id].map((participant) => (
-                          <div
-                            key={participant.id}
-                            className="flex items-center justify-between p-3 bg-background rounded-lg border border-border"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center text-white font-semibold text-sm">
-                                {participant.userName.charAt(0).toUpperCase()}
-                              </div>
-                              <div>
-                                <div className="font-medium text-foreground text-sm">{participant.userName}</div>
-                                <div className="text-xs text-muted-foreground">
-                                  {participant.studentId || participant.userEmail}
+                    ) : activityParticipants.length > 0 ? (
+                      <div className="space-y-4">
+                        {pendingParticipants.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
+                                Pending Requests
+                              </p>
+                              <Badge className="bg-amber-100 text-amber-800 border-amber-200">
+                                {pendingParticipants.length}
+                              </Badge>
+                            </div>
+                            {pendingParticipants.map((participant) => (
+                              <div
+                                key={participant.id}
+                                className="rounded-xl border border-amber-200 bg-amber-50 p-3"
+                              >
+                                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                                  <div className="flex items-start gap-3">
+                                    <div className="w-9 h-9 rounded-full bg-amber-500 flex items-center justify-center text-white font-semibold text-sm">
+                                      {participant.userName.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                      <div className="font-medium text-foreground text-sm">{participant.userName}</div>
+                                      <div className="text-xs text-muted-foreground">
+                                        {participant.studentId || participant.userEmail}
+                                      </div>
+                                      <div className="mt-1 text-xs text-amber-800">
+                                        Requested on {new Date(participant.joinedAt).toLocaleString()}
+                                      </div>
+                                      {participant.notes && (
+                                        <p className="mt-2 rounded-lg bg-white/80 px-2.5 py-2 text-xs text-slate-700">
+                                          Note: {participant.notes}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex flex-wrap gap-2 lg:justify-end">
+                                    <Button
+                                      variant="outline"
+                                      className="border-red-200 text-red-700 hover:bg-red-50"
+                                      onClick={() => {
+                                        setReviewTarget({ activity, participant });
+                                        setReviewApprove(false);
+                                      }}
+                                      disabled={reviewingParticipantId === participant.id}
+                                    >
+                                      Reject
+                                    </Button>
+                                    <Button
+                                      className="bg-green-600 hover:bg-green-700 text-white"
+                                      onClick={() => {
+                                        setReviewTarget({ activity, participant });
+                                        setReviewApprove(true);
+                                      }}
+                                      disabled={reviewingParticipantId === participant.id}
+                                    >
+                                      {reviewingParticipantId === participant.id ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        "Approve"
+                                      )}
+                                    </Button>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-muted-foreground">
-                                {new Date(participant.joinedAt).toLocaleDateString()}
-                              </span>
-                              <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            ))}
+                          </div>
+                        )}
+
+                        {approvedParticipants.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
+                              Approved Participants
+                            </p>
+                            <div className="grid gap-2">
+                              {approvedParticipants.map((participant) => (
+                                <div
+                                  key={participant.id}
+                                  className="flex items-center justify-between p-3 bg-background rounded-lg border border-border"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center text-white font-semibold text-sm">
+                                      {participant.userName.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                      <div className="font-medium text-foreground text-sm">{participant.userName}</div>
+                                      <div className="text-xs text-muted-foreground">
+                                        {participant.studentId || participant.userEmail}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs text-muted-foreground">
+                                      {new Date(participant.joinedAt).toLocaleDateString()}
+                                    </span>
+                                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                  </div>
+                                </div>
+                              ))}
                             </div>
                           </div>
-                        ))}
+                        )}
+
+                        {otherReviewedParticipants.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                              Reviewed History
+                            </p>
+                            <div className="grid gap-2">
+                              {otherReviewedParticipants.map((participant) => (
+                                <div
+                                  key={participant.id}
+                                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3"
+                                >
+                                  <div>
+                                    <div className="font-medium text-foreground text-sm">{participant.userName}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {participant.studentId || participant.userEmail}
+                                    </div>
+                                  </div>
+                                  <Badge variant="outline">{participant.status}</Badge>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="text-center py-6 text-muted-foreground">
                         <Users className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                        <p className="text-sm">No participants yet</p>
-                        <p className="text-xs mt-1">Students can join from the public events page</p>
+                        <p className="text-sm">No activity requests yet</p>
+                        <p className="text-xs mt-1">Students can request to join from the public events page</p>
                       </div>
                     )}
                   </div>
@@ -520,6 +656,23 @@ export const EventActivitiesPage = ({ eventId, onBack, onManageVolunteers }: Eve
           onCreated={() => { setAddVolunteerForActivity(null); loadEvent(); }}
         />
       )}
+
+      <EventApprovalDialog
+        open={reviewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReviewTarget(null);
+          }
+        }}
+        targetLabel={
+          reviewTarget
+            ? `${reviewTarget.participant.userName} - ${reviewTarget.activity.name}`
+            : "Activity request"
+        }
+        approve={reviewApprove}
+        submitting={reviewTarget !== null && reviewingParticipantId === reviewTarget.participant.id}
+        onSubmit={handleReviewParticipation}
+      />
     </div>
   );
 };

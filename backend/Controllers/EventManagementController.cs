@@ -751,8 +751,25 @@ public class EventManagementController : ControllerBase
         if (userId <= 0)
             return Unauthorized(new { message = "Invalid user context." });
 
-        var result = await _service.IsUserParticipantAsync(activityId, userId);
-        return Ok(new { isParticipant = result.Data });
+        var result = await _service.GetActivityParticipationStatusAsync(activityId, userId);
+        return Ok(result.Data);
+    }
+
+    [HttpPost("activities/{activityId:int}/participants/{participantId:int}/review")]
+    [Authorize]
+    public async Task<IActionResult> ReviewActivityParticipant(
+        int activityId,
+        int participantId,
+        [FromBody] ReviewEventRegistrationRequestDto dto)
+    {
+        var allowed = await EnsureEventLeaderOrAdminAsync();
+        if (allowed is not null) return allowed;
+
+        var result = await _service.ReviewActivityParticipantAsync(activityId, participantId, dto, GetUserId());
+        if (!result.Success)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(new { message = result.Message });
     }
 
     #endregion

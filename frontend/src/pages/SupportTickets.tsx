@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatDistanceToNowStrict } from "date-fns";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
@@ -20,6 +19,7 @@ import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import HeroSection from "@/components/landing/HeroSection";
 import { SectionHeading, SectionLabel } from "@/components/landing/SectionComponents";
+import { formatSupportTicketDateTime, formatSupportTicketRelativeTime } from "@/lib/supportTicketDates";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -520,29 +520,44 @@ const SupportTickets = () => {
                               </div>
                             </div>
 
-                            <div className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground md:min-w-60">
-                              <p>
-                                Created{" "}
-                                <span className="font-medium text-foreground">
-                                  {formatDistanceToNowStrict(new Date(ticket.createdAtUtc), { addSuffix: true })}
-                                </span>
+                            <div className="w-full rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground sm:max-w-xs sm:min-w-0">
+                              <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                  Created
+                                </p>
+                                <p className="mt-1 break-words font-medium leading-6 text-foreground">
+                                  {formatSupportTicketDateTime(ticket.createdAtUtc)}
+                                </p>
+                              </div>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {formatSupportTicketRelativeTime(ticket.createdAtUtc)}
                               </p>
-                              <p className="mt-1">
-                                Updated{" "}
-                                <span className="font-medium text-foreground">
-                                  {formatDistanceToNowStrict(new Date(ticket.updatedAtUtc), { addSuffix: true })}
-                                </span>
+
+                              <div className="mt-3">
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                  Updated
+                                </p>
+                                <p className="mt-1 break-words font-medium leading-6 text-foreground">
+                                  {formatSupportTicketDateTime(ticket.updatedAtUtc)}
+                                </p>
+                              </div>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {formatSupportTicketRelativeTime(ticket.updatedAtUtc)}
                               </p>
-                              <p className="mt-1">
-                                Assigned to{" "}
-                                <span className="font-medium text-foreground">
+
+                              <div className="mt-3">
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                                  Assigned To
+                                </p>
+                                <p className="mt-1 break-words font-medium leading-6 text-foreground">
                                   {ticket.assignedAdminName || "Pending assignment"}
-                                </span>
-                              </p>
+                                </p>
+                              </div>
+
                               <Button
                                 type="button"
                                 variant="outline"
-                                className="mt-4 w-full"
+                                className="mt-4 w-full text-sm"
                                 onClick={() => void handleOpenTicket(ticket)}
                               >
                                 {expandedTicketId === ticket.id
@@ -608,25 +623,6 @@ const SupportTickets = () => {
                                 </div>
                               )}
 
-                              <div className="mt-5 rounded-2xl border border-dashed border-border bg-muted/20 p-4">
-                                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">How This Works</p>
-                                <div className="mt-3 grid gap-3 md:grid-cols-3">
-                                  {[
-                                    { title: "Open", text: "Your ticket has been created and is waiting for review." },
-                                    { title: "In Progress", text: "An admin opened it and is actively working on the issue." },
-                                    { title: "Resolved / Closed", text: "Once you view a resolved ticket, it closes automatically. If you still need help, create a reply ticket." },
-                                  ].map((step) => (
-                                    <div key={step.title} className="rounded-xl bg-background/80 p-4">
-                                      <p className="text-sm font-semibold text-foreground">{step.title}</p>
-                                      <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
-                                    </div>
-                                  ))}
-                                </div>
-                                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                                  Ticket chat has been removed. Each new conversation becomes its own ticket so the admin team can track every round clearly.
-                                </div>
-                              </div>
-
                               {(ticket.status === "resolved" || ticket.status === "closed") && (
                                 <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
                                   <p className="text-sm font-semibold text-amber-900">Need more help? Create a linked reply ticket.</p>
@@ -655,7 +651,7 @@ const SupportTickets = () => {
                               {ticket.resolvedAtUtc && (
                                 <div className="mt-4 flex items-center gap-2 text-sm text-emerald-700">
                                   <BadgeCheck className="h-4 w-4" />
-                                  Resolved {formatDistanceToNowStrict(new Date(ticket.resolvedAtUtc), { addSuffix: true })}
+                                  Resolved {formatSupportTicketDateTime(ticket.resolvedAtUtc)}
                                 </div>
                               )}
                             </>
