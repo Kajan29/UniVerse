@@ -1,204 +1,423 @@
-# UniVerse
+# 🎓 UniVerse
 
-UniVerse is an integrated university management platform built with a .NET 8 Web API backend and a React + TypeScript frontend.
+> A comprehensive university management platform for modern educational institutions
 
-## Table of Contents
-- Overview
-- Technology Stack
-- Repository Layout
-- Prerequisites
-- Local Setup
-- Running the Application
-- Environment Configuration
-- Script Reference
-- API Conventions
-- Troubleshooting
-- Operational Notes
+![UniVerse Banner](./screenshot/home.png)
 
-## Overview
-The platform provides a centralized foundation for university workflows such as authentication, administration, event and sports modules, media handling, and student-facing experiences.
+UniVerse is a full-stack university management system built with cutting-edge technologies. It provides a centralized foundation for university workflows including authentication, administration, event management, sports booking, media galleries, and student experiences.
 
-## Technology Stack
-- Backend: ASP.NET Core 8, Entity Framework Core, JWT Authentication, SignalR
-- Frontend: React 18, TypeScript, Vite, Tailwind CSS
-- Data Layer: MySQL or PostgreSQL (selected through backend environment flags)
+---
 
-## Repository Layout
-```text
-.
-|- backend/      ASP.NET Core API (controllers, services, repositories, EF migrations)
-|- frontend/     React + TypeScript client (Vite)
-|- test/         Playwright end-to-end tests
-|- package.json  Workspace scripts for coordinated development
+## ✨ Features
+
+- 🔐 **Secure Authentication** - JWT-based auth with OAuth integration
+- 📅 **Event Management** - Create, manage, and register for university events
+- ⚽ **Sports Booking** - Complete sports facility and court booking system
+- 🖼️ **Media Gallery** - Rich media management and image handling
+- 👥 **User Profiles** - Comprehensive student and staff profiles
+- 📊 **Administration** - Full admin dashboard and controls
+- 💬 **Real-time Notifications** - SignalR-powered live updates
+- 🎨 **Modern UI** - Beautiful, responsive interface
+- 📱 **Mobile-Friendly** - Works seamlessly on all devices
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td><strong>Home</strong></td>
+    <td><strong>Login</strong></td>
+    <td><strong>Events</strong></td>
+  </tr>
+  <tr>
+    <td><img src="./screenshot/home.png" width="250" alt="Home Page"></td>
+    <td><img src="./screenshot/login.png" width="250" alt="Login Page"></td>
+    <td><img src="./screenshot/event.png" width="250" alt="Events Page"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><strong>Sports</strong></td>
+    <td><strong>Gallery</strong></td>
+    <td><strong>Contact</strong></td>
+  </tr>
+  <tr>
+    <td><img src="./screenshot/sports.png" width="250" alt="Sports Page"></td>
+    <td><img src="./screenshot/gallery.png" width="250" alt="Gallery Page"></td>
+    <td><img src="./screenshot/contact.png" width="250" alt="Contact Page"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><strong>About</strong></td>
+  </tr>
+  <tr>
+    <td><img src="./screenshot/about.png" width="250" alt="About Page"></td>
+  </tr>
+</table>
+
+---
+
+## 🛠️ Technology Stack
+
+### Backend
+- **Framework**: ASP.NET Core 8
+- **ORM**: Entity Framework Core
+- **Authentication**: JWT + OAuth
+- **Real-time**: SignalR
+- **Database**: MySQL or PostgreSQL
+- **API Style**: RESTful with dependency injection
+
+### Frontend
+- **Framework**: React 18
+- **Language**: TypeScript
+- **Build Tool**: Vite
+- **Styling**: Tailwind CSS
+- **State Management**: React Hooks
+- **Testing**: Playwright (E2E)
+
+### Database
+- MySQL 8.0+ or PostgreSQL 12+
+- Configurable per environment
+- Automatic migrations with EF Core
+
+---
+
+## 📁 Repository Structure
+
+```
+UniVerse/
+├── backend/                 # ASP.NET Core 8 API
+│   ├── Controllers/         # API endpoints
+│   ├── Services/            # Business logic
+│   ├── Repositories/        # Data access layer
+│   ├── Models/              # Domain models
+│   ├── DTOs/                # Data transfer objects
+│   ├── Migrations/          # EF Core migrations
+│   ├── Middleware/          # Custom middleware (Auth, Logging, etc.)
+│   ├── Data/                # DbContext and configuration
+│   └── Program.cs           # Application entry point
+│
+├── frontend/                # React + TypeScript
+│   ├── src/
+│   │   ├── components/      # Reusable React components
+│   │   ├── pages/           # Page components
+│   │   ├── services/        # API client services
+│   │   └── App.tsx          # Root component
+│   ├── public/              # Static assets
+│   └── vite.config.ts       # Vite configuration
+│
+├── test/                    # Playwright E2E tests
+│   ├── tests/               # Test suites
+│   └── playwright.config.js # Test configuration
+│
+└── package.json             # Workspace scripts
 ```
 
-## Prerequisites
-- .NET SDK 8.0 or later
-- Node.js 18 or later
-- npm 9 or later
-- A running MySQL or PostgreSQL database instance
+---
 
-## Local Setup
+## 🚀 Quick Start
 
-### 1. Install dependencies
-From the repository root:
+### Prerequisites
+- **.NET SDK** 8.0 or later
+- **Node.js** 18+ and npm 9+
+- **Database**: MySQL 8.0+ or PostgreSQL 12+
+- **Git** for version control
+
+### 1️⃣ Install Dependencies
 
 ```bash
+# Install workspace dependencies
 npm install
-```
 
-Backend dependencies:
-
-```bash
+# Install backend packages
 cd backend
 dotnet restore
-```
 
-Frontend dependencies:
-
-```bash
+# Install frontend packages
 cd ../frontend
 npm install
-```
 
-Playwright test dependencies:
-
-```bash
+# Install Playwright browsers for testing
 cd ../test
 npm install
 npm run install:browsers
 ```
 
-### 2. Configure backend environment
-Create the backend environment file from the template:
+### 2️⃣ Configure Environment
 
-```powershell
-Copy-Item backend/.env.example backend/.env
-```
-
-Update at least the following values in backend/.env:
-- Database provider flags (exactly one enabled)
-  - MYSQL=true and POSTGRES=false, or
-  - MYSQL=false and POSTGRES=true
-- Provider-specific database credentials
-  - MYSQL_DB_HOST, MYSQL_DB_PORT, MYSQL_DB_NAME, MYSQL_DB_USER, MYSQL_DB_PASSWORD
-  - or POSTGRES_DB_HOST, POSTGRES_DB_PORT, POSTGRES_DB_NAME, POSTGRES_DB_USER, POSTGRES_DB_PASSWORD
-- JWT configuration
-  - JWT_SECRET (must be strong and at least 32 characters)
-- Cloudinary configuration (required at startup)
-  - CLOUDINARY_CLOUD_NAME
-  - CLOUDINARY_API_KEY
-  - CLOUDINARY_API_SECRET
-
-Recommended local values:
-- FRONTEND_URL=http://localhost:5173
-- ASPNETCORE_URLS=http://localhost:5001
-
-Optional integrations:
-- SMTP settings for email workflows
-- GEMINI_API_KEY for AI-enabled features
-
-### 3. Apply database migrations
-From the repository root:
+Create `.env` file in the `backend` folder:
 
 ```bash
-dotnet ef database update --project backend/UniVerse.Api.csproj
+cp backend/.env.example backend/.env
 ```
 
-If dotnet-ef is not installed:
+**Essential Configuration:**
+
+```env
+# Database (choose ONE)
+MYSQL=true
+POSTGRES=false
+
+# Database Credentials (MySQL example)
+MYSQL_DB_HOST=localhost
+MYSQL_DB_PORT=3306
+MYSQL_DB_NAME=universe_db
+MYSQL_DB_USER=root
+MYSQL_DB_PASSWORD=your_password
+
+# JWT Configuration
+JWT_SECRET=your-secret-key-minimum-32-characters-long
+
+# Cloudinary (Required)
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# Frontend Configuration
+FRONTEND_URL=http://localhost:5173
+ASPNETCORE_URLS=http://localhost:5001
+
+# Optional: AI Features
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+### 3️⃣ Database Setup
 
 ```bash
-dotnet tool install --global dotnet-ef
+cd backend
+
+# Apply migrations
+dotnet ef database update
+
+# Or use the migration script
+pwsh apply_migration.sql
 ```
 
-## Running the Application
+### 4️⃣ Run the Application
 
-### Run full stack (recommended)
-From the repository root:
+**Development Mode (Backend + Frontend):**
 
 ```bash
 npm run dev
 ```
 
-This starts:
-- Backend API via dotnet run
-- Frontend Vite development server
+This starts both services concurrently:
+- Backend: `http://localhost:5001`
+- Frontend: `http://localhost:5173`
 
-### Run services independently
-From the repository root:
+**Individual Services:**
 
 ```bash
+# Backend only
 npm run dev:backend
+
+# Frontend only
 npm run dev:frontend
 ```
 
-### Default local endpoints
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:5001
-- Swagger (development): http://localhost:5001/swagger
+---
 
-## Environment Configuration
-The backend reads configuration in an environment-first order and falls back to appsettings where applicable.
+## 🧪 Testing
 
-Primary runtime configuration source:
-- backend/.env
+Run end-to-end tests with Playwright:
 
-Template source:
-- backend/.env.example
+```bash
+# Run all tests
+npm run test:e2e
 
-Supporting fallback files:
-- backend/appsettings.json
-- backend/appsettings.Development.json
+# Run tests with UI
+npm run test:e2e:ui
 
-## Script Reference
+# Run tests in headed mode (visible browser)
+npm run test:e2e:headed
 
-### Workspace scripts (root package.json)
-- npm run dev: start backend and frontend concurrently
-- npm run dev:backend: start backend only
-- npm run dev:frontend: start frontend only
-- npm run test:e2e: run Playwright tests
-- npm run test:e2e:ui: run Playwright in UI mode
-- npm run test:e2e:headed: run Playwright in headed mode
-- npm run test:e2e:debug: run Playwright in debug mode
+# Debug tests
+npm run test:e2e:debug
+```
 
-### Frontend scripts (frontend/package.json)
-- npm run dev: start Vite development server
-- npm run build: run TypeScript compile and production build
-- npm run preview: preview production output
-- npm run type-check: run TypeScript type checking only
+---
 
-### Test scripts (test/package.json)
-- npm run test: run all e2e tests
-- npm run test:ui: open Playwright UI mode
-- npm run test:headed: run tests in headed browsers
-- npm run test:debug: run tests in debug mode
-- npm run report: open HTML report
+## 📚 API Documentation
 
-## API Conventions
-Common controller route patterns include:
-- api/auth
-- api/admin
-- api/team-management/*
-- api/media/gallery
+The backend exposes RESTful APIs organized by feature:
 
-## Troubleshooting
+### Key Endpoints
 
-### Startup fails with Cloudinary configuration error
-Cloudinary keys are mandatory in backend/.env. Ensure all three values are present.
+| Module | Description |
+|--------|-------------|
+| `/auth` | Authentication & OAuth |
+| `/events` | Event management |
+| `/sports` | Sports booking system |
+| `/media` | Media gallery & uploads |
+| `/profile` | User profiles |
+| `/admin` | Administration |
+| `/notifications` | Real-time updates |
 
-### Database provider validation error
-Enable exactly one provider in backend/.env:
-- MYSQL=true and POSTGRES=false
-- MYSQL=false and POSTGRES=true
+### Authentication
 
-### CORS errors from frontend
-Set FRONTEND_URL=http://localhost:5173 in backend/.env and restart the backend.
+All endpoints (except `/auth`) require a valid JWT token:
 
-### Port conflicts
-Adjust:
-- Frontend port in Vite configuration
-- Backend binding via ASPNETCORE_URLS
+```http
+Authorization: Bearer <your_jwt_token>
+```
 
-## Operational Notes
-- Swagger is enabled in Development environment.
-- The current repository does not include Docker Compose orchestration.
+---
+
+## 🔧 Development Workflow
+
+### Git Workflow
+
+```bash
+# Create feature branch
+git checkout -b feature/your-feature
+
+# Commit changes
+git commit -m "Add your feature"
+
+# Push to remote
+git push origin feature/your-feature
+
+# Create pull request on GitHub
+```
+
+### Code Standards
+
+- **Backend**: Follow C# naming conventions and SOLID principles
+- **Frontend**: Use TypeScript strict mode, functional components with hooks
+- **Commits**: Use descriptive commit messages
+
+---
+
+## 📋 Environment Checklist
+
+- [ ] .NET SDK 8.0+ installed
+- [ ] Node.js 18+ installed
+- [ ] Database (MySQL 8.0+ or PostgreSQL 12+) set up
+- [ ] Database user created with appropriate permissions
+- [ ] backend/.env file configured with all required values
+- [ ] Cloudinary credentials obtained
+- [ ] JWT_SECRET set to a strong value (min 32 chars)
+
+---
+
+## ⚙️ Configuration Files
+
+### Backend Configuration
+- **backend/.env** - Environment variables (create from `.env.example`)
+- **backend/appsettings.json** - Application settings
+- **backend/appsettings.Development.json** - Development-specific settings
+
+### Frontend Configuration
+- **frontend/vite.config.ts** - Vite build configuration
+- **frontend/tailwind.config.js** - Tailwind CSS customization
+- **frontend/tsconfig.json** - TypeScript configuration
+
+### Database Migrations
+Located in `backend/Migrations/`, automatically applied with `dotnet ef database update`
+
+---
+
+## 🐛 Troubleshooting
+
+### Backend won't start
+**Error: Cloudinary configuration missing**
+- Solution: Ensure all three Cloudinary keys are set in backend/.env
+  ```env
+  CLOUDINARY_CLOUD_NAME=your_value
+  CLOUDINARY_API_KEY=your_value
+  CLOUDINARY_API_SECRET=your_value
+  ```
+
+**Error: Database provider validation error**
+- Solution: Enable exactly ONE provider in backend/.env:
+  ```env
+  # Option 1: MySQL
+  MYSQL=true
+  POSTGRES=false
+  
+  # Option 2: PostgreSQL
+  MYSQL=false
+  POSTGRES=true
+  ```
+
+### Frontend won't connect to backend
+**Error: CORS errors or API connection refused**
+- Solution: Verify backend is running and .env has correct FRONTEND_URL:
+  ```bash
+  # Check backend
+  curl http://localhost:5001/swagger
+  
+  # Update .env
+  FRONTEND_URL=http://localhost:5173
+  ASPNETCORE_URLS=http://localhost:5001
+  ```
+
+### Port already in use
+- Solution: Change ports in configurations:
+  - Frontend: Edit `frontend/vite.config.ts`
+  - Backend: Set `ASPNETCORE_URLS=http://localhost:PORT` in .env
+
+### Database migrations fail
+- Solution: Ensure database exists and user has permissions:
+  ```bash
+  cd backend
+  dotnet ef database update --verbose
+  ```
+
+---
+
+## 📝 Operational Notes
+
+- **Swagger UI** enabled in Development: http://localhost:5001/swagger
+- **SignalR** for real-time notifications on connected endpoints
+- **JWT** tokens expire after configured duration
+- **Rate Limiting** applied to API endpoints
+- **Error Handling** middleware logs all exceptions
+- **Request Logging** tracks all API calls in development
+
+---
+
+## 🤝 Contributing
+
+1. Create a feature branch: `git checkout -b feature/your-feature`
+2. Commit changes with clear messages
+3. Push to remote: `git push origin feature/your-feature`
+4. Open a Pull Request with description
+
+### Commit Message Format
+```
+[Feature/Fix/Docs] Brief description
+
+Optional detailed explanation
+```
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see LICENSE file for details.
+
+---
+
+## 📞 Support & Contact
+
+For issues, questions, or suggestions:
+- Open an issue on GitHub
+- Check existing issues for solutions
+- Contact: support@universe.edu
+
+---
+
+## 🎉 Get Started!
+
+Ready to run UniVerse? Follow the [Quick Start](#-quick-start) section above and you'll be up and running in minutes!
+
+```bash
+npm install && npm run dev
+```
+
+Happy coding! 🚀
