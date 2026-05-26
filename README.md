@@ -24,37 +24,33 @@ UniVerse is a full-stack university management system built with cutting-edge te
 
 ## 📸 Screenshots
 
+### Home Page
+<img src="./screenshot/home.png" width="100%" alt="Home Page">
+
+### Other Pages
+
 <table>
   <tr>
-    <td><strong>Home</strong></td>
     <td><strong>Login</strong></td>
     <td><strong>Events</strong></td>
+    <td><strong>Sports</strong></td>
   </tr>
   <tr>
-    <td><img src="./screenshot/home.png" width="400" alt="Home Page"></td>
     <td><img src="./screenshot/login.png" width="250" alt="Login Page"></td>
     <td><img src="./screenshot/event.png" width="250" alt="Events Page"></td>
+    <td><img src="./screenshot/sports.png" width="250" alt="Sports Page"></td>
   </tr>
 </table>
 
 <table>
   <tr>
-    <td><strong>Sports</strong></td>
     <td><strong>Gallery</strong></td>
     <td><strong>Contact</strong></td>
-  </tr>
-  <tr>
-    <td><img src="./screenshot/sports.png" width="250" alt="Sports Page"></td>
-    <td><img src="./screenshot/gallery.png" width="250" alt="Gallery Page"></td>
-    <td><img src="./screenshot/contact.png" width="250" alt="Contact Page"></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
     <td><strong>About</strong></td>
   </tr>
   <tr>
+    <td><img src="./screenshot/gallery.png" width="250" alt="Gallery Page"></td>
+    <td><img src="./screenshot/contact.png" width="250" alt="Contact Page"></td>
     <td><img src="./screenshot/about.png" width="250" alt="About Page"></td>
   </tr>
 </table>
