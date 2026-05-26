@@ -2,7 +2,7 @@
 
 > A comprehensive university management platform for modern educational institutions
 
-![UniVerse Banner](./screenshot/home.png)
+<img src="./screenshot/home.png" width="800" alt="UniVerse Banner">
 
 UniVerse is a full-stack university management system built with cutting-edge technologies. It provides a centralized foundation for university workflows including authentication, administration, event management, sports booking, media galleries, and student experiences.
 
@@ -31,7 +31,7 @@ UniVerse is a full-stack university management system built with cutting-edge te
     <td><strong>Events</strong></td>
   </tr>
   <tr>
-    <td><img src="./screenshot/home.png" width="250" alt="Home Page"></td>
+    <td><img src="./screenshot/home.png" width="400" alt="Home Page"></td>
     <td><img src="./screenshot/login.png" width="250" alt="Login Page"></td>
     <td><img src="./screenshot/event.png" width="250" alt="Events Page"></td>
   </tr>
